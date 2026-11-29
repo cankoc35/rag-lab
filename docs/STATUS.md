@@ -1,6 +1,6 @@
 # Current status
 
-**Last updated:** 2026-11-27. This is the current implementation boundary.
+**Last updated:** 2026-11-28. This is the current implementation boundary.
 Detailed dated records are in [STATUS_HISTORY.md](STATUS_HISTORY.md);
 plans are in [ROADMAP](ROADMAP.md), decisions in [PROJECT_CONTEXT](PROJECT_CONTEXT.md),
 and code/artifact paths in [HANDOFF](HANDOFF.md).
@@ -30,6 +30,7 @@ links and `git diff --check` passed; application tests were not repeated.
 | Expanded comparison | Same saved dense/full-text/RRF rankings rescored with v1.8 references; full support @5: 83/65/82 of 100; @20: 88/95/100. Original v1.7 scores preserved; relevance review is not exhaustive |
 | Tracing | Retrieval-only, Simple/LLM-only and optional Enhanced tracing; three live Enhanced traces/12 spans independently read back |
 | Generator | Luna client, source-linked context and `answer_v1`; Enhanced P07 answer matches both names with S1, P30/P19 abstain through checker/gate |
+| Answer validation | Shared `citation_labels_v1` in Simple/Enhanced, with `answer_citations` spans; unknown labels fail while raw answers remain intact; semantic grounding remains open |
 | Answer runners | Simple/LLM-only plus Enhanced; Enhanced supports repeatable IDs/all, one model load, exact index scope, separate outcomes and partial reports on errors |
 | Live Simple batch | P01–P06 completed; editorial review: P01/P02/P04/P06 meet recorded requirements, P03/P05 partial |
 | LLM-only control | Live PostgreSQL and Atlas pairs completed; raw-question-only inputs verified, with one LLM span per question |
@@ -45,6 +46,36 @@ Nomic revision: `e9b6763023c676ca8431644204f50c2b100d9aab`, CPU float32,
 - Expanded shared scope, 151 vectors: `nomic-b2793fdf4ef7869c0589851fb5ee19da961118e251066311e0219f79d534c3d1`.
 
 Keep pinned questions/snapshots/chunks/index unchanged when comparing workflows.
+
+## Shared citation-label validation — 2026-11-28
+
+[validation.py](../src/rag_workflow_lab/validation.py) checks source membership
+in completed Simple/Enhanced answers. It recognizes `[S1]`, adjacent citations
+and comma/semicolon groups such as `[S1, S2]`; labels must match the supplied
+source list exactly. Unknown labels produce `valid=false`, `ok=false` and an
+error trace; Enhanced also returns `outcome="error"`. Raw answers/model status
+and usage are preserved, with no source relabeling, retries or new API calls.
+
+No-citation text passes this narrow check. It does not grade truth, source
+entailment, missing citations or unsupported citation formats. Incomplete/empty
+model responses and Enhanced's fixed gate/checker abstentions skip it, returning
+`citation_validation=null`. LLM-only remains outside this source-based check.
+Traced generated answers add a separate `answer_citations` span. A completed
+LLM span can be `ok` while citation validation/root are `error`; unknown
+usage/cost remain NULL. Both answer runners hash the new module and workflow
+configuration records its version. Prompts, model settings and retrieval stay fixed.
+
+**317 offline unit tests and 7 PostgreSQL tracing tests passed**, plus Ruff `F`.
+The DB cases use temporary tables and stubbed models, covering valid/unknown
+labels, skipped checks, raw-output preservation and stage status separation.
+Offline replay of six saved Simple/Enhanced reports checks fourteen completed
+answers: all fourteen have valid labels. Two fixed Enhanced abstentions are
+skipped. Original report hashes are unchanged; audit:
+`outputs/validation/citation-replay-20261128.json`. No hosted requests, local
+model inference, migration or public trace writes ran for this increment.
+
+**Next:** define the first fixed read-only database tool and its frozen Atlas
+fixture. Semantic grounding/retry policy and broader answer evaluation remain open.
 
 ## Enhanced runner and live check — 2026-11-26
 
@@ -81,8 +112,8 @@ Run: `enhanced-20261126T205344979041Z`; raw report:
 Read-back audit: `outputs/validation/enhanced-live-20261126.json`;
 verification source: `outputs/validation/verify-enhanced-live-20261126.py`.
 
-**Next:** add the planned shared final-answer citation-label validation.
-Semantic grounding/retry policy, fixed tools and the complete Enhanced workflow
+The subsequent citation-label increment above is complete. Semantic grounding/
+retry policy, fixed tools and the complete Enhanced workflow
 remain open work; keep this run and previous baselines intact.
 
 ## Enhanced tracing connected — 2026-11-26
@@ -107,8 +138,8 @@ The new DB round trip covers five branches with real JSONB writes, timestamps
 and parent links in session-local table clones. No public trace/corpus rows,
 new migration, local model inference or paid API call were needed.
 
-The subsequent runner/live-check increment above is complete. Shared output
-validation, fixed tools and the complete Enhanced workflow remain pending.
+The subsequent runner/live-check and citation-label increments above are complete.
+Semantic grounding, fixed tools and the complete Enhanced workflow remain pending.
 
 ## Enhanced answer generation connected — 2026-11-26
 
@@ -122,8 +153,9 @@ and `generate_text()` as Simple. All five chunks retain their order and full tex
 The result keeps retrieved chunks/RRF/reranker metadata, evidence decisions,
 source labels, prompt/settings/hash and the separate checker/answer responses
 and usage. `outcome` is `answered`, `abstained` or `error`; `ok` indicates
-operational completion, not answer accuracy. Final generation checks only
-completion/nonempty text; final citation/grounding validation remains pending.
+operational completion, not answer accuracy. At that stage generation checked
+only completion/nonempty text; citation membership is now implemented above.
+Semantic grounding remains open.
 
 **280 offline unit tests passed**, including seven new Enhanced tests, plus
 Ruff `F`. Tests verify zero calls below 0.95, one checker call on rejection and
@@ -1562,7 +1594,8 @@ Audit: `outputs/validation/qwen4b-batch4-20261125T184838008770Z.json`.
 ## Next small step
 
 The Enhanced answer function, optional DB tracing and live runner are implemented
-and checked on P07/P30/P19. Next add shared output validation. Full-set 0.6B and
+and checked on P07/P30/P19. Shared citation-label validation is now also tested.
+Next define the first read-only DB tool and its frozen fixture. Full-set 0.6B and
 additional batching comparisons are optional. Both
 profiles, candidate/evidence state and prior reports are preserved.
 
@@ -1579,7 +1612,7 @@ immutable; final scoring, held-out allocation and thesis settings remain open.
 
 Dense, full-text, RRF and full-set Qwen4B diagnostics are complete. Reranker
 workflow integration remains component work. Simple remains dense-only;
-shared output validation and Enhanced fixed tools follow separately. Final thesis
+semantic grounding and Enhanced fixed tools follow separately. Final thesis
 budgets remain open. Preserve both Atlas states, their results and P09's
 explicit-role omission; no prompt was tuned to these results.
 Keep all six public questions and both
@@ -1601,7 +1634,7 @@ Build Simple before Enhanced's hybrid/RRF/reranking and fixed tools.
 ## Not yet completed
 
 - Broader paired evaluation and additional source-specific/abstention/changed-evidence cases.
-- Shared final-answer validation, broader Enhanced answer evaluation and fixed tool conditions.
+- Semantic grounding/citation completeness, broader Enhanced answer evaluation and fixed tool conditions.
 - Additional changed document states, frozen DB fixtures and validated tools.
 - Agentic workflow, LangGraph installation and adaptive router.
 - Verified P10–P18/P20 answers, a held-out test set, rubric/judges, metrics,

@@ -1,6 +1,6 @@
 # Terminal command reference
 
-Copyable commands for the current implementation, updated on 2026-11-27.
+Copyable commands for the current implementation, updated on 2026-11-28.
 Run them from the repository root. Initial dependency, database
 and model setup are covered in [README](../README.md),
 [PostgreSQL setup](POSTGRES_SETUP.md) and [embedding setup](EMBEDDING_SETUP.md).
@@ -105,7 +105,9 @@ The runner loads Nomic once and uses dense top-five retrieval. Generator
 settings are in [pilot.toml](../configs/pilot.toml). Tracing is always enabled
 for this runner: each question has its own trace, linked by the batch run ID.
 Raw results go to `outputs/answers/<run_id>.json`; exact prompts and step
-records go to `traces` / `spans`. Quality review happens after generation.
+records go to `traces` / `spans`. Completed answers also get an `answer_citations`
+span. Unknown labels set `ok=false` and exit code 2 while preserving raw text;
+membership checks allow no-citation text and do not grade factual support.
 
 Run the four Atlas questions with their separate index:
 
@@ -168,9 +170,12 @@ JSON goes to `outputs/answers/enhanced-<timestamp>.json`, with question outcomes
 context/sources, checker/answer responses and usage, separate model-load times,
 dataset/index/source pins, model-file/config/code/lock hashes and package versions.
 The stdout summary separates `answered`, `abstained` and `error`; these describe
-execution, not correctness. The [trace map](TRACING_PLAN.md#enhanced-workflow--2026-11-26)
-explains DB stages, timings and usage. Fixed tools and final answer validation
-are separate work.
+execution, not correctness. Completed answers now run `citation_labels_v1`:
+unknown source labels create a failed `answer_citations` span, return
+`outcome="error"` and stop this runner's batch. Raw output/usage stay preserved.
+Skipped checks have `citation_validation=null`; absent citations are allowed.
+No extra model call is added. The [trace map](TRACING_PLAN.md#enhanced-workflow--2026-11-26)
+explains stages, timings and usage. Fixed tools and semantic grounding remain separate work.
 
 The P07/P30/P19 batch completed on 26 November: one cited answer, one checker
 abstention and one gate abstention, with three hosted calls and exact trace

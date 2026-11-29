@@ -5,7 +5,10 @@ from hashlib import sha256
 from importlib.resources import files
 
 from rag_workflow_lab.llm import build_answer_input, generate_text
-from rag_workflow_lab.tracing import finish_span, finish_trace, retrieve_with_trace, start_span, start_trace
+from rag_workflow_lab.tracing import (
+    finish_span, finish_trace, retrieve_with_trace, start_span, start_trace, validate_citations_with_trace,
+)
+from rag_workflow_lab.validation import CITATION_VERSION
 
 
 PROMPT_VERSION = "answer_v1"
@@ -26,6 +29,7 @@ def answer_question(connection, writer, embedder, client, generator, index_id: s
                       "max_tokens": settings.max_tokens},
         "retrieval": {"index_id": index_id, "method": "dense", "limit": 5, "distance_metric": "cosine"},
         "answer_prompt": {"version": PROMPT_VERSION, "sha256": sha256(instructions.encode()).hexdigest()},
+        "citation_validation": CITATION_VERSION,
         "context_policy": "All retrieved chunks, whole and untruncated; no final token budget selected.",
     })
     try:
@@ -51,5 +55,17 @@ def answer_question(connection, writer, embedder, client, generator, index_id: s
     error = None if ok else {"type": "IncompleteAnswer", "message": "No completed, nonempty answer was returned."}
     finish_span(writer, span_id, outputs={key: value for key, value in result.items() if key != "usage"},
                 usage=result["usage"], error=error)
+    validation = None
+    if ok:
+        try:
+            validation = validate_citations_with_trace(writer, trace_id, result["answer"], sources)
+        except Exception as exc:
+            finish_trace(writer, trace_id, answer=result["answer"],
+                         error={"type": type(exc).__name__, "message": "Citation validation failed."})
+            raise
+        ok = validation["valid"]
+        error = None if ok else {
+            "type": "CitationValidationError", "message": "Answer cites labels outside the supplied sources.",
+        }
     finish_trace(writer, trace_id, answer=result["answer"], error=error)
-    return {"trace_id": trace_id, "sources": sources, "ok": ok, **result}
+    return {"trace_id": trace_id, "sources": sources, "ok": ok, "citation_validation": validation, **result}

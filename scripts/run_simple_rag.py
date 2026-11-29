@@ -98,6 +98,7 @@ def main(argv=None) -> int:
                 "src/rag_workflow_lab/workflows/simple.py", "src/rag_workflow_lab/prompts/answer_v1.md",
                 "src/rag_workflow_lab/retrieval.py", "src/rag_workflow_lab/store.py",
                 "src/rag_workflow_lab/embeddings.py", "src/rag_workflow_lab/tracing.py",
+                "src/rag_workflow_lab/validation.py",
             )},
         }
         print(f"Selected {len(questions)} question(s); run {run_id}.", file=sys.stderr, flush=True)

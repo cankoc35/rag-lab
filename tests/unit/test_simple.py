@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 from rag_workflow_lab.config import EmbeddingSettings, GeneratorSettings
 from rag_workflow_lab.embeddings import MODEL_ID, MODEL_REVISION
 from rag_workflow_lab.llm import build_answer_input
+from rag_workflow_lab.validation import CITATION_VERSION, validate_citations
 from rag_workflow_lab.workflows.simple import answer_question
 
 
@@ -26,6 +27,8 @@ class SimpleTests(unittest.TestCase):
         self.span = self.enterContext(patch("rag_workflow_lab.workflows.simple.start_span", return_value="llm-span"))
         self.finish = self.enterContext(patch("rag_workflow_lab.workflows.simple.finish_trace"))
         self.finish_span = self.enterContext(patch("rag_workflow_lab.workflows.simple.finish_span"))
+        self.citations = self.enterContext(patch("rag_workflow_lab.workflows.simple.validate_citations_with_trace",
+                                                side_effect=lambda writer, trace_id, answer, sources: validate_citations(answer, sources)))
         self.retrieve = self.enterContext(patch("rag_workflow_lab.workflows.simple.retrieve_with_trace",
                                                return_value=(self.matches, "trace")))
         self.response = SimpleNamespace(id="response", model="gpt-6-luna", status="completed",
@@ -60,11 +63,16 @@ class SimpleTests(unittest.TestCase):
         self.assertEqual(self.span.call_args.args[4]["prompt"], request["input"])
         self.finish.assert_called_once_with(self.writer, "trace", answer=result["answer"], error=None)
         self.assertTrue(result["ok"])
+        self.assertTrue(result["citation_validation"]["valid"])
+        self.assertEqual(self.start.call_args.kwargs["configuration"]["citation_validation"], CITATION_VERSION)
+        self.citations.assert_called_once_with(self.writer, "trace", result["answer"], result["sources"])
         self.assertIsNone(self.finish_span.call_args.kwargs["usage"])
 
     def test_empty_context_is_explicit_and_instructions_allow_abstention(self):
         self.matches.clear()
-        self.run_question()
+        self.response.output_text = "The supplied evidence is insufficient."
+        result = self.run_question()
+        self.assertTrue(result["ok"])
         request = self.client.responses.create.call_args.kwargs
         self.assertEqual(json.loads(request["input"])["sources"], [])
         self.assertIn("insufficient", request["instructions"])
@@ -81,6 +89,27 @@ class SimpleTests(unittest.TestCase):
                 self.assertEqual(result["answer"], answer)
                 self.assertEqual(self.finish_span.call_args.kwargs["usage"], usage)
                 self.assertIsNotNone(self.finish.call_args.kwargs["error"])
+                self.assertIsNone(result["citation_validation"])
+        self.citations.assert_not_called()
+
+    def test_unknown_citation_fails_workflow_but_preserves_completed_model_response(self):
+        self.response.output_text = "Raw answer [S8]."
+        result = self.run_question()
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["answer"], "Raw answer [S8].")
+        self.assertEqual(result["citation_validation"]["unknown_labels"], ["S8"])
+        self.assertIsNone(self.finish_span.call_args.kwargs["error"])
+        self.assertEqual(self.finish.call_args.kwargs["error"]["type"], "CitationValidationError")
+        self.client.responses.create.assert_called_once()
+
+    def test_citation_logging_failure_closes_root_as_error_and_keeps_raw_answer(self):
+        self.citations.side_effect = RuntimeError("secret-writer-message")
+        with self.assertRaises(RuntimeError):
+            self.run_question()
+        self.assertEqual(self.finish.call_args.kwargs["answer"], self.response.output_text)
+        self.assertNotIn("secret-writer-message", json.dumps(self.finish.call_args.kwargs))
+        self.client.responses.create.assert_called_once()
 
     def test_provider_failure_is_sanitized_and_does_not_retry(self):
         self.client.responses.create.side_effect = RuntimeError("secret-provider-message")

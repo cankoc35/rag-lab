@@ -7,7 +7,7 @@ The owner rejected MLflow on 2026-11-16. Project-owned PostgreSQL tracing is
 the new direction. Its [code and migration](TRACING_PLAN.md) were subsequently
 applied on the owner's instruction and verified with one real P04 query.
 
-**Current position, 2026-11-27:** the 120-question Qwen4B evaluation is verified
+**Current position, 2026-11-28:** the 120-question Qwen4B evaluation is verified
 and the owner selected 4B with its latency accepted. The live RRF top-20 →
 Qwen4B → initial top-5 path passed a real P05 check with exact saved-order/score
 parity. Three explicit evidence policies and an Enhanced context hook are now
@@ -20,8 +20,8 @@ preserving all negative blocks. The owner now confirms a 0.95 question gate
 before Luna, accepting rejection below it. The combined mode is now implemented
 and offline-tested. Enhanced accepted-context generation now also passes offline
 tests. Optional Enhanced tracing also passes temporary-table DB checks;
-the live runner now also passes a P07/P30/P19 end-to-end check. Shared output
-validation and fixed tools follow separately.
+the live runner now also passes a P07/P30/P19 end-to-end check. Shared citation-label
+validation is implemented and offline/DB-tested. Semantic grounding and fixed tools remain open.
 Read the latest [handoff snapshot](HANDOFF.md#resume-snapshot--2026-11-26)
 before the dated records.
 
@@ -198,8 +198,9 @@ are implemented and offline-tested. Independent controls remain available;
 blocked context never invokes the answer model. Enhanced DB tracing now also
 passes offline and session-local DB checks. The live terminal runner and a
 P07/P30/P19 check are complete with exact DB read-back and unchanged corpus.
-Next add shared final-answer citation-label validation. Grounding/retry policy
-and fixed tool behavior remain separate work.
+Shared final-answer citation-label validation is now implemented and tested.
+Next define the first fixed read-only database tool and its frozen Atlas fixture
+before implementing it. Exact tool conditions and grounding/retry policy remain open.
 
 The authorized P07/P05/P19 Luna sample is complete after replacing the expired
 key. All three original responses pass the updated quote check offline; see
@@ -307,8 +308,8 @@ The subsequent 120-question 4B run is verified: full support @5 rises from
 withdraws the 10-second requirement. Full 0.6B/batching comparisons are optional.
 The RRF top-20 → Qwen4B → initial top-5 retrieval path is now live-verified;
 explicit evidence modes and accepted-context answer generation are implemented.
-Optional Enhanced tracing and the live runner are also tested. Next add shared
-output validation. Keep candidates/references
+Optional Enhanced tracing, the live runner and shared citation-label validation
+are also tested. Next define the first DB tool/fixture. Keep candidates/references
 fixed and preserve all baseline reports.
 See [results](QWEN_RERANKER_COMPARISON.md) and [setup](QWEN_RERANKER_SETUP.md).
 Final candidate/context limits remain open.

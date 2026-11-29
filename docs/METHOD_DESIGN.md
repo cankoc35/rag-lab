@@ -1,6 +1,6 @@
 # Method-level design — first draft
 
-**Status:** Working draft, updated 2026-11-27. The owner approved the initial
+**Status:** Working draft, updated 2026-11-28. The owner approved the initial
 Simple/Enhanced design below, PostgreSQL docs/synthetic-runbook pilot and
 prior-knowledge controls. Agentic details, the router and final thesis protocol
 remain open. The supervisor liked the
@@ -127,7 +127,11 @@ Optional DB tracing now separates retrieval, reranking, evidence decisions and
 checker/answer calls; offline and temporary-table DB tests pass. A live runner
 now completes P07/P30/P19 with two checker calls and one final answer, verified
 against DB records. This is a selected execution diagnostic; broader answer
-evaluation, shared output validation and fixed tools remain pending.
+evaluation, semantic grounding and fixed tools remain pending. Simple and
+Enhanced now share `citation_labels_v1`: completed answers are checked for
+unknown source labels, with raw responses preserved and a separate validation
+span. This verifies membership only; it requires no citations and establishes
+no semantic support or correctness. Prompts/models/retrieval are unchanged.
 
 Technical basis: pgvector documents combining dense retrieval with PostgreSQL
 full-text search and [rank fusion](https://github.com/pgvector/pgvector#hybrid-search).
