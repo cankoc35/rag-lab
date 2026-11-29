@@ -1,6 +1,6 @@
 # Method-level design — first draft
 
-**Status:** Working draft, updated 2026-11-28. The owner approved the initial
+**Status:** Working draft, updated 2026-11-29. The owner approved the initial
 Simple/Enhanced design below, PostgreSQL docs/synthetic-runbook pilot and
 prior-knowledge controls. Agentic details, the router and final thesis protocol
 remain open. The supervisor liked the
@@ -47,7 +47,7 @@ flowchart LR
 | Workflow | Initial behavior | Decision status |
 | --- | --- | --- |
 | Simple | One dense retrieval pass, then answer or abstain. No hybrid search, reranking or sandbox tools in the initial baseline. | Implemented; live P01–P06 completed on 2026-11-17. Editorial review found four answers meeting recorded requirements and P03/P05 partial; broader controls remain. |
-| Enhanced | Dense + PostgreSQL full-text retrieval, RRF merge/deduplication, Qwen3-Reranker-4B, then answer. Relevant tool steps follow predefined Python conditions/order. | Initial design approved, 2026-11-13; Qwen4B selected 2026-11-25; workflow integration, budgets and exact tool conditions remain open. |
+| Enhanced | Dense + PostgreSQL full-text retrieval, RRF merge/deduplication, Qwen3-Reranker-4B, then answer. Relevant tool steps follow predefined Python conditions/order. | Document-tool, gate/checker, answer and tracing implemented; DB tools, budgets and their conditions remain open. |
 | Agentic | Shared relevant tool access; the model chooses actions from observations within limits. | General direction retained; detailed design deferred until that stage. |
 | Router | Chooses a workflow using permitted input signals. | Proposed; designed after fixed workflows and Agentic. |
 
@@ -77,6 +77,26 @@ Further additions can be considered explicitly later.
 - **Agentic later:** retain comparable relevant tool interfaces for the future
   fixed-versus-dynamic comparison, but defer graph, planning and loop details.
   No tool/workflow is implemented by recording this design.
+
+**Owner direction, 2026-11-29:** at least six shared tools, with a ten-tool
+catalog considered. The [catalog proposal](TOOL_CATALOG.md) stages six initial
+capabilities and four diagnostic extensions. Tool count alone does not define
+agentic behavior or prove an efficiency/quality difference: distinguish exposed
+tools, actual calls and sequential decision rounds. Use the same capabilities
+and frozen state for both workflows, with concrete multi-tool/conditional tasks.
+Exact interfaces, final count and budgets remain open.
+
+**Implemented boundary, 2026-11-29:** Enhanced calls `search_documents_v1`
+once through fixed Python control. The tool exposes only `query`; the application
+binds the index/models/resources. Its existing top-five retrieval is unchanged,
+and evidence/answer validation remain separate stages. A tool trace span owns
+the retrieval/reranking children. Agentic registration/model selection and
+sandbox tools remain pending; this adapter adds no model decision or quality claim.
+
+The subsequent [replica-lag contract](REPLICA_LAG_TOOL.md) prepares five frozen
+observation states and separate dev cases. The tool returns measurement evidence;
+policy interpretation stays in the workflow. Its callable and evidence integration
+are not implemented, and existing document policies remain unchanged.
 
 During development, measure dense-only, hybrid-only and hybrid-plus-reranking
 conditions in sequence to distinguish component contributions. These are

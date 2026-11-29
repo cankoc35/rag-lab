@@ -1,6 +1,6 @@
 # Current status
 
-**Last updated:** 2026-11-28. This is the current implementation boundary.
+**Last updated:** 2026-11-29. This is the current implementation boundary.
 Detailed dated records are in [STATUS_HISTORY.md](STATUS_HISTORY.md);
 plans are in [ROADMAP](ROADMAP.md), decisions in [PROJECT_CONTEXT](PROJECT_CONTEXT.md),
 and code/artifact paths in [HANDOFF](HANDOFF.md).
@@ -24,6 +24,8 @@ links and `git diff --check` passed; application tests were not repeated.
 | Embedding | Pinned local Nomic; normalized 768-dimensional vectors; shared fourteen-snapshot index has 151 vectors |
 | Database | Applied Alembic `0002`; 18 snapshots, 175 chunks, four indexes/224 vectors, 27 traces/49 spans (read-only verification 2026-11-26); corpus fingerprints unchanged |
 | Retrieval | Dense, English OR full-text and equal-weight RRF (`k=60`, 20 candidates/method); live `retrieve_reranked()` verified on P05 with exact saved-order/score parity; Simple remains dense with `limit=5` |
+| Document tool | `search_documents_v1`: query-only bound interface, called by Enhanced's fixed Python path; tool span owns hybrid/reranking children; Agentic registration pending |
+| Replica-lag preparation | `get_replica_lag_v1` contract, five frozen states/four records and five separate development cases prepared; no migration, import or tool execution yet |
 | Reranker runtime | Selected Qwen4B: 120 questions/2,400 pairs verified, batch one, 43.69 s/question; full support @5 improves 82/100 to 92/100. Latency accepted; Enhanced live runner checked on P07/P30/P19 |
 | Evidence checks | Four modes including `threshold_sufficiency`; below-0.95 gates skip Luna; offline combined replay permits 14 positives/blocks 9 negatives and skips P19's checker |
 | Diagnostics | Schema 4 / `annotated-evidence-v2`: all six quality metrics at 5/10/20, answerable-only means, separate negatives and manual-review candidates; elapsed time retained |
@@ -46,6 +48,76 @@ Nomic revision: `e9b6763023c676ca8431644204f50c2b100d9aab`, CPU float32,
 - Expanded shared scope, 151 vectors: `nomic-b2793fdf4ef7869c0589851fb5ee19da961118e251066311e0219f79d534c3d1`.
 
 Keep pinned questions/snapshots/chunks/index unchanged when comparing workflows.
+
+## Replica-lag data and contract — 2026-11-29
+
+[REPLICA_LAG_TOOL.md](REPLICA_LAG_TOOL.md) defines the next tool's single
+resource input (`replica_id`) and exact result fields/statuses. The application
+binds observation state and DB resources. Tool results report measurements,
+not policy judgments; NULL values and absent records remain distinct.
+
+[replica_lag_v1.json](../data/sandbox/replica_lag_v1.json) contains five explicit
+states with 3/12/5/NULL/no-row observations. Four records have unique evidence
+IDs and invented UTC timestamps. These are alternative synthetic states, not
+live measurements. [Five dev cases](../data/evaluation/dev/replica_lag_questions_v1.json)
+reuse one question template, pin fixture/document hashes and annotate expected
+tool outputs plus criterion results. They are not independent held-out samples
+and are not supported by the current document runners yet.
+
+Offline checks verified state/record uniqueness, timestamps/units/numeric
+validity, both source pins/sections, exact expected outputs, the inclusive
+five-second boundary and NULL/no-row distinctions. All 99 protected existing
+tracked code/config/corpus/dataset files are unchanged. Audit:
+`outputs/validation/replica-lag-preparation-20261129.json`.
+No application code, migration, DB import, model call or tool execution ran.
+Prior unit/DB test counts below are historical; this artifact-only increment
+used offline reference checks and local Markdown-link/diff checks.
+
+**Next:** prepare the sandbox migration, fixture import and raw-SQL lookup/tool
+with tests, then integrate tool evidence under a versioned Enhanced workflow.
+The current document-only gate/checker and 120-question dataset remain unchanged.
+
+## Document-tool interface — 2026-11-29
+
+[tools/retrieval.py](../src/rag_workflow_lab/tools/retrieval.py) now defines
+`search_documents_v1`, its function schema and `make_search_documents(...)`.
+The returned callable accepts only `query`; connections, index, embedder and
+scorer stay application-bound. Enhanced calls it once before its existing
+evidence checks. It returns up to five whole chunks with source IDs, headings
+and component/reranker scores, excluding arbitrary metadata and gold fields.
+The retrieval order/scores and checker/answer inputs remain unchanged.
+
+Traced calls add `tool:search_documents`, with hybrid retrieval/reranking as
+children. Arguments, bound index, version and exact returned chunks are saved;
+root configuration records the definition and `fixed_python` selection. The
+runner hashes the new module. There is no model-selected call, Agentic loop,
+new model call, dependency, migration or corpus/dataset change.
+
+**323 offline tests, 7 PostgreSQL tracing tests and Ruff `F` passed.** The DB
+tests use temporary table clones and stubbed models; no public trace rows or
+hosted requests were added. Offline parity checks cover ordering/ties, whole
+text, prompts, scope restrictions, empty results and failures without retries.
+
+The subsequent replica-lag contract/fixture preparation is recorded above.
+
+## Shared tool catalog direction — 2026-11-29
+
+The owner requests at least six tools and would like to explore ten. The
+[proposed catalog](TOOL_CATALOG.md) defines six initial candidates plus four
+diagnostic extensions, shared by Enhanced and Agentic. It separates catalog
+size from actual calls/decision rounds and outlines a controlled six-versus-ten
+comparison on common solvable questions. Exact contracts/count/budgets remain
+open. This catalog-planning step itself added no tool, fixture or experiment;
+the subsequent document-tool implementation is recorded above.
+
+The current 120-question document set and prior results remain intact. New
+tool observations need separately versioned questions because they can change
+answerability. That planning increment changed only documentation; its prior
+317 offline/7 tracing DB results were historical. The subsequent implementation
+and current verification are recorded in the document-tool section above.
+
+The first interface is now implemented. Lag observations are the next new
+database capability; the other proposed tools still need concrete contracts.
 
 ## Shared citation-label validation — 2026-11-28
 
@@ -74,8 +146,9 @@ skipped. Original report hashes are unchanged; audit:
 `outputs/validation/citation-replay-20261128.json`. No hosted requests, local
 model inference, migration or public trace writes ran for this increment.
 
-**Next:** define the first fixed read-only database tool and its frozen Atlas
-fixture. Semantic grounding/retry policy and broader answer evaluation remain open.
+The subsequent catalog direction above broadens planning to at least six tools.
+Lag observations remain the proposed first implementation. Semantic grounding/
+retry policy and broader answer evaluation remain open.
 
 ## Enhanced runner and live check — 2026-11-26
 

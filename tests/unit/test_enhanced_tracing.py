@@ -32,7 +32,7 @@ class EnhancedTracingTests(unittest.TestCase):
         self.finish = self.enterContext(patch("rag_workflow_lab.workflows.enhanced.finish_trace"))
         self.span = Mock(side_effect=lambda *a, **kw: a[3])
         self.finish_span = Mock()
-        for module in ("tracing", "workflows.enhanced"):
+        for module in ("tracing", "workflows.enhanced", "tools.retrieval"):
             self.enterContext(patch(f"rag_workflow_lab.{module}.start_span", self.span))
             self.enterContext(patch(f"rag_workflow_lab.{module}.finish_span", self.finish_span))
         self.assessment = {"status": "sufficient", "reason": "The policy gives the limit.",
@@ -66,9 +66,16 @@ class EnhancedTracingTests(unittest.TestCase):
         self.assertEqual(config["configuration"]["reranker"]["revision"], "pinned")
         self.assertEqual(config["configuration"]["reranker"]["batch_size"], 1)
         self.assertEqual(config["configuration"]["dataset_version"], "1.8.0")
+        self.assertEqual(config["configuration"]["document_tool"]["version"], "search_documents_v1")
+        self.assertEqual(config["configuration"]["document_tool"]["selection"], "fixed_python")
         starts, ends = self.starts(), self.finishes()
-        self.assertEqual(list(starts), ["hybrid_retrieval", "rerank", "evidence_check", "sufficiency_check", "answer", "answer_citations"])
+        self.assertEqual(list(starts), ["search_documents", "hybrid_retrieval", "rerank", "evidence_check", "sufficiency_check", "answer", "answer_citations"])
         self.assertTrue(all(call.args[1] == "trace" for call in starts.values()))
+        self.assertEqual(starts["search_documents"].args[2], "tool")
+        self.assertEqual(starts["search_documents"].args[4]["arguments"], {"query": "Raw question?"})
+        for name in ("hybrid_retrieval", "rerank"):
+            self.assertEqual(starts[name].kwargs["parent_span_id"], "search_documents")
+        self.assertEqual(ends["search_documents"]["outputs"]["chunks"], result["retrieved_chunks"])
         self.assertEqual(starts["sufficiency_check"].kwargs["parent_span_id"], "evidence_check")
         self.assertEqual(len(ends["hybrid_retrieval"]["outputs"]["chunks"]), 20)
         self.assertEqual(len(ends["rerank"]["outputs"]["ranking"]), 20)
@@ -96,7 +103,7 @@ class EnhancedTracingTests(unittest.TestCase):
         self.generator, self.client = None, None
         result = self.run_question()
         self.assertEqual(result["outcome"], "abstained")
-        self.assertEqual(list(self.starts()), ["hybrid_retrieval", "rerank", "evidence_check"])
+        self.assertEqual(list(self.starts()), ["search_documents", "hybrid_retrieval", "rerank", "evidence_check"])
         check = self.finishes()["evidence_check"]["outputs"]
         self.assertEqual(check["decision"], "score_reject")
         self.assertFalse(check["checker_called"])
@@ -155,6 +162,7 @@ class EnhancedTracingTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     self.run_question()
                 self.assertEqual(self.finishes()[name]["error"]["type"], "RuntimeError")
+                self.assertEqual(self.finishes()["search_documents"]["error"]["type"], "RuntimeError")
                 operation.side_effect = None
         self.client.responses.create.assert_not_called()
         self.assertNotIn("DO_NOT_LOG", str(self.finish.call_args_list) + str(self.finish_span.call_args_list))
@@ -171,7 +179,7 @@ class EnhancedTracingTests(unittest.TestCase):
         self.assertNotIn("DO_NOT_LOG", str(self.finish.call_args_list) + str(self.finish_span.call_args_list))
 
     def test_llm_span_write_failure_stops_before_each_paid_call(self):
-        for stage, expected_calls in (("sufficiency_check", 0), ("answer", 1), ("answer_citations", 2)):
+        for stage, expected_calls in (("search_documents", 0), ("sufficiency_check", 0), ("answer", 1), ("answer_citations", 2)):
             with self.subTest(stage=stage):
                 def start(writer, trace_id, kind, name, inputs, **kwargs):
                     if name == stage:
@@ -186,7 +194,7 @@ class EnhancedTracingTests(unittest.TestCase):
                 self.assertIsNotNone(self.finish.call_args.kwargs["error"])
 
     def test_logging_failure_after_model_response_never_reports_success(self):
-        for stage, expected_calls in (("sufficiency_check", 1), ("answer", 2), ("answer_citations", 2)):
+        for stage, expected_calls in (("search_documents", 0), ("sufficiency_check", 1), ("answer", 2), ("answer_citations", 2)):
             with self.subTest(stage=stage):
                 def finish(writer, span_id, **kwargs):
                     if span_id == stage:

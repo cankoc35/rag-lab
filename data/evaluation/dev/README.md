@@ -15,6 +15,17 @@ preserves all earlier records and completes the approved target:
 **120 unique development questions, 100 answerable + 20 unanswerable**.
 All topic budgets are met; this is not a held-out thesis set or a quality result.
 
+## Separate replica-lag cases — 2026-11-29
+
+[replica_lag_questions_v1.json](replica_lag_questions_v1.json) prepares five
+state-sensitive cases of one English question template, separate from the
+120 document questions. It pins the synthetic fixture and inventory/policy
+sources, with expected tool outputs and criterion outcomes kept as gold.
+The [contract](../../../docs/REPLICA_LAG_TOOL.md) describes the 3/12/5/NULL/no-row
+cases and runtime boundary. These references are offline-checked; the tool,
+DB import and runner support are not implemented. This case format is not an
+input to the existing document-dataset validator or answer runners.
+
 ## Current annotations — version 1.8.0, 2026-11-25
 
 Use [expanded_questions_v1_8.json](expanded_questions_v1_8.json) for the current

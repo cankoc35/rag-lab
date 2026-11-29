@@ -291,7 +291,7 @@ class EvidenceTests(unittest.TestCase):
 
     def test_enhanced_combined_context_obeys_checker_result_after_passing_gate(self):
         self.response.output_text = json.dumps(assessment("partial"))
-        with patch("rag_workflow_lab.workflows.enhanced.retrieve_reranked", return_value=self.matches):
+        with patch("rag_workflow_lab.workflows.enhanced.make_search_documents", return_value=Mock(return_value=self.matches)):
             result = prepare_context(None, None, "index", "Question", Mock(),
                                      mode="threshold_sufficiency", client=self.client, generator=self.generator)
         self.assertEqual(result["context"], [])
@@ -303,7 +303,7 @@ class EvidenceTests(unittest.TestCase):
 class EnhancedContextTests(unittest.TestCase):
     def test_combined_context_gate_skips_checker_without_api_resources(self):
         matches = [match(.94)]
-        with patch("rag_workflow_lab.workflows.enhanced.retrieve_reranked", return_value=matches):
+        with patch("rag_workflow_lab.workflows.enhanced.make_search_documents", return_value=Mock(return_value=matches)):
             result = prepare_context(None, None, "index", "Question", Mock(), mode="threshold_sufficiency")
         self.assertEqual(result["context"], [])
         self.assertEqual(result["retrieved_chunks"], matches)
@@ -311,7 +311,7 @@ class EnhancedContextTests(unittest.TestCase):
 
     def test_rejected_context_is_empty_but_retrieved_chunks_remain_inspectable(self):
         matches = [match(.9)]
-        with patch("rag_workflow_lab.workflows.enhanced.retrieve_reranked", return_value=matches) as retrieve:
+        with patch("rag_workflow_lab.workflows.enhanced.make_search_documents", return_value=Mock(return_value=matches)) as retrieve:
             result = prepare_context(None, None, "index", "Question", Mock(), mode="threshold")
         retrieve.assert_called_once()
         self.assertEqual(result["context"], [])
@@ -320,12 +320,12 @@ class EnhancedContextTests(unittest.TestCase):
 
     def test_allowed_context_keeps_all_selected_chunks_including_low_scores(self):
         matches = [match(.99), {**match(.1), "chunk_id": "supporting-chunk"}]
-        with patch("rag_workflow_lab.workflows.enhanced.retrieve_reranked", return_value=matches):
+        with patch("rag_workflow_lab.workflows.enhanced.make_search_documents", return_value=Mock(return_value=matches)):
             result = prepare_context(None, None, "index", "Question", Mock(), mode="threshold")
         self.assertEqual(result["context"], matches)
 
     def test_invalid_mode_does_not_start_retrieval_or_reranking(self):
-        with patch("rag_workflow_lab.workflows.enhanced.retrieve_reranked") as retrieve:
+        with patch("rag_workflow_lab.workflows.enhanced.make_search_documents") as retrieve:
             with self.assertRaises(ValueError):
                 prepare_context(None, None, "index", "Question", Mock(), mode="invalid")
         retrieve.assert_not_called()

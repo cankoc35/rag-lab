@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "fixture_id": "atlas-replica-lag",
+  "fixture_version": "1.0.0",
+  "data_classification": "synthetic",
+  "document_state": "atlas-expanded-v1",
+  "metric": "reported_replay_lag",
+  "unit": "seconds",
+  "states": [
+    {
+      "state_id": "atlas-lag-v1-a",
+      "observations": [
+        {
+          "observation_id": "atlas-lag-v1-a-01",
+          "replica_id": "atlas-replica-01",
+          "replay_lag_seconds": 3.0,
+          "observed_at": "2026-11-29T09:00:00Z"
+        }
+      ]
+    },
+    {
+      "state_id": "atlas-lag-v1-b",
+      "observations": [
+        {
+          "observation_id": "atlas-lag-v1-b-01",
+          "replica_id": "atlas-replica-01",
+          "replay_lag_seconds": 12.0,
+          "observed_at": "2026-11-29T09:00:00Z"
+        }
+      ]
+    },
+    {
+      "state_id": "atlas-lag-v1-c",
+      "observations": [
+        {
+          "observation_id": "atlas-lag-v1-c-01",
+          "replica_id": "atlas-replica-01",
+          "replay_lag_seconds": 5.0,
+          "observed_at": "2026-11-29T09:00:00Z"
+        }
+      ]
+    },
+    {
+      "state_id": "atlas-lag-v1-d",
+      "observations": [
+        {
+          "observation_id": "atlas-lag-v1-d-01",
+          "replica_id": "atlas-replica-01",
+          "replay_lag_seconds": null,
+          "observed_at": "2026-11-29T09:00:00Z"
+        }
+      ]
+    },
+    {
+      "state_id": "atlas-lag-v1-e",
+      "observations": []
+    }
+  ]
+}

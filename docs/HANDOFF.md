@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-11-28. Use [STATUS](STATUS.md) for the current boundary and
+**Updated:** 2026-11-29. Use [STATUS](STATUS.md) for the current boundary and
 [STATUS_HISTORY](STATUS_HISTORY.md) for dated evidence. Scaffolds are not features.
 
 ## Read first
@@ -13,7 +13,7 @@ before experiment changes and LITERATURE_GAPS before novelty claims.
 ## Resume snapshot — 2026-11-26
 
 This is the current stopping point for a new assistant, including Claude.
-Refreshed on 28 November after the shared citation-label validation increment.
+Refreshed on 29 November after replica-lag contract/fixture preparation.
 The longer preparation records below are historical; use this snapshot and
 the current owner decisions in PROJECT_CONTEXT when their older next-step
 wording differs. [CLAUDE.md](../CLAUDE.md) is a short entry point to the same rules.
@@ -124,18 +124,53 @@ wording differs. [CLAUDE.md](../CLAUDE.md) is a short entry point to the same ru
   **317 offline tests and 7 tracing DB tests passed**. Offline replay validates
   fourteen saved answers and skips two fixed abstentions; all source files and
   old traces are preserved. Audit: `outputs/validation/citation-replay-20261128.json`.
-- **Not built:** DB tools and frozen fixtures, Agentic graph, router,
-  tool/router spans, semantic grounding/citation completeness and retry policy.
+- **Latest owner direction (2026-11-29):** at least six shared tools, with ten
+  considered. [TOOL_CATALOG](TOOL_CATALOG.md) proposes six initial capabilities
+  and four diagnostic extensions; the exact catalog/contracts/budgets are not
+  frozen. Count available tools, actual invocations and model decision rounds
+  separately. Preserve v1.8; new tool observations/questions need separate versions.
+- **Document tool (added 2026-11-29):**
+  [tools/retrieval.py](../src/rag_workflow_lab/tools/retrieval.py) defines
+  `search_documents_v1`, `TOOL_DEFINITION` and `make_search_documents(...)`.
+  Bind connection/embedder/index/scorer once; the returned callable takes only
+  `query`. Enhanced calls it through Python; Luna receives no tool catalog.
+  Same hybrid/RRF/Qwen top five, whole text/order/scores and model prompts;
+  returned metadata is restricted to the documented source/score fields and
+  heading path. Gate/checker/generation remain outside the tool.
+  Traced calls add a `tool:search_documents` parent for hybrid/reranking;
+  root configuration records definition/version/fixed selection and the runner
+  hashes the new module. **323 offline tests, 7 tracing DB tests and Ruff `F`
+  passed**, with stubbed models and session-local DB tables. No new inference,
+  hosted requests, migration, public traces or dataset changes.
+- **Replica-lag preparation (2026-11-29):**
+  [Contract](REPLICA_LAG_TOOL.md), [fixture](../data/sandbox/replica_lag_v1.json)
+  and [dev cases](../data/evaluation/dev/replica_lag_questions_v1.json).
+  Five alternative states have 3/12/5/NULL/no-row observations; four records
+  include stable IDs and invented UTC times. `get_replica_lag_v1` will expose
+  only `replica_id`, with state/DB bound by the application, and return
+  `available`/`unavailable`/`not_found` plus measurement provenance. Thresholds
+  stay in documents, gold expectations in evaluation data. Five cases share
+  one question template, pin fixture/document hashes and remain separate from
+  v1.8. Their case format is not accepted by current document runners.
+  Offline references/uniqueness/boundary/missing-data checks passed; 99 existing
+  tracked code/config/corpus/dataset files are unchanged. Audit:
+  `outputs/validation/replica-lag-preparation-20261129.json`. No new unit/DB/model
+  runs; application code, migrations and DB contents were not changed.
+- **Not built:** DB tools, fixture import and other sandbox fixtures, Agentic graph/registration, router,
+  router spans, semantic grounding/citation completeness and retry policy.
   LangGraph is selected but uninstalled.
 
 ### Next small increment
 
 The samples, quote repair, combined gate/checker and accepted-context answer
-function, tracing, live runner/check and citation-label validation are complete.
+function, tracing, live runner/check, citation-label validation, document-tool
+interface and replica-lag data/contract preparation are complete.
 Do not repeat paid calls or the 120-question Qwen benchmark to resume. Next
-define the **first fixed read-only database tool and its frozen Atlas fixture**
-before coding it. Exact tool conditions and semantic grounding/retry policy
-remain open. Keep resources caller-owned.
+prepare **the sandbox migration, explicit fixture import and raw-SQL lookup/tool
+for `get_replica_lag_v1`, with offline and DB tests**. Its data/contract are ready;
+workflow evidence integration follows separately. The
+four additional diagnostic tools are candidates, not a completed/final set.
+Exact conditions and semantic grounding/retry policy remain open. Keep resources caller-owned.
 The chosen development cutoff does not freeze a final thesis policy.
 
 `answer_question(connection, embedder, client, generator, index_id, question,
@@ -149,7 +184,7 @@ including usage. Invalid checker output and incomplete/empty answers have
 checks do not establish factual support or answer accuracy. A completed,
 nonempty generated reply now runs the shared citation check; invalid labels
 set `ok=false`/`outcome="error"`. `citation_validation` contains the result or
-is null when skipped. A traced accepted/completed path now has six spans;
+is null when skipped. A traced accepted/completed path now has seven spans;
 the historical 26 November run still has five for P07.
 
 Use [the terminal runner](COMMANDS.md#enhanced-rag) to load real models and call
@@ -233,6 +268,7 @@ connected in Python; live verification and the complete fixed-tool workflow rema
 | File | Why read it next |
 | --- | --- |
 | [retrieval.py](../src/rag_workflow_lab/retrieval.py) | Live dense/full-text/RRF and `retrieve_reranked()` (fused top 20 → caller scorer → top `limit`) |
+| [tools/retrieval.py](../src/rag_workflow_lab/tools/retrieval.py), [tool tests](../tests/unit/test_retrieval_tool.py) | Query-only `search_documents_v1`, application-bound scope, explicit result contract and tool trace parent |
 | [test_hybrid_retrieval.py](../tests/unit/test_hybrid_retrieval.py) | RRF tests and reranked-path tests, including passage/order parity with the probe |
 | [store.py](../src/rag_workflow_lab/store.py), [llm.py](../src/rag_workflow_lab/llm.py) | SQL results already include chunk text/metadata; existing cited context construction |
 | [reranker_smoke.py](../scripts/reranker_smoke.py) | Native `pair_tokens`, `score`, `score_batch`; no silent truncation |
@@ -293,11 +329,11 @@ Saved local evidence, all present at handoff:
 
 ### Local state and verification boundary
 
-Checkout checked at the start of 28 November: `main`, HEAD
-`e374e68` (`Add enhanced tests for answer generation, CLI runner, and tracing`).
-The worktree was clean at that point. Current uncommitted changes add shared
-citation-label validation, workflow/trace integration, tests and documentation.
-The combined evidence mode and live runner are already implemented.
+Checkout checked at the start of this 29 November planning increment: `main`,
+HEAD `60ca4fa` (`Implement shared citation-label validation and integrate into workflows`).
+The worktree was clean at that point. Current uncommitted changes document the
+owner's six-to-ten-tool direction and proposed catalog; application code is unchanged.
+The combined evidence mode, live runner and citation membership checks are implemented.
 Inspect `git status` and `git diff`; preserve existing work. Model files under `data/local/` and run reports under
 `outputs/` are local/ignored artifacts, not guaranteed by a fresh clone.
 

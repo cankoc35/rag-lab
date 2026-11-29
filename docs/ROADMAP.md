@@ -7,7 +7,7 @@ The owner rejected MLflow on 2026-11-16. Project-owned PostgreSQL tracing is
 the new direction. Its [code and migration](TRACING_PLAN.md) were subsequently
 applied on the owner's instruction and verified with one real P04 query.
 
-**Current position, 2026-11-28:** the 120-question Qwen4B evaluation is verified
+**Current position, 2026-11-29:** the 120-question Qwen4B evaluation is verified
 and the owner selected 4B with its latency accepted. The live RRF top-20 →
 Qwen4B → initial top-5 path passed a real P05 check with exact saved-order/score
 parity. Three explicit evidence policies and an Enhanced context hook are now
@@ -22,6 +22,8 @@ and offline-tested. Enhanced accepted-context generation now also passes offline
 tests. Optional Enhanced tracing also passes temporary-table DB checks;
 the live runner now also passes a P07/P30/P19 end-to-end check. Shared citation-label
 validation is implemented and offline/DB-tested. Semantic grounding and fixed tools remain open.
+The owner now requests at least six shared tools and wants to explore ten;
+the [catalog](TOOL_CATALOG.md) is proposed, with exact contracts/budgets still open.
 Read the latest [handoff snapshot](HANDOFF.md#resume-snapshot--2026-11-26)
 before the dated records.
 
@@ -199,8 +201,14 @@ blocked context never invokes the answer model. Enhanced DB tracing now also
 passes offline and session-local DB checks. The live terminal runner and a
 P07/P30/P19 check are complete with exact DB read-back and unchanged corpus.
 Shared final-answer citation-label validation is now implemented and tested.
-Next define the first fixed read-only database tool and its frozen Atlas fixture
-before implementing it. Exact tool conditions and grounding/retry policy remain open.
+Enhanced now invokes `search_documents_v1` through a query-only bound interface,
+with a tool span owning retrieval/reranking children. Its gate/checker and answer
+policies are unchanged; Agentic registration remains pending. The
+[`get_replica_lag_v1` contract](REPLICA_LAG_TOOL.md), frozen observations and
+five separate development cases are now prepared and offline-checked. Next
+prepare its sandbox migration, fixture import and raw-SQL lookup/tool with tests.
+Build the [remaining proposed tools](TOOL_CATALOG.md) in tested increments.
+Exact conditions, final catalog size, budgets and grounding/retry policy remain open.
 
 The authorized P07/P05/P19 Luna sample is complete after replacing the expired
 key. All three original responses pass the updated quote check offline; see

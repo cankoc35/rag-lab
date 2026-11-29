@@ -101,7 +101,7 @@ def validate_citations_with_trace(writer, trace_id, answer: str, sources: list[d
 
 
 def retrieve_reranked_with_trace(connection, writer, embedder, index_id, question, score_passage,
-                                *, trace_id, reranker_settings) -> list[dict]:
+                                *, trace_id, reranker_settings, parent_span_id=None) -> list[dict]:
     """Record fused candidates and the full reranked order under the workflow's trace."""
     if writer is connection or not writer.autocommit:
         raise ValueError("Tracing requires a separate autocommit writer connection.")
@@ -109,7 +109,7 @@ def retrieve_reranked_with_trace(connection, writer, embedder, index_id, questio
         "question": question, "index_id": index_id, "candidates_per_method": HYBRID_CANDIDATES,
         "rrf_k": RRF_K, "limit": RERANK_CANDIDATES,
         "query_input_sha256": sha256((QUERY_PREFIX + question).encode()).hexdigest(),
-    })
+    }, parent_span_id=parent_span_id)
     try:
         candidates = retrieve_hybrid(connection, embedder, index_id, question, limit=RERANK_CANDIDATES)
     except Exception as exc:
@@ -125,7 +125,7 @@ def retrieve_reranked_with_trace(connection, writer, embedder, index_id, questio
         "question": question, "candidates": chunks, "reranker": reranker_settings,
         "passage_format": "heading_path joined by ' > ', then two newlines, then whole text",
         "limit": 5,
-    })
+    }, parent_span_id=parent_span_id)
     try:
         ranked = rerank_candidates(question, candidates, score_passage)
     except Exception as exc:

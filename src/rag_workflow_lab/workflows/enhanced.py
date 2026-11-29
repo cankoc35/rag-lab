@@ -1,4 +1,4 @@
-"""Reranked retrieval, evidence checks and a source-backed answer; tools follow later."""
+"""Fixed document-tool call, evidence checks and a source-backed answer."""
 
 from dataclasses import asdict
 from hashlib import sha256
@@ -8,9 +8,10 @@ from rag_workflow_lab.evidence import (
     MODES, PROMPT_VERSION as CHECKER_PROMPT_VERSION, QUOTE_CHECK_VERSION, THRESHOLD, assess_evidence,
 )
 from rag_workflow_lab.llm import build_answer_input, generate_text
-from rag_workflow_lab.retrieval import HYBRID_CANDIDATES, RERANK_CANDIDATES, RRF_K, retrieve_reranked
+from rag_workflow_lab.retrieval import HYBRID_CANDIDATES, RERANK_CANDIDATES, RRF_K
+from rag_workflow_lab.tools.retrieval import TOOL_DEFINITION, TOOL_VERSION, make_search_documents
 from rag_workflow_lab.tracing import (
-    finish_span, finish_trace, generate_with_trace, retrieve_reranked_with_trace, start_span, start_trace,
+    finish_span, finish_trace, generate_with_trace, start_span, start_trace,
     validate_citations_with_trace,
 )
 from rag_workflow_lab.validation import CITATION_VERSION, validate_citations
@@ -25,12 +26,12 @@ def prepare_context(connection, embedder, index_id: str, question: str, score_pa
     """Return usable context only when the selected policy allows generation."""
     if mode not in MODES:
         raise ValueError(f"Evidence mode must be one of {MODES}.")
+    search_documents = make_search_documents(connection, embedder, index_id, score_passage,
+                                            writer=writer, trace_id=trace_id, reranker_settings=reranker_settings)
+    matches = search_documents(question)
     if writer is None:
-        matches = retrieve_reranked(connection, embedder, index_id, question, score_passage)
         check = assess_evidence(question, matches, mode=mode, client=client, generator=generator)
     else:
-        matches = retrieve_reranked_with_trace(connection, writer, embedder, index_id, question, score_passage,
-                                              trace_id=trace_id, reranker_settings=reranker_settings)
         span_id = start_span(writer, trace_id, "validation", "evidence_check", {
             "question": question, "mode": mode, "threshold": THRESHOLD,
             "chunk_ids": [match["chunk_id"] for match in matches],
@@ -74,6 +75,7 @@ def answer_question(connection, embedder, client, generator, index_id: str, ques
         "retrieval": {"index_id": index_id, "method": "hybrid", "candidates_per_method": HYBRID_CANDIDATES,
                       "rrf_k": RRF_K, "rerank_candidates": RERANK_CANDIDATES, "context_limit": 5},
         "reranker": {**reranker, "batch_size": 1}, "evidence_mode": mode, "threshold": THRESHOLD,
+        "document_tool": {"version": TOOL_VERSION, "definition": TOOL_DEFINITION, "selection": "fixed_python"},
         "answer_prompt_version": PROMPT_VERSION, "checker_prompt_version": CHECKER_PROMPT_VERSION,
         "quote_validation": QUOTE_CHECK_VERSION,
         "citation_validation": CITATION_VERSION,
