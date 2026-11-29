@@ -4,14 +4,15 @@
 `spans` tables. Retrieval-only, Simple and LLM-only tracing have historical live
 checks. Enhanced tracing now passes offline, session-local PostgreSQL tests and
 a three-question live runner/read-back check. No new migration is required. MLflow
-is not used. Enhanced document-tool tracing is implemented; DB tool/router
-instrumentation remains future work.
+is not used. Document-tool and standalone replica-lag tool tracing are
+implemented; DB-tool workflow integration and router instrumentation remain future work.
 
 ## Implementation files
 
 - [0002_create_tracing_tables.py](../migrations/versions/0002_create_tracing_tables.py): raw-SQL upgrade/downgrade.
 - [tracing.py](../src/rag_workflow_lab/tracing.py): four writers and explicit retrieval/reranking/LLM wrappers.
 - [tools/retrieval.py](../src/rag_workflow_lab/tools/retrieval.py): query-only document tool with retrieval/reranking child spans.
+- [tools/database.py](../src/rag_workflow_lab/tools/database.py): application-bound replica-lag tool with optional caller-owned tracing.
 - [enhanced.py](../src/rag_workflow_lab/workflows/enhanced.py): optionally owns one Enhanced question trace, including evidence decisions.
 - [validation.py](../src/rag_workflow_lab/validation.py): shared post-answer citation membership checks, without model calls.
 - [check_retrieval.py](../scripts/check_retrieval.py): optional `--trace` integration.
@@ -24,6 +25,13 @@ Offline SQL previews are saved locally as
 The upgrade was applied through Alembic; the downgrade remains an offline preview.
 
 ## Tables
+
+Replica-lag calls use the same trace schema. Passing `writer`/`trace_id` to
+`make_get_replica_lag()` records `tool:get_replica_lag` with tool version,
+replica argument, selected state/fixture provenance and exact result. NULL or
+absent observations finish normally; SQL failures record sanitized errors and
+propagate. No model usage/cost is assigned. This wrapper is tested using
+session-local tables; Enhanced has not started invoking the DB tool yet.
 
 | Table | Columns |
 | --- | --- |

@@ -89,6 +89,16 @@ This is not the MOTIF-RAG evaluation library.
   NULL and absent records distinct; the document supplies the policy threshold.
   Five state-sensitive dev cases are separate from the existing 120 questions.
   The contract/data are prepared; SQL/tool/workflow implementation remains next.
+- **2026-11-29, lag implementation:** use two prefixed application tables for
+  immutable state provenance and nullable observations. The importer validates
+  and commits one fixture atomically. The query-only, read-only tool returns
+  measurements with optional project-owned tracing. Migration `0003` is ready
+  but unapplied; fixture import and workflow integration follow separately.
+- **2026-11-29, lag deployment:** the owner authorized application of `0003`
+  and fixture import. Both are complete: five states/four observations, with
+  five read-only tool results matching references. Existing corpus/tracing
+  fingerprints and source/dataset hashes are preserved. This supersedes the
+  unapplied status above; Enhanced/Agentic evidence integration remains next.
 
 The PostgreSQL expansion now has a separate
 [eight-source allowlist](../data/corpus/postgres_expanded_v1.json) and
@@ -260,7 +270,7 @@ and [evaluation](EVALUATION_PLAN.md); neither is a finalized protocol.
 | --- | --- |
 | Runtime | Python 3.11+, initially a CLI |
 | Storage | Local Docker PostgreSQL + pgvector; parameterized Psycopg SQL, no application ORM |
-| Migrations | Alembic raw-SQL revisions; SQLAlchemy only for migration connections; head `0002` |
+| Migrations | Alembic raw-SQL revisions; SQLAlchemy only for connections; repository and application DB both `0003` (verified 2026-11-29) |
 | Embeddings | Local `nomic-ai/nomic-embed-text-v1.5`, pinned revision, CPU float32, 768 dimensions |
 | Chunking | Whole blocks within sections; target 512 / ceiling 1024 tokens including context; no overlap or silent truncation |
 | Generator | Initial `gpt-6-luna` via OpenAI Responses API; reasoning `none`, maximum 1000 output tokens; SDK `3.51.0` |

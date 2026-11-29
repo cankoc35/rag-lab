@@ -51,12 +51,13 @@ through a query-only interface, with the index and models bound by the applicati
 Its hybrid/RRF/Qwen top-five retrieval is unchanged; the gate/checker stay outside
 the tool. Python selects this call; Agentic/model-selected tool calling is pending.
 The owner requests **at least six shared tools**, with ten considered. The
-[catalog](docs/TOOL_CATALOG.md) proposes the remaining capabilities; DB tools,
-their contracts and the final count remain open.
+[catalog](docs/TOOL_CATALOG.md) proposes the remaining capabilities; the final
+count and broader DB-tool contracts remain open.
 
-The [replica-lag contract](docs/REPLICA_LAG_TOOL.md) now defines query arguments,
-results and five separate development cases with frozen synthetic observations.
-Its DB migration/import, tool implementation and workflow integration are next.
+The [replica-lag tool](docs/REPLICA_LAG_TOOL.md), raw-SQL importer and migration
+`0003` are deployed locally. Five states/four observations are committed, and all
+five read-only tool checks match their references. Corpus/tracing fingerprints
+are unchanged. Enhanced evidence integration is next; the document dataset is preserved.
 
 The first dense diagnostic found annotated evidence in the top five for five
 of six questions. P05 showed wording sensitivity; these are development
@@ -271,8 +272,9 @@ PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/
 PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python alembic current
 ```
 
-`check-db` is read-only. The existing project DB and repository head are `0002`;
-see [migrations](migrations/README.md) and [tracing](docs/TRACING_PLAN.md).
+`check-db` is read-only. The project DB and repository head are both `0003`.
+See [migrations](migrations/README.md) and
+[tracing](docs/TRACING_PLAN.md).
 The current corpus and original PostgreSQL vectors are already imported. For a new DB, the
 following commands **commit** their respective records:
 

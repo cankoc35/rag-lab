@@ -22,8 +22,10 @@ state-sensitive cases of one English question template, separate from the
 120 document questions. It pins the synthetic fixture and inventory/policy
 sources, with expected tool outputs and criterion outcomes kept as gold.
 The [contract](../../../docs/REPLICA_LAG_TOOL.md) describes the 3/12/5/NULL/no-row
-cases and runtime boundary. These references are offline-checked; the tool,
-DB import and runner support are not implemented. This case format is not an
+cases and runtime boundary. The raw-SQL tool/importer now match all five outputs
+in temporary-table DB tests. Migration `0003` and permanent fixture import are
+complete; all five read-only tool calls also match the permanent records.
+Runner support remains pending. This case format is not an
 input to the existing document-dataset validator or answer runners.
 
 ## Current annotations — version 1.8.0, 2026-11-25

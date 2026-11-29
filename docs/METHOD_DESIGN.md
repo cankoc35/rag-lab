@@ -95,8 +95,10 @@ sandbox tools remain pending; this adapter adds no model decision or quality cla
 
 The subsequent [replica-lag contract](REPLICA_LAG_TOOL.md) prepares five frozen
 observation states and separate dev cases. The tool returns measurement evidence;
-policy interpretation stays in the workflow. Its callable and evidence integration
-are not implemented, and existing document policies remain unchanged.
+policy interpretation stays in the workflow. Its callable, raw SQL, importer and
+optional tracing are implemented/tested. Migration/import are deployed and all
+five permanent-table tool checks match references. Evidence integration remains
+pending, and existing document policies are unchanged.
 
 During development, measure dense-only, hybrid-only and hybrid-plus-reranking
 conditions in sequence to distinguish component contributions. These are

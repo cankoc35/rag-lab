@@ -3,7 +3,9 @@
 **Updated:** 2026-11-29. The owner requests at least six tools and would like
 to explore ten. The earlier four-tool suggestion is superseded. The
 catalog below is not frozen. `search_documents_v1` is implemented and called
-by Enhanced's fixed Python path; the other nine tools remain proposals.
+by Enhanced's fixed Python path. `get_replica_lag_v1` is implemented and deployed,
+with workflow integration pending. The
+other eight tools remain proposals.
 Agentic registration and model-selected tool calling are not implemented.
 
 ## Purpose and shared access
@@ -76,13 +78,15 @@ stay with the caller.
   for provenance; it is not sent as an available tool to Luna yet. Future
   Agentic code can bind the same callable to the same data/model scope.
 
-## Prepared replica-lag contract — get_replica_lag_v1
+## Implemented replica-lag tool — get_replica_lag_v1
 
 [REPLICA_LAG_TOOL.md](REPLICA_LAG_TOOL.md) defines `replica_id` input,
 application-bound state and explicit measurement/status output. A versioned
 fixture contains five states/four records; five separate dev cases pin sources
-and expected results. Contract/reference preparation is complete. The DB table,
-migration/import, callable/tracing and evidence integration are still pending.
+and expected results. Migration `0003`, the immutable importer, raw-SQL lookup,
+callable and optional tracing pass offline and temporary-table DB tests.
+Permanent migration/import are complete, with all five read-only tool results
+matching references. Workflow evidence integration remains pending.
 
 ## Catalog size, calls and decision rounds
 
@@ -127,9 +131,11 @@ warns that overlapping tools can distract selection.
 
 ## Next small increment
 
-The document adapter and replica-lag contract/fixture preparation are complete.
-Next prepare the sandbox migration, explicit fixture import and raw-SQL
-lookup/tool with tests, then add workflow evidence support. Add the others in tested increments;
+The document adapter and replica-lag SQL/import/tool are implemented and the
+fixture is deployed/verified. Next define Enhanced's fixed tool-call conditions,
+resource resolution and shared document/tool evidence format with gate/checker
+behavior, then add workflow evidence support.
+Add the others in tested increments;
 reach ten only with supported use cases, rather than aliases or arbitrary
 splits. Evidence sufficiency and the 0.95 document gate's interaction with tool
 paths still need explicit design; the existing document policy is unchanged.

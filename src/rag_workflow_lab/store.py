@@ -1,6 +1,7 @@
 """Raw-SQL database checks, immutable storage and index-scoped chunk search."""
 
 from dataclasses import dataclass
+from datetime import timezone
 import json
 
 from rag_workflow_lab.config import DatabaseSettings
@@ -253,3 +254,65 @@ def search_chunks_full_text(connection, index_id: str, question: str, limit: int
             LIMIT %s
         """, (question, index_id, limit))
         return cursor.fetchall()
+
+
+def save_replica_lag_fixture(connection, fixture: dict, fixture_sha256: str) -> None:
+    """Save a validated fixture immutably; the caller commits or rolls back."""
+    with connection.cursor() as cursor:
+        for state in fixture["states"]:
+            cursor.execute("""
+                INSERT INTO replica_lag_states
+                    (state_id, fixture_id, fixture_version, fixture_sha256, document_state)
+                VALUES (%s, %s, %s, %s, %s)
+                ON CONFLICT (state_id) DO UPDATE SET state_id = EXCLUDED.state_id
+                WHERE (replica_lag_states.fixture_id, replica_lag_states.fixture_version,
+                       replica_lag_states.fixture_sha256, replica_lag_states.document_state)
+                    = (EXCLUDED.fixture_id, EXCLUDED.fixture_version, EXCLUDED.fixture_sha256, EXCLUDED.document_state)
+            """, (state["state_id"], fixture["fixture_id"], fixture["fixture_version"],
+                  fixture_sha256, fixture["document_state"]))
+            if cursor.rowcount != 1:
+                raise ValueError(f"Stored replica-lag state differs: {state['state_id']}")
+            for row in state["observations"]:
+                cursor.execute("""
+                    INSERT INTO replica_lag_observations
+                        (observation_id, state_id, replica_id, replay_lag_seconds, observed_at)
+                    VALUES (%s, %s, %s, %s, %s)
+                    ON CONFLICT (observation_id) DO UPDATE SET observation_id = EXCLUDED.observation_id
+                    WHERE (replica_lag_observations.state_id, replica_lag_observations.replica_id,
+                           replica_lag_observations.replay_lag_seconds, replica_lag_observations.observed_at)
+                        IS NOT DISTINCT FROM (EXCLUDED.state_id, EXCLUDED.replica_id,
+                                              EXCLUDED.replay_lag_seconds, EXCLUDED.observed_at)
+                """, (row["observation_id"], state["state_id"], row["replica_id"],
+                      row["replay_lag_seconds"], row["observed_at"]))
+                if cursor.rowcount != 1:
+                    raise ValueError(f"Stored replica-lag observation differs: {row['observation_id']}")
+
+
+def get_replica_lag_state(connection, state_id: str) -> dict:
+    """Validate the application-selected state, including states with no observations."""
+    from psycopg.rows import dict_row
+
+    with connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute("""
+            SELECT state_id, fixture_id, fixture_version, fixture_sha256, document_state
+            FROM replica_lag_states WHERE state_id = %s
+        """, (state_id,))
+        state = cursor.fetchone()
+    if state is None:
+        raise ValueError("Unknown replica-lag state.")
+    return state
+
+
+def get_replica_lag_observation(connection, state_id: str, replica_id: str) -> dict:
+    """Read one exact state/resource pair and retain missing-data provenance."""
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT observation_id, replay_lag_seconds, observed_at
+            FROM replica_lag_observations WHERE state_id = %s AND replica_id = %s
+        """, (state_id, replica_id))
+        row = cursor.fetchone()
+    observation_id, value, observed_at = row if row is not None else (None, None, None)
+    status = "not_found" if row is None else "unavailable" if value is None else "available"
+    return {"state_id": state_id, "replica_id": replica_id, "status": status,
+            "observation_id": observation_id, "replay_lag_seconds": value,
+            "observed_at": observed_at.astimezone(timezone.utc).isoformat().replace("+00:00", "Z") if observed_at else None}

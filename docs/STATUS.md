@@ -22,10 +22,10 @@ links and `git diff --check` passed; application tests were not repeated.
 | Parsing | Selected expansion scope: eight PostgreSQL + six Atlas sources, 638 blocks; four original HTML outputs reused |
 | Chunking | Expanded scope: 552 content blocks → 151 saved chunks (113 PostgreSQL/38 Atlas); target 512 / ceiling 1024; maximum 822; original 49 unchanged |
 | Embedding | Pinned local Nomic; normalized 768-dimensional vectors; shared fourteen-snapshot index has 151 vectors |
-| Database | Applied Alembic `0002`; 18 snapshots, 175 chunks, four indexes/224 vectors, 27 traces/49 spans (read-only verification 2026-11-26); corpus fingerprints unchanged |
+| Database | Applied Alembic `0003`; 18 snapshots, 175 chunks, four indexes/224 vectors, 27 traces/49 spans; five replica-lag states/four observations (verified 2026-11-29); existing table fingerprints unchanged |
 | Retrieval | Dense, English OR full-text and equal-weight RRF (`k=60`, 20 candidates/method); live `retrieve_reranked()` verified on P05 with exact saved-order/score parity; Simple remains dense with `limit=5` |
 | Document tool | `search_documents_v1`: query-only bound interface, called by Enhanced's fixed Python path; tool span owns hybrid/reranking children; Agentic registration pending |
-| Replica-lag preparation | `get_replica_lag_v1` contract, five frozen states/four records and five separate development cases prepared; no migration, import or tool execution yet |
+| Replica-lag tool | `get_replica_lag_v1` deployed with five states/four observations; all five permanent-table tool results match references; Enhanced integration pending |
 | Reranker runtime | Selected Qwen4B: 120 questions/2,400 pairs verified, batch one, 43.69 s/question; full support @5 improves 82/100 to 92/100. Latency accepted; Enhanced live runner checked on P07/P30/P19 |
 | Evidence checks | Four modes including `threshold_sufficiency`; below-0.95 gates skip Luna; offline combined replay permits 14 positives/blocks 9 negatives and skips P19's checker |
 | Diagnostics | Schema 4 / `annotated-evidence-v2`: all six quality metrics at 5/10/20, answerable-only means, separate negatives and manual-review candidates; elapsed time retained |
@@ -48,6 +48,69 @@ Nomic revision: `e9b6763023c676ca8431644204f50c2b100d9aab`, CPU float32,
 - Expanded shared scope, 151 vectors: `nomic-b2793fdf4ef7869c0589851fb5ee19da961118e251066311e0219f79d534c3d1`.
 
 Keep pinned questions/snapshots/chunks/index unchanged when comparing workflows.
+
+## Replica-lag deployment — 2026-11-29
+
+The owner authorized the next deployment step. Applied migration **0003** and
+ran [import_replica_lag.py](../scripts/import_replica_lag.py), committing five
+states/four observations. A fresh read-only connection verifies the fixture
+ID/version/hash/document-state metadata and all five tool results:
+
+| Case | Recorded seconds | Tool status |
+| --- | ---: | --- |
+| RL01 | 3 | `available` |
+| RL02 | 12 | `available` |
+| RL03 | 5 | `available` |
+| RL04 | NULL | `unavailable` |
+| RL05 | No row | `not_found` |
+
+All six existing corpus/index/trace table content fingerprints match their
+pre-deployment values, not just counts. Counts remain 18 snapshots/175 chunks/
+4 indexes/224 vectors/27 traces/49 spans. Fixture, case/v1.8 and reviewed runtime
+code hashes also match. Tool verification used `writer=None`; no model calls or
+new public traces were added. Seven session-local replica-lag DB tests passed
+again after deployment. Audit and before-state:
+`outputs/validation/replica-lag-deployment-20261129/verification.json` and `before.json`.
+No application code changed in this deployment step.
+
+**Next:** define Enhanced's fixed document-plus-tool evidence path: resource
+resolution, invocation conditions, shared evidence format and gate/checker
+behavior, then implement it without silently changing the document-only path.
+Current answer runners do not invoke the DB tool yet.
+
+## Replica-lag SQL/import/tool preparation — 2026-11-29
+
+[Migration 0003](../migrations/versions/0003_create_replica_lag_tables.py) creates
+`replica_lag_states` and `replica_lag_observations`. State metadata records the
+fixture ID/version/hash and document state; measurements have a unique
+state/replica pair, evidence ID, finite nonnegative seconds or NULL, and time.
+[Importer](../scripts/import_replica_lag.py) validates the fixture before DB
+access and imports in one transaction. Identical imports are accepted;
+conflicting state metadata/measurements fail without overwriting records.
+
+[store.py](../src/rag_workflow_lab/store.py) holds parameterized SQL;
+[tools/database.py](../src/rag_workflow_lab/tools/database.py) exposes
+`make_get_replica_lag(reader, state_id, *, writer=None, trace_id=None)`.
+Only `replica_id` reaches the callable; the reader must be read-only and the
+bound state must exist. Results match all five prepared cases. Optional tool
+spans retain fixture/state provenance and exact outputs, including normal
+missing data. No model call, threshold judgment or Agentic registration occurs.
+
+**337 offline unit tests, 7 replica-lag DB tests, 7 existing tracing DB tests and
+Ruff `F` passed.** The migration's DDL was replayed as session-local temporary
+tables, covering constraints/downgrade, state isolation, idempotent import,
+conflict rollback, NULL/no-row/zero, UTC output and trace round-trips.
+SQL upgrade/downgrade previews and a before/after audit are under
+`outputs/validation/replica-lag-implementation-20261129/`.
+
+At the end of this preparation step the permanent DB remained **0002**, with
+both replica-lag tables absent. The deployment above subsequently applied/imported them.
+Counts remain 18 snapshots/175 chunks/4 indexes/224 vectors/27 traces/49 spans.
+Fixture, five-case references and v1.8 dataset hashes are unchanged.
+No hosted requests or local-model inference ran.
+
+Deployment and permanent-table verification are complete, as recorded above.
+Enhanced's document-only gate/checker and current runners remain unchanged.
 
 ## Replica-lag data and contract — 2026-11-29
 
@@ -73,9 +136,8 @@ No application code, migration, DB import, model call or tool execution ran.
 Prior unit/DB test counts below are historical; this artifact-only increment
 used offline reference checks and local Markdown-link/diff checks.
 
-**Next:** prepare the sandbox migration, fixture import and raw-SQL lookup/tool
-with tests, then integrate tool evidence under a versioned Enhanced workflow.
-The current document-only gate/checker and 120-question dataset remain unchanged.
+The subsequent SQL/import/tool implementation is recorded above. The current
+document-only gate/checker and 120-question dataset remain unchanged.
 
 ## Document-tool interface — 2026-11-29
 

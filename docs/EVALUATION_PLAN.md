@@ -171,8 +171,12 @@ with evaluation-only expected tool results and criterion outcomes. These are
 paired development cases, not five independent questions or quality results.
 Keep fixture data outside the retrieval corpus and gold outside model inputs;
 both Enhanced and Agentic must bind the same selected state for each case.
-Offline artifact checks passed; tool execution, runner support and model
-comparisons remain unimplemented. Current v1.8 and document policies are unchanged.
+The raw-SQL importer/tool and optional tracing now pass offline and session-local
+DB tests against all five reference outputs. Migration `0003` is now applied
+and five states/four observations are imported; all five permanent-table read-only
+tool calls match references. Runner support and model comparisons remain pending.
+This verifies execution, not answer quality. Current v1.8 and document policies
+are unchanged.
 
 Hold corpus/snapshot/chunk state, dense embedding settings, generator/settings,
 answer prompt and maximum context token budget constant across the fixed arms.

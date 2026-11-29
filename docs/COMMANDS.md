@@ -177,8 +177,9 @@ Skipped checks have `citation_validation=null`; absent citations are allowed.
 No extra model call is added. The [trace map](TRACING_PLAN.md#enhanced-workflow--2026-11-26)
 explains stages, timings and usage. Enhanced now invokes `search_documents_v1`
 through fixed Python control; no new CLI flag is needed. Traces include the tool
-arguments/result and retrieval/reranking children. DB tools, Agentic registration
-and semantic grounding remain separate work.
+arguments/result and retrieval/reranking children. Replica-lag SQL/tool code is
+ready separately; DB-tool workflow integration, Agentic registration and semantic
+grounding remain separate work.
 
 The P07/P30/P19 batch completed on 26 November: one cited answer, one checker
 abstention and one gate abstention, with three hosted calls and exact trace
@@ -660,7 +661,40 @@ PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/
 ```
 
 Append `--sql` to `upgrade head` to print the upgrade SQL without applying it.
-Current repository head is `0002`; see [migration notes](../migrations/README.md).
+Repository head and the application DB are both `0003`, applied on 2026-11-29.
+See [migration notes](../migrations/README.md).
+
+### Replica-lag fixture
+
+Preview the replica-lag migration SQL without changing the DB:
+
+```sh
+PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python alembic upgrade 0002:0003 --sql
+```
+
+The existing `alembic upgrade head` command applies `0003`. After that step,
+explicitly import the synthetic fixture; this command **commits DB records**:
+
+```sh
+PYTHONPATH=src:. uv run --offline --no-project --env-file .env --python .venv/bin/python python scripts/import_replica_lag.py
+```
+
+Default: `data/sandbox/replica_lag_v1.json`. `--fixture PATH` selects an explicit
+fixture. It validates before connecting, hashes exact input bytes and commits
+five states/four observations in one transaction. Repeated identical input is
+accepted; conflicting state metadata or measurements abort without overwriting.
+The migration/import completed on 2026-11-29; all five permanent-table tool
+checks match references. The import command remains available for fresh setups
+or an identical repeat.
+
+Run the new DB tests with session-local temporary tables (no permanent migration):
+
+```sh
+PYTHONPATH=src:. RAG_LAB_TEST_DB=1 uv run --offline --no-project --env-file .env --python .venv/bin/python python -m unittest discover -s tests/integration -p test_replica_lag_store.py -v
+```
+
+The [tool factory](REPLICA_LAG_TOOL.md#input-and-application-bound-scope) is a
+Python API; no replica-lag CLI or workflow runner is implemented yet.
 
 ## Luna connectivity check
 

@@ -1,2 +1,3 @@
--- Scaffold: sandbox schema and synthetic state fixtures are not implemented.
--- Keep sandbox state and read-only tool access separate from retrieval storage.
+-- Replica-lag DDL is defined in migrations/versions/0003_create_replica_lag_tables.py.
+-- Import frozen observations explicitly with scripts/import_replica_lag.py after migration.
+-- This pointer is not an executable migration; retrieval tables remain separate.
