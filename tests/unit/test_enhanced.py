@@ -49,6 +49,7 @@ class EnhancedAnswerTests(unittest.TestCase):
         result = self.run_question()
         self.assertEqual(result["outcome"], "answered")
         self.assertTrue(result["ok"])
+        self.assertTrue(result["citation_validation"]["valid"])
         self.assertEqual(result["answer"], self.answer.output_text)
         self.retrieve.assert_called_once_with(self.connection, self.embedder, "index",
                                               "What is Canary's lag limit?", self.scorer)
@@ -98,6 +99,7 @@ class EnhancedAnswerTests(unittest.TestCase):
                 self.assertEqual(result["context"], [])
                 self.assertEqual(result["retrieved_chunks"], matches)
                 self.assertIsNone(result["generation"])
+                self.assertIsNone(result["citation_validation"])
         self.client.responses.create.assert_not_called()
 
     def test_partial_or_insufficient_checker_never_reaches_answer_generation(self):
@@ -158,6 +160,16 @@ class EnhancedAnswerTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     self.run_question()
                 self.assertEqual(self.client.responses.create.call_count, len(responses))
+
+    def test_unknown_citation_fails_untraced_workflow_without_modifying_or_retrying_answer(self):
+        self.answer.output_text = "Raw answer [S8]."
+        result = self.run_question()
+        self.assertEqual(result["outcome"], "error")
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["citation_validation"]["unknown_labels"], ["S8"])
+        self.assertEqual(result["generation"]["response"]["answer"], self.answer.output_text)
+        self.assertEqual(result["answer"], self.answer.output_text)
+        self.assertEqual(self.client.responses.create.call_count, 2)
 
 
 if __name__ == "__main__":

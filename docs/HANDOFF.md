@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-11-27. Use [STATUS](STATUS.md) for the current boundary and
+**Updated:** 2026-11-28. Use [STATUS](STATUS.md) for the current boundary and
 [STATUS_HISTORY](STATUS_HISTORY.md) for dated evidence. Scaffolds are not features.
 
 ## Read first
@@ -13,7 +13,7 @@ before experiment changes and LITERATURE_GAPS before novelty claims.
 ## Resume snapshot — 2026-11-26
 
 This is the current stopping point for a new assistant, including Claude.
-Refreshed on 27 November after the 26 November live Enhanced runner check.
+Refreshed on 28 November after the shared citation-label validation increment.
 The longer preparation records below are historical; use this snapshot and
 the current owner decisions in PROJECT_CONTEXT when their older next-step
 wording differs. [CLAUDE.md](../CLAUDE.md) is a short entry point to the same rules.
@@ -22,7 +22,8 @@ wording differs. [CLAUDE.md](../CLAUDE.md) is a short entry point to the same ru
 
 - **Working:** versioned ingestion/chunking, local Nomic embeddings, raw-SQL
   PostgreSQL/pgvector storage, dense/full-text/RRF retrieval, Simple RAG and
-  LLM-only runners, optional Enhanced answer tracing, six retrieval metrics at 5/10/20.
+  LLM-only runners, optional Enhanced answer tracing, shared citation-label
+  validation and six retrieval metrics at 5/10/20.
 - **Current data:** 14 expanded sources, 151 shared-index chunks; dataset
   [v1.8](../data/evaluation/dev/expanded_questions_v1_8.json) has 100 answerable
   questions (50 PostgreSQL, 30 Atlas, 20 combined) and 20 unanswerable. Earlier
@@ -113,18 +114,28 @@ wording differs. [CLAUDE.md](../CLAUDE.md) is a short entry point to the same ru
   `outputs/answers/enhanced-20261126T205344979041Z.json`;
   audit/source: `outputs/validation/enhanced-live-20261126.json` and
   `outputs/validation/verify-enhanced-live-20261126.py`.
+- **Shared citation labels (added 2026-11-28):**
+  [validation.py](../src/rag_workflow_lab/validation.py) checks completed
+  Simple/Enhanced answers with `citation_labels_v1`. Unknown labels fail the
+  workflow; raw text/provider status/usage stay intact. A traced check creates
+  `answer_citations`, separate from the LLM span; no hosted call is added.
+  Checks allow no citations and skip incomplete replies/fixed Enhanced abstentions.
+  This is membership only, not factual support or citation completeness.
+  **317 offline tests and 7 tracing DB tests passed**. Offline replay validates
+  fourteen saved answers and skips two fixed abstentions; all source files and
+  old traces are preserved. Audit: `outputs/validation/citation-replay-20261128.json`.
 - **Not built:** DB tools and frozen fixtures, Agentic graph, router,
-  tool/router spans and shared output validator. Simple has
-  completion/nonempty checks; citation validation is planned, grounding/retry
-  policy remains open. LangGraph is selected but uninstalled.
+  tool/router spans, semantic grounding/citation completeness and retry policy.
+  LangGraph is selected but uninstalled.
 
 ### Next small increment
 
 The samples, quote repair, combined gate/checker and accepted-context answer
-function, tracing and live runner/check are complete. Do not repeat paid calls
-or the 120-question Qwen benchmark to resume. Next add the planned **shared
-final-answer citation-label validation**. Semantic grounding/retry policy and
-fixed Enhanced tool conditions remain separate work. Keep resources caller-owned.
+function, tracing, live runner/check and citation-label validation are complete.
+Do not repeat paid calls or the 120-question Qwen benchmark to resume. Next
+define the **first fixed read-only database tool and its frozen Atlas fixture**
+before coding it. Exact tool conditions and semantic grounding/retry policy
+remain open. Keep resources caller-owned.
 The chosen development cutoff does not freeze a final thesis policy.
 
 `answer_question(connection, embedder, client, generator, index_id, question,
@@ -135,7 +146,11 @@ and two calls on sufficient evidence. `generation=None` means no answer call.
 Otherwise `generation` holds prompt/version/hash/settings and the raw response
 including usage. Invalid checker output and incomplete/empty answers have
 `outcome="error"`; normal evidence abstention has `ok=true`. Completion/nonempty
-checks do not validate final citations, grounding or answer accuracy.
+checks do not establish factual support or answer accuracy. A completed,
+nonempty generated reply now runs the shared citation check; invalid labels
+set `ok=false`/`outcome="error"`. `citation_validation` contains the result or
+is null when skipped. A traced accepted/completed path now has six spans;
+the historical 26 November run still has five for P07.
 
 Use [the terminal runner](COMMANDS.md#enhanced-rag) to load real models and call
 this Python API with tracing. Its summary separates `answered`, `abstained`
@@ -208,7 +223,8 @@ The owner requested broader alternatives research, then approved implementation
 of the three independent modes. The [extended review](RERANKER_THRESHOLD_REVIEW.md#alternatives-review--2026-11-26)
 distinguishes scope filtering, context sufficiency, post-answer grounding and
 corrective retrieval. Only the evidence comparison is added: no fallback,
-automatic context expansion, new model or shared output validator. The checker
+automatic context expansion or new model at that stage. The later shared
+citation-label check is now implemented. The checker
 is opt-in and fallible. Enhanced answer generation and optional tracing are
 connected in Python; live verification and the complete fixed-tool workflow remain pending.
 
@@ -224,6 +240,7 @@ connected in Python; live verification and the complete fixed-tool workflow rema
 | [tracing.py](../src/rag_workflow_lab/tracing.py), [test_enhanced_tracing.py](../tests/unit/test_enhanced_tracing.py) | Raw-SQL writers, `retrieve_reranked_with_trace()` and `generate_with_trace()`; stage/lifecycle, safe errors and logging-failure checks |
 | [simple.py](../src/rag_workflow_lab/workflows/simple.py) | Existing Simple trace ownership, unchanged |
 | [enhanced.py](../src/rag_workflow_lab/workflows/enhanced.py), [test_enhanced.py](../tests/unit/test_enhanced.py) | `prepare_context()` plus accepted-context `answer_question()`; optional root tracing; fixed tools pending |
+| [validation.py](../src/rag_workflow_lab/validation.py), [test_validation.py](../tests/unit/test_validation.py) | Pure, versioned citation membership check; workflows call it after completed generation, with optional `answer_citations` tracing |
 | [run_enhanced_rag.py](../scripts/run_enhanced_rag.py), its lock and [runner tests](../tests/unit/test_enhanced_runner.py) | Live question selection/scope checks, cached model loading, native scoring progress, traced answers and partial error reports |
 | [evidence.py](../src/rag_workflow_lab/evidence.py), [sufficiency_v1.md](../src/rag_workflow_lab/prompts/sufficiency_v1.md) | Three independent policies, strict checker output and literal quote checks |
 | [check_evidence.py](../scripts/check_evidence.py), its lock, [test_evidence.py](../tests/unit/test_evidence.py), [runner tests](../tests/unit/test_evidence_runner.py) | Saved top-five replay, paid opt-in, provenance and offline failure/decision coverage |
@@ -276,16 +293,17 @@ Saved local evidence, all present at handoff:
 
 ### Local state and verification boundary
 
-Checkout checked on 26 November: `main`, HEAD
-`ccc403b` (`Implement evidence sufficiency assessment module with validation and testing`).
-The worktree was clean before recording the latest 0.95 decision; this session
-changes documentation only. The combined mode remains unimplemented.
+Checkout checked at the start of 28 November: `main`, HEAD
+`e374e68` (`Add enhanced tests for answer generation, CLI runner, and tracing`).
+The worktree was clean at that point. Current uncommitted changes add shared
+citation-label validation, workflow/trace integration, tests and documentation.
+The combined evidence mode and live runner are already implemented.
 Inspect `git status` and `git diff`; preserve existing work. Model files under `data/local/` and run reports under
 `outputs/` are local/ignored artifacts, not guaranteed by a fresh clone.
 
 The earlier 25-November handoff confirmed the pinned 4B model directory and both safetensors
 shards exist. The saved full-run SHA-256 matches its audit; recorded runtime-code
-hashes match the current files. No weights were reloaded, inference rerun or live
+hashes matched the files at that date. No weights were reloaded, inference rerun or live
 DB/API state checked in that refresh. Earlier unit-test counts and service checks below are dated
 evidence, not newly executed checks. Use [COMMANDS](COMMANDS.md) for existing
 offline test/reference commands; verify services before later DB work. No new
@@ -689,8 +707,9 @@ Read [the full-set results](QWEN_RERANKER_COMPARISON.md#full-120-question-qwen4b
 Report: `outputs/reranking/qwen4b-probe-20261125T202218873027Z.json`;
 audit: `outputs/validation/qwen4b-full-20261125T202218873027Z.json`.
 The live document retrieval path is verified on P05 and the Enhanced answer
-function, tracing and live runner/check now pass. **Next:** add shared
-final-answer citation validation. Do not rerun 4B
+function, tracing, live runner/check and shared citation-label validation now
+pass their recorded checks. **Next:** define the first read-only DB tool/fixture.
+Do not rerun 4B
 unnecessarily; the supervisor diagram now
 includes the verified result and owner decision.
 
@@ -853,9 +872,9 @@ The **25-November diagram revision** adds the 14-source/151-chunk scope,
 dense/full-text/RRF and Qwen3 reranking stages, current/planned workflow and tool
 statuses, tracing coverage and six retrieval metrics. It separates offline
 evaluation from the live response. Router method remains open; Enhanced and
-Agentic workflow composition and DB tools are not built. Shared validation is
-partial: Simple's completion/nonempty checks exist; citation checks are planned
-and grounding/failure/retry policy is open. The verified 4B full run and the
+Agentic workflow composition and DB tools were not built at that date. Shared
+validation was partial in that diagram snapshot; citation membership is now
+implemented in code, while grounding/retry policy remains open. The verified 4B full run and the
 owner's model selection are now shown. The [renderer](presentations/2026-11-23/render_pipeline.py)
 regenerates all three exports. PDF visual/text checks and local links passed;
 no model/DB/API work or experiment change ran for this revision. The briefing

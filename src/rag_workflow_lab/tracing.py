@@ -10,6 +10,7 @@ from rag_workflow_lab.llm import generate_text
 from rag_workflow_lab.retrieval import (
     HYBRID_CANDIDATES, RERANK_CANDIDATES, RRF_K, rerank_candidates, retrieve, retrieve_hybrid,
 )
+from rag_workflow_lab.validation import CITATION_VERSION, validate_citations
 
 
 def _json(value):
@@ -82,6 +83,20 @@ def generate_with_trace(writer, trace_id, name, client, generator, *, instructio
     error = None if ok else {"type": "IncompleteResponse", "message": "No completed, nonempty response was returned."}
     finish_span(writer, span_id, outputs={key: value for key, value in result.items() if key != "usage"},
                 usage=result["usage"], error=error)
+    return result
+
+
+def validate_citations_with_trace(writer, trace_id, answer: str, sources: list[dict]) -> dict:
+    """Record a deterministic post-answer check; unknown labels preserve the raw answer."""
+    span_id = start_span(writer, trace_id, "validation", "answer_citations", {
+        "version": CITATION_VERSION, "answer": answer,
+        "source_labels": [source["label"] for source in sources],
+    })
+    result = validate_citations(answer, sources)
+    error = None if result["valid"] else {
+        "type": "CitationValidationError", "message": "Answer cites labels outside the supplied sources.",
+    }
+    finish_span(writer, span_id, outputs=result, error=error)
     return result
 
 

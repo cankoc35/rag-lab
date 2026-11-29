@@ -55,16 +55,16 @@ class TracingStoreTests(unittest.TestCase):
         child = start_span(self.writer, first, "tool", "child", {}, parent_span_id=parent)
         self.assertNotEqual(parent, child)
 
-    def test_simple_workflow_persists_both_spans_prompt_and_actual_usage(self):
+    def test_simple_workflow_persists_generation_and_citation_results_separately(self):
         embedder = SimpleNamespace(settings=EmbeddingSettings(MODEL_ID, MODEL_REVISION, Path("unused")))
         matches = [{"chunk_id": "chunk", "snapshot_id": "snapshot", "source_id": "PG-STATS",
                     "title": "Fixture", "url": "https://example.org", "distance": 0.25,
                     "token_count": 20, "text": "Whole source text."}]
-        for status in ("completed", "incomplete"):
+        for status, answer in (("completed", "Answer [S1]"), ("completed", "Answer [S8]"), ("incomplete", "Partial [S8]")):
             result = {"response_id": "response", "model": "gpt-6-luna", "status": status,
-                      "answer": "Answer [S1]", "usage": {"input_tokens": 10, "output_tokens": 3},
+                      "answer": answer, "usage": {"input_tokens": 10, "output_tokens": 3},
                       "incomplete_reason": None if status == "completed" else "max_output_tokens"}
-            with self.subTest(status=status), \
+            with self.subTest(status=status, answer=answer), \
                     patch("rag_workflow_lab.tracing.retrieve", return_value=matches), \
                     patch("rag_workflow_lab.workflows.simple.generate_text", return_value=result):
                 observed = answer_question(object(), self.writer, embedder, object(), GeneratorSettings("gpt-6-luna"),
@@ -75,12 +75,21 @@ class TracingStoreTests(unittest.TestCase):
                     self.assertEqual(cursor.fetchone(), ("ok" if observed["ok"] else "error", result["answer"], "P04"))
                     cursor.execute("SELECT kind, status, inputs, usage, cost FROM spans WHERE trace_id=%s ORDER BY started_at",
                                    (trace_id,))
-                    retrieval, llm = cursor.fetchall()
+                    rows = cursor.fetchall()
+                    retrieval, llm = rows[:2]
                 self.assertEqual(retrieval[:2], ("retrieval", "ok"))
-                self.assertEqual(llm[:2], ("llm", "ok" if observed["ok"] else "error"))
+                self.assertEqual(llm[:2], ("llm", "ok" if status == "completed" else "error"))
                 self.assertIn("Whole source text.", llm[2]["prompt"])
                 self.assertEqual(llm[2]["sources"][0]["chunk_id"], "chunk")
                 self.assertEqual(llm[3:], (result["usage"], None))
+                self.assertEqual(len(rows), 3 if status == "completed" else 2)
+                if status == "completed":
+                    self.assertEqual(rows[2][:2], ("validation", "ok" if observed["ok"] else "error"))
+                    self.assertEqual(rows[2][2]["answer"], answer)
+                    self.assertEqual(rows[2][3:], (None, None))
+                    self.assertEqual(observed["citation_validation"]["valid"], answer == "Answer [S1]")
+                else:
+                    self.assertIsNone(observed["citation_validation"])
 
     def test_completed_observations_cannot_be_overwritten(self):
         trace_id = start_trace(self.writer, "Question", "simple")
@@ -101,7 +110,7 @@ class TracingStoreTests(unittest.TestCase):
                     "token_count": 20, "text": f"Whole block {n}. The limit is 5 seconds.",
                     "metadata": {"heading_path": ["Policy"]}, "rrf_score": .03,
                     "dense_rank": n, "full_text_rank": n, "text_score": .1} for n in range(1, 7)]
-        for case in ("sufficient", "insufficient", "invalid", "incomplete_answer", "gate_reject"):
+        for case in ("sufficient", "insufficient", "invalid", "incomplete_answer", "invalid_citation", "gate_reject"):
             with self.subTest(case=case):
                 status = "insufficient" if case == "insufficient" else "sufficient"
                 assessment = {"status": status, "reason": "Fixture judgment.",
@@ -112,7 +121,8 @@ class TracingStoreTests(unittest.TestCase):
                                            incomplete_details=None)
                 usage = Mock()
                 usage.model_dump.return_value = {"input_tokens": 30, "output_tokens": 10}
-                answer = SimpleNamespace(id="answer", model="fixture", usage=usage, output_text="Answer [S1].",
+                answer = SimpleNamespace(id="answer", model="fixture", usage=usage,
+                                          output_text="Answer [S8]." if case == "invalid_citation" else "Answer [S1].",
                                           status="incomplete" if case == "incomplete_answer" else "completed",
                                           incomplete_details=None)
                 client = Mock()
@@ -145,11 +155,15 @@ class TracingStoreTests(unittest.TestCase):
                 self.assertEqual(check[1], spans["evidence_check"][0])
                 self.assertEqual(check[5]["answer"], checker.output_text)
                 self.assertEqual(len(json.loads(check[4]["prompt"])["sources"]), 5)
-                if case in ("sufficient", "incomplete_answer"):
-                    self.assertEqual(len(spans), 5)
+                if case in ("sufficient", "incomplete_answer", "invalid_citation"):
+                    self.assertEqual(len(spans), 5 if case == "incomplete_answer" else 6)
                     self.assertEqual(spans["answer"][6], usage.model_dump.return_value)
                     self.assertEqual(spans["answer"][3], "error" if case == "incomplete_answer" else "ok")
                     self.assertEqual(client.responses.create.call_count, 2)
+                    if case != "incomplete_answer":
+                        self.assertEqual(spans["answer_citations"][5], result["citation_validation"])
+                        self.assertEqual(spans["answer_citations"][3], "error" if case == "invalid_citation" else "ok")
+                        self.assertIsNone(spans["answer_citations"][6])
                 else:
                     self.assertEqual(len(spans), 4)
                     self.assertEqual(spans["evidence_check"][3], "error" if case == "invalid" else "ok")

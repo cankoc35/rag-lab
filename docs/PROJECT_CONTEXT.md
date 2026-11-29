@@ -1,6 +1,6 @@
 # Project context
 
-**Updated:** 2026-11-27. This file records purpose and lasting decisions.
+**Updated:** 2026-11-28. This file records purpose and lasting decisions.
 Use [STATUS](STATUS.md) for progress, [ROADMAP](ROADMAP.md) for sequence,
 [HANDOFF](HANDOFF.md) for code/artifacts and [history](STATUS_HISTORY.md) for
 dated implementation details. Repository: `/Users/cankoc/Desktop/rag-workflow-lab`.
@@ -62,9 +62,15 @@ This is not the MOTIF-RAG evaluation library.
   context using the shared `answer_v1` and Luna settings. Optional DB tracing
   covers retrieval/reranking, evidence checks and model calls. The live runner
   now reuses models/resources and passed a selected P07/P30/P19 end-to-end
-  check; broader answer evaluation and shared output validation remain pending.
+  check; broader answer evaluation and semantic grounding remain pending.
   Preserve baseline, threshold-only and sufficiency-only as separate controls.
   This is a development choice, not a frozen final thesis policy.
+- **2026-11-28:** Add shared, deterministic citation-label validation after
+  completed Simple/Enhanced answers. Unknown labels fail without rewriting the
+  raw answer. Record a separate validation span when traced; incomplete model
+  output and fixed Enhanced abstentions skip this check. No citation is required
+  by this membership check; factual support/completeness and grounding policy
+  remain separate work. Keep prompts, models and retrieval unchanged.
 
 The PostgreSQL expansion now has a separate
 [eight-source allowlist](../data/corpus/postgres_expanded_v1.json) and

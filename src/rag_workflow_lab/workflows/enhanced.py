@@ -11,7 +11,9 @@ from rag_workflow_lab.llm import build_answer_input, generate_text
 from rag_workflow_lab.retrieval import HYBRID_CANDIDATES, RERANK_CANDIDATES, RRF_K, retrieve_reranked
 from rag_workflow_lab.tracing import (
     finish_span, finish_trace, generate_with_trace, retrieve_reranked_with_trace, start_span, start_trace,
+    validate_citations_with_trace,
 )
+from rag_workflow_lab.validation import CITATION_VERSION, validate_citations
 
 
 PROMPT_VERSION = "answer_v1"
@@ -74,6 +76,7 @@ def answer_question(connection, embedder, client, generator, index_id: str, ques
         "reranker": {**reranker, "batch_size": 1}, "evidence_mode": mode, "threshold": THRESHOLD,
         "answer_prompt_version": PROMPT_VERSION, "checker_prompt_version": CHECKER_PROMPT_VERSION,
         "quote_validation": QUOTE_CHECK_VERSION,
+        "citation_validation": CITATION_VERSION,
     })
     try:
         result = _answer_question(connection, embedder, client, generator, index_id, question, score_passage,
@@ -84,6 +87,8 @@ def answer_question(connection, embedder, client, generator, index_id: str, ques
     error = None if result["ok"] else {
         "type": "EnhancedOutputError", "message": "Evidence check or answer output was invalid or incomplete.",
     }
+    if result["citation_validation"] is not None and not result["citation_validation"]["valid"]:
+        error = {"type": "CitationValidationError", "message": "Answer cites labels outside the supplied sources."}
     finish_trace(writer, trace_id, answer=result["answer"], error=error)
     return {"trace_id": trace_id, **result}
 
@@ -99,7 +104,7 @@ def _answer_question(connection, embedder, client, generator, index_id, question
         error = check["decision"] == "error"
         return {**prepared, "ok": not error, "outcome": "error" if error else "abstained",
                 "answer": None if error else "The supplied evidence is insufficient to answer this question.",
-                "sources": [], "generation": None}
+                "sources": [], "generation": None, "citation_validation": None}
 
     instructions = files("rag_workflow_lab").joinpath(f"prompts/{PROMPT_VERSION}.md").read_text(encoding="utf-8")
     prompt, sources = build_answer_input(question, prepared["context"])
@@ -109,7 +114,13 @@ def _answer_question(connection, embedder, client, generator, index_id, question
         response = generate_with_trace(writer, trace_id, "answer", client, generator,
                                        instructions=instructions, prompt=prompt)
     ok = response["status"] == "completed" and bool(response["answer"].strip())
+    validation = None
+    if ok:
+        validation = (validate_citations(response["answer"], sources) if writer is None
+                      else validate_citations_with_trace(writer, trace_id, response["answer"], sources))
+        ok = validation["valid"]
     return {**prepared, "ok": ok, "outcome": "answered" if ok else "error",
+            "citation_validation": validation,
             "answer": response["answer"], "sources": sources, "generation": {
                 "prompt_version": PROMPT_VERSION,
                 "instructions_sha256": sha256(instructions.encode()).hexdigest(),

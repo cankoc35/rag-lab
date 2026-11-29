@@ -1,6 +1,6 @@
 # PostgreSQL tracing
 
-**Updated:** 2026-11-27. Migration `0002` provides the existing `traces` and
+**Updated:** 2026-11-28. Migration `0002` provides the existing `traces` and
 `spans` tables. Retrieval-only, Simple and LLM-only tracing have historical live
 checks. Enhanced tracing now passes offline, session-local PostgreSQL tests and
 a three-question live runner/read-back check. No new migration is required. MLflow
@@ -11,6 +11,7 @@ is not used; tool/router instrumentation remains future work.
 - [0002_create_tracing_tables.py](../migrations/versions/0002_create_tracing_tables.py): raw-SQL upgrade/downgrade.
 - [tracing.py](../src/rag_workflow_lab/tracing.py): four writers and explicit retrieval/reranking/LLM wrappers.
 - [enhanced.py](../src/rag_workflow_lab/workflows/enhanced.py): optionally owns one Enhanced question trace, including evidence decisions.
+- [validation.py](../src/rag_workflow_lab/validation.py): shared post-answer citation membership checks, without model calls.
 - [check_retrieval.py](../scripts/check_retrieval.py): optional `--trace` integration.
 - [simple.py](../src/rag_workflow_lab/workflows/simple.py): owns the question trace through retrieval and one LLM call.
 - [run_simple_rag.py](../scripts/run_simple_rag.py): opt-in single/batch answers, per-question traces linked by a shared run ID.
@@ -71,6 +72,8 @@ generator settings and request policy. Outputs retain response/model IDs,
 completion status, text and incomplete reason; usage keeps the provider's full
 payload. A partial/empty reply marks the span and root `error` while preserving
 returned text/usage. Provider exceptions use sanitized messages without retries.
+Completed, nonempty Simple replies now also get an `answer_citations` span;
+unknown source labels fail that span/root without changing the LLM span's status.
 
 The current context sends all five retrieved chunks, whole and untruncated;
 no separate context span or final numeric token budget is introduced. Source
@@ -117,10 +120,12 @@ the workflow, so these span durations exclude model startup.
 | `evidence_check` | `validation` | Mode/threshold, selected IDs, gate/checker decision, raw assessment and verified quotes; owns the optional checker child |
 | `sufficiency_check` | `llm` | Child of `evidence_check`; exact checker instructions/JSON input/schema/settings, raw response and provider usage |
 | `answer` | `llm` | Exact `answer_v1` instructions/JSON input with S1–S5, settings, raw response and provider usage |
+| `answer_citations` | `validation` | Raw completed answer, available source labels, validator version, cited/unknown labels and membership result; no model call |
 
 In combined mode a gate rejection creates three spans and makes no hosted call.
 Checker rejection creates four spans and one hosted call. Acceptance followed
-by answer generation creates five spans and two hosted calls. Empty context
+by a completed, nonempty answer creates six spans and two hosted calls, including
+the new post-answer citation check. Incomplete answers skip that check. Empty context
 also skips the checker/answer. Independent controls keep their prior behavior.
 No LLM span is created for a skipped call. Normal evidence rejection completes
 the root as `ok` with the fixed abstention; this measures execution, not quality.
@@ -148,13 +153,37 @@ The subsequent [live runner](../scripts/run_enhanced_rag.py) always enables
 tracing and completed P07/P30/P19 in one batch: five/four/three spans and
 two/one/zero hosted calls respectively. A fresh DB read-back matches exact
 requests, raw responses, usage, source quotes and parent links. All twelve spans
-and three traces are `ok`; two traces represent normal abstention. Corpus
+and three traces are `ok`; two traces represent normal abstention. This historical
+26 November run predates `answer_citations`; its rows/reports remain unchanged. Corpus
 fingerprints are unchanged. Public totals are 27 traces/49 spans as of this
 26 November check. Raw run `enhanced-20261126T205344979041Z` is under
 `outputs/answers/`; audit and verification source are
 `outputs/validation/enhanced-live-20261126.json` and
 `outputs/validation/verify-enhanced-live-20261126.py`. Full answer accuracy and
-final citation/grounding validation are separate work. [Commands](COMMANDS.md#enhanced-rag).
+semantic grounding remain separate work. [Commands](COMMANDS.md#enhanced-rag).
+
+## Citation-label validation — 2026-11-28
+
+`citation_labels_v1` checks `[S1]`, adjacent labels and comma/semicolon groups
+such as `[S1, S2]` against the supplied source labels, with exact case/spelling.
+It allows no-citation text and ignores other reference formats. It does not
+check factual support, coverage or entailment. LLM-only has no source-validation
+step. Simple/Enhanced apply it only after completed, nonempty model answers;
+fixed Enhanced gate/checker abstentions and incomplete responses return
+`citation_validation=null` and add no citation span.
+
+The `answer_citations` span holds the raw answer and available labels in inputs,
+and version/validity/cited/unknown labels in outputs. Unknown labels mark this
+span/root `error` with `CitationValidationError`; the already completed LLM span
+remains `ok`. The raw text, provider status and usage are retained. No relabeling
+or retry is attempted. Validation usage/cost stay NULL. Logging failures abort.
+Untraced Enhanced calls return the same check without writing spans.
+
+**317 offline unit tests and 7 tracing DB tests passed**. The temporary-table
+cases distinguish provider completion from invalid citations in both workflows.
+Fourteen saved generated RAG answers also pass an offline replay; two fixed
+abstentions are skipped. Audit: `outputs/validation/citation-replay-20261128.json`.
+No new hosted request, local model inference, migration or public trace write ran.
 
 ## Historical verification
 

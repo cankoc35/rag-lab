@@ -26,7 +26,7 @@ one-page project briefing from 23 November.
 | Retrieval | Dense/full-text/RRF and selected Qwen4B checked on 120 development questions; traced Enhanced runner checked end-to-end on P07/P30/P19 | Broader answer evaluation and fixed tools |
 | Evidence checks | Independent controls plus combined 0.95 gate → Luna; accepted context feeds Enhanced answer generation and tracing | Broader live evaluation |
 | Tracing | Applied `0002`; Simple/LLM-only plus Enhanced retrieval/reranking/evidence/LLM spans; three live Enhanced traces/12 spans verified | Tools and batch reporting |
-| Generation | Simple/LLM-only pairs verified; Enhanced P07 cites both correct names, P30/P19 abstain through checker/gate | Shared output validator and broader evaluation |
+| Generation | Simple/Enhanced share versioned citation-label validation; prior live P07/P30/P19 results preserved | Semantic grounding, broader evaluation and fixed tools |
 | Evaluation | Version 1.8.0: same 100 answerable + 20 unanswerable; twelve annotation corrections and common offline rescoring | Further relevance review; held-out set and final protocol |
 
 The owner confirmed a **0.95 question gate before Luna sufficiency**, accepting
@@ -39,6 +39,12 @@ only for accepted context. The [terminal runner](#run-enhanced-rag) now loads
 models once and records all stages. Its P07/P30/P19 live check matches DB traces
 and preserves corpus fingerprints. See [status](docs/STATUS.md) and
 [tracing](docs/TRACING_PLAN.md#enhanced-workflow--2026-11-26).
+
+Simple and Enhanced now check completed answers with
+[`citation_labels_v1`](src/rag_workflow_lab/validation.py). Unknown source labels
+fail the workflow while preserving the raw answer; traced calls add an
+`answer_citations` validation span. Missing citations are allowed by this check;
+factual support and citation completeness remain separate evaluation tasks.
 
 The first dense diagnostic found annotated evidence in the top five for five
 of six questions. P05 showed wording sensitivity; these are development
@@ -431,15 +437,18 @@ and labels them S1–S5. Only the raw question and
 retrieved evidence enter Luna's input; gold stays outside generation.
 `answer_v1.md` requests cited answers or insufficient-evidence responses.
 
-Each question gets a `simple` trace with retrieval and LLM spans; traces share
+Each question gets a `simple` trace with retrieval and LLM spans; completed,
+nonempty answers also get an `answer_citations` validation span. Traces share
 the batch `run_id`. The LLM span stores the exact
 instructions/input, label-to-source map, response and reported usage. Unknown
-cost remains NULL. Partial/empty answers fail explicitly. The client uses the
+cost remains NULL. Partial/empty answers and unknown source labels fail explicitly;
+raw answers/usage stay preserved. The client uses the
 same timeout/retry/settings policy as the connectivity smoke.
 The schema-version-2 JSON report under `outputs/answers/` contains a `questions`
 list with each answer, sources, usage, duration and trace ID. Reports do not
-overwrite older runs; exact prompts are in PostgreSQL. A returned incomplete
-answer is saved and makes the exit code 2. Provider/DB exceptions stop the
+overwrite older runs; exact prompts are in PostgreSQL. `citation_validation`
+records the checked/unknown labels or is null when skipped. An incomplete answer
+or failed citation check is saved and makes the exit code 2. Provider/DB exceptions stop the
 batch without retries; existing autocommitted traces remain inspectable, but
 that interrupted batch has no final JSON report. No automatic grading is added.
 

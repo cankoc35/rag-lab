@@ -1,6 +1,6 @@
 # Evaluation protocol — first draft
 
-**Status:** Working draft, updated 2026-11-27. The owner approved the initial
+**Status:** Working draft, updated 2026-11-28. The owner approved the initial
 Simple/Enhanced design, prior-knowledge controls and PostgreSQL
 docs/synthetic-runbook pilot. Metrics, thresholds,
 final thesis sample sizes, and the complete final protocol remain open. This is a planning
@@ -120,8 +120,15 @@ P07/P30/P19 check completes one cited answer, one checker abstention and one
 gate abstention, with three hosted calls and exact DB read-back. P07 matches
 both recorded names and the negatives do not invent missing facts. This is
 a selected execution/manual-review sample, not a paired accuracy comparison.
-Broader live answer comparison and final citation/grounding validation
-and the complete fixed-tool workflow remain pending.
+Simple/Enhanced now share deterministic `citation_labels_v1` membership checks
+after completed generation. Unknown labels fail the workflow while preserving
+raw text and provider status/usage; absent citations are allowed by this check.
+It measures neither factual support nor citation completeness. Record the
+validator version with each new run; retain older reports/trace statuses.
+Offline replay validates fourteen saved answers and skips two fixed abstentions,
+without new model responses or retrospective trace edits. The updated workflow
+has a separate post-answer validation span with no LLM usage. Broader live
+answer comparison, semantic grounding and the fixed-tool workflow remain pending.
 
 ## Comparisons
 
