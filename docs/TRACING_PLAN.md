@@ -1,15 +1,17 @@
 # PostgreSQL tracing
 
-**Updated:** 2026-11-28. Migration `0002` provides the existing `traces` and
+**Updated:** 2026-11-29. Migration `0002` provides the existing `traces` and
 `spans` tables. Retrieval-only, Simple and LLM-only tracing have historical live
 checks. Enhanced tracing now passes offline, session-local PostgreSQL tests and
 a three-question live runner/read-back check. No new migration is required. MLflow
-is not used; tool/router instrumentation remains future work.
+is not used. Enhanced document-tool tracing is implemented; DB tool/router
+instrumentation remains future work.
 
 ## Implementation files
 
 - [0002_create_tracing_tables.py](../migrations/versions/0002_create_tracing_tables.py): raw-SQL upgrade/downgrade.
 - [tracing.py](../src/rag_workflow_lab/tracing.py): four writers and explicit retrieval/reranking/LLM wrappers.
+- [tools/retrieval.py](../src/rag_workflow_lab/tools/retrieval.py): query-only document tool with retrieval/reranking child spans.
 - [enhanced.py](../src/rag_workflow_lab/workflows/enhanced.py): optionally owns one Enhanced question trace, including evidence decisions.
 - [validation.py](../src/rag_workflow_lab/validation.py): shared post-answer citation membership checks, without model calls.
 - [check_retrieval.py](../scripts/check_retrieval.py): optional `--trace` integration.
@@ -115,6 +117,7 @@ the workflow, so these span durations exclude model startup.
 
 | Span name | Kind | Recorded operation |
 | --- | --- | --- |
+| `search_documents` | `tool` | Query-only arguments, bound index, tool version and exact returned top-five chunks; parent of hybrid retrieval and reranking |
 | `hybrid_retrieval` | `retrieval` | Question/index, embedding-input hash, RRF settings and ordered fused top-20 candidates with full text, headings and component scores/ranks |
 | `rerank` | `reranking` | Exact candidate passages/settings, complete ranking/scores and selected top-five IDs; uses the same scoring function as untraced retrieval |
 | `evidence_check` | `validation` | Mode/threshold, selected IDs, gate/checker decision, raw assessment and verified quotes; owns the optional checker child |
@@ -122,10 +125,11 @@ the workflow, so these span durations exclude model startup.
 | `answer` | `llm` | Exact `answer_v1` instructions/JSON input with S1–S5, settings, raw response and provider usage |
 | `answer_citations` | `validation` | Raw completed answer, available source labels, validator version, cited/unknown labels and membership result; no model call |
 
-In combined mode a gate rejection creates three spans and makes no hosted call.
-Checker rejection creates four spans and one hosted call. Acceptance followed
-by a completed, nonempty answer creates six spans and two hosted calls, including
-the new post-answer citation check. Incomplete answers skip that check. Empty context
+With the 29 November document adapter, a combined gate rejection creates four
+spans and makes no hosted call. Checker rejection creates five spans and one
+hosted call. Acceptance followed by a completed, nonempty answer creates seven
+spans and two hosted calls, including the tool and post-answer citation check.
+Incomplete answers skip that check. Empty context
 also skips the checker/answer. Independent controls keep their prior behavior.
 No LLM span is created for a skipped call. Normal evidence rejection completes
 the root as `ok` with the fixed abstention; this measures execution, not quality.
@@ -140,8 +144,10 @@ leave a partial `running` record if the writer becomes unavailable.
 Usage belongs to the two LLM spans separately. Validation outputs preserve the
 assessment/response for inspection, but have no additional usage charge. Unknown
 usage/cost remain SQL NULL. Span timestamps provide separate retrieval, reranking,
-checker and answer durations; parent validation duration includes its LLM child
-and should not be added to that child when calculating total latency.
+checker and answer durations. The parent tool includes retrieval/reranking and
+parent validation includes its LLM child; do not add parent and child durations.
+Root configuration records `search_documents_v1`, its definition and
+`selection="fixed_python"`; the schema is not an LLM-presented catalog yet.
 
 Verification: **290 offline unit tests** and **7 tracing DB tests** passed.
 The new DB case covers acceptance, checker rejection, invalid checker JSON,
@@ -154,7 +160,7 @@ tracing and completed P07/P30/P19 in one batch: five/four/three spans and
 two/one/zero hosted calls respectively. A fresh DB read-back matches exact
 requests, raw responses, usage, source quotes and parent links. All twelve spans
 and three traces are `ok`; two traces represent normal abstention. This historical
-26 November run predates `answer_citations`; its rows/reports remain unchanged. Corpus
+26 November run predates `answer_citations` and `search_documents`; its rows/reports remain unchanged. Corpus
 fingerprints are unchanged. Public totals are 27 traces/49 spans as of this
 26 November check. Raw run `enhanced-20261126T205344979041Z` is under
 `outputs/answers/`; audit and verification source are

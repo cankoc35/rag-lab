@@ -25,7 +25,7 @@ one-page project briefing from 23 November.
 | Embeddings / DB | 18 snapshots, 175 chunks; four indexes/224 vectors, including the shared 151-vector index | Sandbox fixtures |
 | Retrieval | Dense/full-text/RRF and selected Qwen4B checked on 120 development questions; traced Enhanced runner checked end-to-end on P07/P30/P19 | Broader answer evaluation and fixed tools |
 | Evidence checks | Independent controls plus combined 0.95 gate → Luna; accepted context feeds Enhanced answer generation and tracing | Broader live evaluation |
-| Tracing | Applied `0002`; Simple/LLM-only plus Enhanced retrieval/reranking/evidence/LLM spans; three live Enhanced traces/12 spans verified | Tools and batch reporting |
+| Tracing | Applied `0002`; Enhanced document-tool span with retrieval/reranking children, evidence/LLM/validation spans | DB tools and batch reporting |
 | Generation | Simple/Enhanced share versioned citation-label validation; prior live P07/P30/P19 results preserved | Semantic grounding, broader evaluation and fixed tools |
 | Evaluation | Version 1.8.0: same 100 answerable + 20 unanswerable; twelve annotation corrections and common offline rescoring | Further relevance review; held-out set and final protocol |
 
@@ -45,6 +45,18 @@ Simple and Enhanced now check completed answers with
 fail the workflow while preserving the raw answer; traced calls add an
 `answer_citations` validation span. Missing citations are allowed by this check;
 factual support and citation completeness remain separate evaluation tasks.
+
+Enhanced now calls [`search_documents`](src/rag_workflow_lab/tools/retrieval.py)
+through a query-only interface, with the index and models bound by the application.
+Its hybrid/RRF/Qwen top-five retrieval is unchanged; the gate/checker stay outside
+the tool. Python selects this call; Agentic/model-selected tool calling is pending.
+The owner requests **at least six shared tools**, with ten considered. The
+[catalog](docs/TOOL_CATALOG.md) proposes the remaining capabilities; DB tools,
+their contracts and the final count remain open.
+
+The [replica-lag contract](docs/REPLICA_LAG_TOOL.md) now defines query arguments,
+results and five separate development cases with frozen synthetic observations.
+Its DB migration/import, tool implementation and workflow integration are next.
 
 The first dense diagnostic found annotated evidence in the top five for five
 of six questions. P05 showed wording sensitivity; these are development

@@ -1,0 +1,131 @@
+{
+  "case_schema_version": 1,
+  "dataset_id": "atlas-replica-lag-dev",
+  "dataset_version": "1.0.0",
+  "split": "dev",
+  "language": "en",
+  "status": "prepared",
+  "tool_version": "get_replica_lag_v1",
+  "document_state": "atlas-expanded-v1",
+  "fixture": {
+    "path": "data/sandbox/replica_lag_v1.json",
+    "sha256": "d635d1cc63b4767299b23283f6bbd43f326211d097d0fe700a3426799756b31e",
+    "fixture_id": "atlas-replica-lag",
+    "fixture_version": "1.0.0"
+  },
+  "document_sources": [
+    {
+      "source_id": "LOCAL-INVENTORY",
+      "snapshot_id": "LOCAL-INVENTORY-fe15d4078bde0d46",
+      "path": "data/corpus/synthetic/atlas-expanded-v1/atlas_inventory.md",
+      "sha256": "8eb08c66a38907686ffbba6f5c6b4bdc452dcfd51ea73dee4c7f23f4e22f8fca",
+      "sections": [
+        "Database and application identity",
+        "Replica identity and policy relationship"
+      ]
+    },
+    {
+      "source_id": "LOCAL-POLICY",
+      "snapshot_id": "LOCAL-POLICY-cb95d1ffabe529d7",
+      "path": "data/corpus/synthetic/atlas-expanded-v1/atlas_operations_policy.md",
+      "sha256": "c1fbe68fa6635c232968895de5f908e7f4f040339ad8d1fc8550c5367a1decd0",
+      "sections": [
+        "Reporting replica lag criterion",
+        "Missing or unusable observations"
+      ]
+    }
+  ],
+  "model_input_policy": "Use the shared question and permitted runtime setup only. Expected tool arguments, results, criterion outcomes and answers are evaluation data. Resolve the replica identity and threshold from documents.",
+  "question": "Does the Atlas reporting replica satisfy the documented replay-lag criterion in the selected observation state? State the limit and recorded lag, or explain what information is missing.",
+  "expected_tool_arguments": {
+    "replica_id": "atlas-replica-01"
+  },
+  "policy_reference": {
+    "source_id": "LOCAL-POLICY",
+    "policy_id": "ATLAS-REPORTING-LAG",
+    "limit_seconds": 5,
+    "inclusive": true
+  },
+  "cases": [
+    {
+      "id": "RL01",
+      "runtime_context": {
+        "state_id": "atlas-lag-v1-a"
+      },
+      "expected_tool_result": {
+        "state_id": "atlas-lag-v1-a",
+        "replica_id": "atlas-replica-01",
+        "status": "available",
+        "observation_id": "atlas-lag-v1-a-01",
+        "replay_lag_seconds": 3.0,
+        "observed_at": "2026-11-29T09:00:00Z"
+      },
+      "expected_criterion_outcome": "satisfied",
+      "expected_answer": "The recorded replay lag is 3 seconds, within the inclusive 5-second limit for atlas-replica-01."
+    },
+    {
+      "id": "RL02",
+      "runtime_context": {
+        "state_id": "atlas-lag-v1-b"
+      },
+      "expected_tool_result": {
+        "state_id": "atlas-lag-v1-b",
+        "replica_id": "atlas-replica-01",
+        "status": "available",
+        "observation_id": "atlas-lag-v1-b-01",
+        "replay_lag_seconds": 12.0,
+        "observed_at": "2026-11-29T09:00:00Z"
+      },
+      "expected_criterion_outcome": "exceeded",
+      "expected_answer": "The recorded replay lag is 12 seconds, exceeding the 5-second limit for atlas-replica-01."
+    },
+    {
+      "id": "RL03",
+      "runtime_context": {
+        "state_id": "atlas-lag-v1-c"
+      },
+      "expected_tool_result": {
+        "state_id": "atlas-lag-v1-c",
+        "replica_id": "atlas-replica-01",
+        "status": "available",
+        "observation_id": "atlas-lag-v1-c-01",
+        "replay_lag_seconds": 5.0,
+        "observed_at": "2026-11-29T09:00:00Z"
+      },
+      "expected_criterion_outcome": "satisfied",
+      "expected_answer": "The recorded replay lag is exactly 5 seconds and satisfies the inclusive 5-second limit for atlas-replica-01."
+    },
+    {
+      "id": "RL04",
+      "runtime_context": {
+        "state_id": "atlas-lag-v1-d"
+      },
+      "expected_tool_result": {
+        "state_id": "atlas-lag-v1-d",
+        "replica_id": "atlas-replica-01",
+        "status": "unavailable",
+        "observation_id": "atlas-lag-v1-d-01",
+        "replay_lag_seconds": null,
+        "observed_at": "2026-11-29T09:00:00Z"
+      },
+      "expected_criterion_outcome": "unknown",
+      "expected_answer": "The limit is 5 seconds, but the matching observation has a NULL replay-lag value. Whether the criterion is satisfied is unknown."
+    },
+    {
+      "id": "RL05",
+      "runtime_context": {
+        "state_id": "atlas-lag-v1-e"
+      },
+      "expected_tool_result": {
+        "state_id": "atlas-lag-v1-e",
+        "replica_id": "atlas-replica-01",
+        "status": "not_found",
+        "observation_id": null,
+        "replay_lag_seconds": null,
+        "observed_at": null
+      },
+      "expected_criterion_outcome": "unknown",
+      "expected_answer": "The limit is 5 seconds, but no matching observation exists in the selected state. Whether the criterion is satisfied is unknown."
+    }
+  ]
+}

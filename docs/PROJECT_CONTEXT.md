@@ -1,6 +1,6 @@
 # Project context
 
-**Updated:** 2026-11-28. This file records purpose and lasting decisions.
+**Updated:** 2026-11-29. This file records purpose and lasting decisions.
 Use [STATUS](STATUS.md) for progress, [ROADMAP](ROADMAP.md) for sequence,
 [HANDOFF](HANDOFF.md) for code/artifacts and [history](STATUS_HISTORY.md) for
 dated implementation details. Repository: `/Users/cankoc/Desktop/rag-workflow-lab`.
@@ -71,6 +71,24 @@ This is not the MOTIF-RAG evaluation library.
   output and fixed Enhanced abstentions skip this check. No citation is required
   by this membership check; factual support/completeness and grounding policy
   remain separate work. Keep prompts, models and retrieval unchanged.
+- **2026-11-29:** The owner requests at least six shared tools and wants to
+  explore ten to study tool selection and its cost/latency. Keep the same
+  capabilities/data access for Enhanced and Agentic. The [ten-tool catalog](TOOL_CATALOG.md)
+  is a proposal; exact interfaces, the final count and evaluation budgets are
+  not frozen. Tool-dependent questions/fixtures need separate versioning;
+  available tools, actual calls and model decision rounds must be distinguished.
+- **2026-11-29, first tool:** expose existing hybrid/RRF/Qwen retrieval as
+  `search_documents(query)`, with DB/index/models bound by the application.
+  Enhanced invokes it through fixed Python control; Agentic registration is
+  deferred. Keep the top-five selection, 0.95 gate, sufficiency and final-answer
+  policies unchanged, with checks outside the tool. Lag observations remain
+  the first new database capability to define.
+- **2026-11-29, lag preparation:** prepare `get_replica_lag_v1` with only
+  `replica_id` exposed and observation state bound by the application. Use
+  versioned synthetic measurements outside the retrieval corpus. Keep numeric,
+  NULL and absent records distinct; the document supplies the policy threshold.
+  Five state-sensitive dev cases are separate from the existing 120 questions.
+  The contract/data are prepared; SQL/tool/workflow implementation remains next.
 
 The PostgreSQL expansion now has a separate
 [eight-source allowlist](../data/corpus/postgres_expanded_v1.json) and

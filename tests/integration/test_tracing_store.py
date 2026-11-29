@@ -143,11 +143,16 @@ class TracingStoreTests(unittest.TestCase):
                 self.assertEqual((workflow, trace_status), ("enhanced", "ok" if result["ok"] else "error"))
                 self.assertEqual(final_answer, result["answer"])
                 self.assertEqual(configuration["reranker"]["revision"], "pinned")
+                self.assertEqual(configuration["document_tool"]["version"], "search_documents_v1")
+                self.assertEqual(spans["search_documents"][4]["arguments"], {"query": "Raw question?"})
+                self.assertEqual(spans["search_documents"][5]["chunks"], result["retrieved_chunks"])
+                for name in ("hybrid_retrieval", "rerank"):
+                    self.assertEqual(spans[name][1], spans["search_documents"][0])
                 self.assertEqual(len(spans["hybrid_retrieval"][5]["chunks"]), 6)
                 self.assertEqual(len(spans["rerank"][5]["ranking"]), 6)
                 self.assertTrue(all(row[8] and row[7] is None for row in spans.values()))
                 if case == "gate_reject":
-                    self.assertEqual(len(spans), 3)
+                    self.assertEqual(len(spans), 4)
                     self.assertFalse(spans["evidence_check"][5]["checker_called"])
                     client.responses.create.assert_not_called()
                     continue
@@ -156,7 +161,7 @@ class TracingStoreTests(unittest.TestCase):
                 self.assertEqual(check[5]["answer"], checker.output_text)
                 self.assertEqual(len(json.loads(check[4]["prompt"])["sources"]), 5)
                 if case in ("sufficient", "incomplete_answer", "invalid_citation"):
-                    self.assertEqual(len(spans), 5 if case == "incomplete_answer" else 6)
+                    self.assertEqual(len(spans), 6 if case == "incomplete_answer" else 7)
                     self.assertEqual(spans["answer"][6], usage.model_dump.return_value)
                     self.assertEqual(spans["answer"][3], "error" if case == "incomplete_answer" else "ok")
                     self.assertEqual(client.responses.create.call_count, 2)
@@ -165,7 +170,7 @@ class TracingStoreTests(unittest.TestCase):
                         self.assertEqual(spans["answer_citations"][3], "error" if case == "invalid_citation" else "ok")
                         self.assertIsNone(spans["answer_citations"][6])
                 else:
-                    self.assertEqual(len(spans), 4)
+                    self.assertEqual(len(spans), 5)
                     self.assertEqual(spans["evidence_check"][3], "error" if case == "invalid" else "ok")
                     client.responses.create.assert_called_once()
 

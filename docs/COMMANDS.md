@@ -175,7 +175,10 @@ unknown source labels create a failed `answer_citations` span, return
 `outcome="error"` and stop this runner's batch. Raw output/usage stay preserved.
 Skipped checks have `citation_validation=null`; absent citations are allowed.
 No extra model call is added. The [trace map](TRACING_PLAN.md#enhanced-workflow--2026-11-26)
-explains stages, timings and usage. Fixed tools and semantic grounding remain separate work.
+explains stages, timings and usage. Enhanced now invokes `search_documents_v1`
+through fixed Python control; no new CLI flag is needed. Traces include the tool
+arguments/result and retrieval/reranking children. DB tools, Agentic registration
+and semantic grounding remain separate work.
 
 The P07/P30/P19 batch completed on 26 November: one cited answer, one checker
 abstention and one gate abstention, with three hosted calls and exact trace

@@ -21,12 +21,13 @@ class EnhancedAnswerTests(unittest.TestCase):
             "chunk_id": f"chunk-{rank}", "snapshot_id": "snapshot", "source_id": "policy",
             "title": "Canary policy", "url": "https://example.org/policy",
             "distance": None if rank == 5 else .25, "token_count": 20,
+            "text_score": .1, "dense_rank": rank, "full_text_rank": rank, "rrf_score": .03,
             "text": f"Canary lag must not exceed 5 seconds.\nWhole block {rank}.",
             "metadata": {"heading_path": ["Canary", "Reporting"]},
             "rrf_rank": 6 - rank, "reranker_score": .95 if rank == 1 else .1,
             "expected_answer": "GOLD_MUST_NOT_LEAK",
         } for rank in range(1, 6)]
-        self.retrieve = self.enterContext(patch("rag_workflow_lab.workflows.enhanced.retrieve_reranked",
+        self.retrieve = self.enterContext(patch("rag_workflow_lab.tools.retrieval.retrieve_reranked",
                                                return_value=self.matches))
         self.assessment = {
             "status": "sufficient", "reason": "The policy states the limit.",
@@ -66,7 +67,7 @@ class EnhancedAnswerTests(unittest.TestCase):
         self.assertEqual([s["label"] for s in result["sources"]], [f"S{n}" for n in range(1, 6)])
         self.assertEqual([s["chunk_id"] for s in result["sources"]], [m["chunk_id"] for m in original])
         self.assertIsNone(result["sources"][-1]["distance"])
-        self.assertEqual(result["retrieved_chunks"], original)
+        self.assertEqual(result["retrieved_chunks"], [{k: v for k, v in m.items() if k != "expected_answer"} for m in original])
         self.assertEqual(self.matches, original)
         for request in (checker, answer):
             self.assertNotIn("GOLD", request["input"])
@@ -97,7 +98,7 @@ class EnhancedAnswerTests(unittest.TestCase):
                 self.assertTrue(result["ok"])
                 self.assertIn("insufficient", result["answer"])
                 self.assertEqual(result["context"], [])
-                self.assertEqual(result["retrieved_chunks"], matches)
+                self.assertEqual(result["retrieved_chunks"], [{k: v for k, v in m.items() if k != "expected_answer"} for m in matches])
                 self.assertIsNone(result["generation"])
                 self.assertIsNone(result["citation_validation"])
         self.client.responses.create.assert_not_called()

@@ -1,6 +1,6 @@
 # Evaluation protocol — first draft
 
-**Status:** Working draft, updated 2026-11-28. The owner approved the initial
+**Status:** Working draft, updated 2026-11-29. The owner approved the initial
 Simple/Enhanced design, prior-knowledge controls and PostgreSQL
 docs/synthetic-runbook pilot. Metrics, thresholds,
 final thesis sample sizes, and the complete final protocol remain open. This is a planning
@@ -154,6 +154,25 @@ Both document paths use one final-answer call. Enhanced's relevant tool calls
 are controlled by predefined Python steps/conditions. Agentic details are
 deferred; the full study's final protocol is still open. See the
 [operational definitions](METHOD_DESIGN.md#approved-initial-simple-and-enhanced-design).
+
+**Document-tool adapter, 2026-11-29:** Enhanced now invokes
+`search_documents_v1` with query-only arguments and application-bound scope.
+Offline parity tests preserve retrieval order/scores, whole passages and model
+inputs. The trace records its definition/version, fixed Python selection and
+one actual tool invocation with hybrid/reranking children; no model chose this
+call. This adds logging overhead, not another inference step. Do not sum parent
+tool duration with its child durations. No new quality benchmark or hosted
+comparison ran; the 120-question set/settings and old reports are unchanged.
+
+**Replica-lag preparation, 2026-11-29:** the [separate contract/cases](REPLICA_LAG_TOOL.md)
+pin synthetic observation states and inventory/policy sources. One shared
+question is evaluated against five alternative states (3/12/5/NULL/no row),
+with evaluation-only expected tool results and criterion outcomes. These are
+paired development cases, not five independent questions or quality results.
+Keep fixture data outside the retrieval corpus and gold outside model inputs;
+both Enhanced and Agentic must bind the same selected state for each case.
+Offline artifact checks passed; tool execution, runner support and model
+comparisons remain unimplemented. Current v1.8 and document policies are unchanged.
 
 Hold corpus/snapshot/chunk state, dense embedding settings, generator/settings,
 answer prompt and maximum context token budget constant across the fixed arms.
@@ -438,6 +457,17 @@ This is one correctness/runtime check, not evidence that batching is faster.
 Four-question and full-set batch-four measurements remain unrun.
 
 ## Candidate final-study metrics and definitions to finalize
+
+**Tool-catalog direction, 2026-11-29:** the owner requests at least six and is
+considering ten shared tools. The [catalog proposal](TOOL_CATALOG.md) separates
+tool availability from actual calls, decision rounds, context growth and
+serial/parallel execution. Extend tool-use records accordingly; these metrics
+and fixtures are not implemented yet. A possible six-versus-ten comparison
+must keep common questions solvable with the same first six and make the extra
+four unnecessary/non-substituting for those cases. Extended-capability questions
+are a separate set. Preserve the existing v1.8 document questions and record
+new tool-state answerability under a separate version. This is a proposed
+development ablation, not a frozen final experiment or a claimed result.
 
 | Metric | Proposed measurement | Decision still open |
 | --- | --- | --- |

@@ -138,6 +138,7 @@ def main(argv=None) -> int:
                 "src/rag_workflow_lab/embeddings.py", "src/rag_workflow_lab/store.py", "src/rag_workflow_lab/retrieval.py",
                 "src/rag_workflow_lab/evidence.py", "src/rag_workflow_lab/tracing.py", "src/rag_workflow_lab/llm.py",
                 "src/rag_workflow_lab/validation.py",
+                "src/rag_workflow_lab/tools/retrieval.py",
                 "src/rag_workflow_lab/workflows/enhanced.py", "src/rag_workflow_lab/prompts/answer_v1.md",
                 "src/rag_workflow_lab/prompts/sufficiency_v1.md",
             )},
