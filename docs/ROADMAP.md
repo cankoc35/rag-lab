@@ -205,8 +205,11 @@ Enhanced now invokes `search_documents_v1` through a query-only bound interface,
 with a tool span owning retrieval/reranking children. Its gate/checker and answer
 policies are unchanged; Agentic registration remains pending. The
 [`get_replica_lag_v1` contract](REPLICA_LAG_TOOL.md), frozen observations and
-five separate development cases are now prepared and offline-checked. Next
-prepare its sandbox migration, fixture import and raw-SQL lookup/tool with tests.
+five separate development cases are prepared. Migration `0003` is applied and
+five states/four observations are committed; all five read-only tool checks
+match references. Next define Enhanced's fixed document-plus-tool evidence path
+(resource resolution, invocation conditions, evidence format and gate/checker
+behavior), then implement it under a separately versioned workflow.
 Build the [remaining proposed tools](TOOL_CATALOG.md) in tested increments.
 Exact conditions, final catalog size, budgets and grounding/retry policy remain open.
 

@@ -1,12 +1,10 @@
 # Local PostgreSQL + pgvector Compose setup
 
-**Updated:** 2026-11-18. Compose, extension bootstrap and raw-SQL Alembic
-migrations are implemented. The current service passed read-only `check-db`
-with PostgreSQL 18.6 + pgvector 0.8.7; revision is `0002`. Six snapshots,
-61 chunks and two separate indexes/61 vectors are committed: 49 PostgreSQL,
-12 Atlas. The original PostgreSQL index/vectors are preserved. Dense query retrieval and
-retrieval/LLM tracing are verified with one Simple P04 answer; the Luna
-connectivity smoke also passed.
+**Updated:** 2026-11-29. Compose, extension bootstrap and raw-SQL Alembic
+migrations are implemented. Repository/database revision is `0003`. The
+database holds 18 snapshots/175 chunks, four indexes/224 vectors and five
+replica-lag states/four observations. All five read-only tool checks match
+references; existing corpus/index/trace content fingerprints are preserved.
 See [STATUS](STATUS.md) for checks and [history](STATUS_HISTORY.md) for earlier
 setup, import, rollback and indexing records. Recheck service state when resuming.
 
@@ -174,7 +172,9 @@ Check the connected database's current revision:
 PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python alembic current
 ```
 
-Repository head and database `current` are both `0002`.
+Repository head and database `current` are both `0003` as of 2026-11-29.
+The replica-lag migration is applied and its separate fixture import is complete.
+See [replica-lag commands](COMMANDS.md#replica-lag-fixture).
 Revision `0001` was applied on 2026-11-07 following the owner's instruction.
 The owner authorized `0002` on 2026-11-16. It adds `traces`/`spans`; four tracing
 DB tests and one real P04 trace/span passed. The earlier review hold is lifted.

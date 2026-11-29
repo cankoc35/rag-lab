@@ -13,7 +13,7 @@ before experiment changes and LITERATURE_GAPS before novelty claims.
 ## Resume snapshot — 2026-11-26
 
 This is the current stopping point for a new assistant, including Claude.
-Refreshed on 29 November after replica-lag contract/fixture preparation.
+Refreshed on 29 November after replica-lag migration application/import and live tool verification.
 The longer preparation records below are historical; use this snapshot and
 the current owner decisions in PROJECT_CONTEXT when their older next-step
 wording differs. [CLAUDE.md](../CLAUDE.md) is a short entry point to the same rules.
@@ -142,21 +142,36 @@ wording differs. [CLAUDE.md](../CLAUDE.md) is a short entry point to the same ru
   hashes the new module. **323 offline tests, 7 tracing DB tests and Ruff `F`
   passed**, with stubbed models and session-local DB tables. No new inference,
   hosted requests, migration, public traces or dataset changes.
-- **Replica-lag preparation (2026-11-29):**
+- **Replica-lag tool (2026-11-29):**
   [Contract](REPLICA_LAG_TOOL.md), [fixture](../data/sandbox/replica_lag_v1.json)
   and [dev cases](../data/evaluation/dev/replica_lag_questions_v1.json).
   Five alternative states have 3/12/5/NULL/no-row observations; four records
-  include stable IDs and invented UTC times. `get_replica_lag_v1` will expose
-  only `replica_id`, with state/DB bound by the application, and return
+  include stable IDs and invented UTC times. `get_replica_lag_v1` exposes
+  only `replica_id`, with state/DB bound by the application, and returns
   `available`/`unavailable`/`not_found` plus measurement provenance. Thresholds
   stay in documents, gold expectations in evaluation data. Five cases share
   one question template, pin fixture/document hashes and remain separate from
   v1.8. Their case format is not accepted by current document runners.
-  Offline references/uniqueness/boundary/missing-data checks passed; 99 existing
-  tracked code/config/corpus/dataset files are unchanged. Audit:
-  `outputs/validation/replica-lag-preparation-20261129.json`. No new unit/DB/model
-  runs; application code, migrations and DB contents were not changed.
-- **Not built:** DB tools, fixture import and other sandbox fixtures, Agentic graph/registration, router,
+  [Migration 0003](../migrations/versions/0003_create_replica_lag_tables.py)
+  creates state/observation tables. [Importer](../scripts/import_replica_lag.py)
+  validates/commits one immutable fixture atomically. SQL lives in
+  [store.py](../src/rag_workflow_lab/store.py); bind a read-only reader with
+  `make_get_replica_lag(reader, state_id, *, writer=None, trace_id=None)` in
+  [tools/database.py](../src/rag_workflow_lab/tools/database.py). Optional tracing
+  records one tool span, arguments, state/fixture provenance and exact result.
+  **337 offline tests, 7 replica-lag DB tests, 7 tracing DB tests and Ruff `F`
+  passed**. DB checks use session-local tables with the new DDL, not permanent
+  migration. SQL previews and before/after audit are under
+  `outputs/validation/replica-lag-implementation-20261129/`.
+  The subsequent authorized deployment applied `0003` and committed five
+  states/four observations. All five permanent-table tool results match
+  references; six existing corpus/index/trace table content fingerprints and
+  fixture/case/v1.8/runtime-code hashes are unchanged. No model calls or new
+  public traces. Seven replica-lag DB tests passed again after deployment.
+  Audit: `outputs/validation/replica-lag-deployment-20261129/verification.json`.
+  Repository/database revisions are both `0003`.
+- **Not built:** workflow evidence integration,
+  other sandbox tools/fixtures, Agentic graph/registration, router,
   router spans, semantic grounding/citation completeness and retry policy.
   LangGraph is selected but uninstalled.
 
@@ -164,11 +179,12 @@ wording differs. [CLAUDE.md](../CLAUDE.md) is a short entry point to the same ru
 
 The samples, quote repair, combined gate/checker and accepted-context answer
 function, tracing, live runner/check, citation-label validation, document-tool
-interface and replica-lag data/contract preparation are complete.
+interface and replica-lag implementation/deployment are complete.
 Do not repeat paid calls or the 120-question Qwen benchmark to resume. Next
-prepare **the sandbox migration, explicit fixture import and raw-SQL lookup/tool
-for `get_replica_lag_v1`, with offline and DB tests**. Its data/contract are ready;
-workflow evidence integration follows separately. The
+define **Enhanced's fixed document-plus-tool path: replica resolution, tool-call
+conditions, evidence format and gate/checker behavior**, then implement it.
+The current answer runners do not call the DB tool; keep the document-only path
+unchanged while designing this separately versioned extension. The
 four additional diagnostic tools are candidates, not a completed/final set.
 Exact conditions and semantic grounding/retry policy remain open. Keep resources caller-owned.
 The chosen development cutoff does not freeze a final thesis policy.
