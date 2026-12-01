@@ -13,7 +13,7 @@ before experiment changes and LITERATURE_GAPS before novelty claims.
 ## Resume snapshot — 2026-11-26
 
 This is the current stopping point for a new assistant, including Claude.
-Refreshed on 29 November after replica-lag migration application/import and live tool verification.
+Refreshed on 29 November after approval of top-three tool retrieval and one-pass Luna selection.
 The longer preparation records below are historical; use this snapshot and
 the current owner decisions in PROJECT_CONTEXT when their older next-step
 wording differs. [CLAUDE.md](../CLAUDE.md) is a short entry point to the same rules.
@@ -170,7 +170,34 @@ wording differs. [CLAUDE.md](../CLAUDE.md) is a short entry point to the same ru
   public traces. Seven replica-lag DB tests passed again after deployment.
   Audit: `outputs/validation/replica-lag-deployment-20261129/verification.json`.
   Repository/database revisions are both `0003`.
-- **Not built:** workflow evidence integration,
+- **Tool-selection decision (2026-11-29):** the owner approved hybrid search
+  over tool cards alongside documents: five document chunks and at most three
+  distinct enabled tool candidates from a planned catalog of at most ten.
+  [Design/research note](TOOL_CATALOG.md#tool-retrieval-and-invocation--2026-11-29)
+  distinguishes candidate retrieval from selection/arguments/execution, cites
+  primary sources and records one bounded Luna selection pass for Enhanced.
+  Zero selected tools is valid; Python validates and executes registered calls.
+  No observation-driven replanning. This is approved but not implemented, and
+  supersedes the five-candidate proposal and earlier rules-only selection.
+  Recommended execution: independent calls in parallel, one per selected
+  candidate and up to three simultaneous calls, with separate read-only DB
+  connections. Those budgets, schemas, dependency/failure handling and document
+  gate interaction remain open. Keep small-catalog/all-tools and fair
+  shared-access controls; do not claim a measured benefit from retrieval.
+- **Tool catalog v1 (2026-11-29):** [catalog_v1.json](../data/tools/catalog_v1.json)
+  holds all ten cards at the owner's request. Two are enabled (`search_documents`,
+  `get_replica_lag`) and must match their code `TOOL_VERSION`/`TOOL_DEFINITION`
+  parameters. Eight are planned with draft schemas.
+  [tools/catalog.py](../src/rag_workflow_lab/tools/catalog.py): `load_catalog`,
+  `validate_catalog`, `card_text`; only purpose, use conditions, argument
+  descriptions and examples are retrieval text.
+  [Tool-retrieval references](../data/evaluation/dev/tool_retrieval_questions_v1.json)
+  have 31 questions in six case types and pin the catalog SHA-256. They store
+  required/optional tools and missing arguments only, with no answers.
+  [evaluation/tool_questions.py](../src/rag_workflow_lab/evaluation/tool_questions.py)
+  validates them. **344 offline tests and Ruff `F` passed**; no model/DB/API work.
+  Open: whether Enhanced's tool search includes `search_documents`.
+- **Not built:** tool-catalog indexing/selection, workflow evidence integration,
   other sandbox tools/fixtures, Agentic graph/registration, router,
   router spans, semantic grounding/citation completeness and retry policy.
   LangGraph is selected but uninstalled.
@@ -183,6 +210,11 @@ interface and replica-lag implementation/deployment are complete.
 Do not repeat paid calls or the 120-question Qwen benchmark to resume. Next
 define **Enhanced's fixed document-plus-tool path: replica resolution, tool-call
 conditions, evidence format and gate/checker behavior**, then implement it.
+Tool cards (all ten) and dev references are prepared. Next embed the cards with
+the pinned Nomic settings into a separate tool index. Then evaluate hybrid tool
+retrieval against those references (Recall@3, full required-set coverage and an
+all-tools baseline), before selector integration. Finalize execution/dependency and gate rules separately;
+do not implement a hidden tool loop.
 The current answer runners do not call the DB tool; keep the document-only path
 unchanged while designing this separately versioned extension. The
 four additional diagnostic tools are candidates, not a completed/final set.

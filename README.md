@@ -50,9 +50,16 @@ Enhanced now calls [`search_documents`](src/rag_workflow_lab/tools/retrieval.py)
 through a query-only interface, with the index and models bound by the application.
 Its hybrid/RRF/Qwen top-five retrieval is unchanged; the gate/checker stay outside
 the tool. Python selects this call; Agentic/model-selected tool calling is pending.
-The owner requests **at least six shared tools**, with ten considered. The
+The owner requests **six to ten shared tools**. The
 [catalog](docs/TOOL_CATALOG.md) proposes the remaining capabilities; the final
 count and broader DB-tool contracts remain open.
+
+The approved next extension uses **hybrid tool retrieval with at most three
+candidates**, followed by one Luna selection/argument pass and Python execution.
+Document context remains five chunks. Tool retrieval will be evaluated separately.
+A [ten-card catalog](data/tools/catalog_v1.json) (two enabled, eight planned) and
+31 tool-retrieval references are prepared; the index, selector and parallel
+executor are not implemented yet.
 
 The [replica-lag tool](docs/REPLICA_LAG_TOOL.md), raw-SQL importer and migration
 `0003` are deployed locally. Five states/four observations are committed, and all

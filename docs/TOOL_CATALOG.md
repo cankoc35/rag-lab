@@ -5,7 +5,9 @@ to explore ten. The earlier four-tool suggestion is superseded. The
 catalog below is not frozen. `search_documents_v1` is implemented and called
 by Enhanced's fixed Python path. `get_replica_lag_v1` is implemented and deployed,
 with workflow integration pending. The
-other eight tools remain proposals.
+other eight tools remain proposals. All ten now have versioned cards in
+[catalog_v1](#versioned-catalog--catalog_v1); the eight unimplemented cards are
+`planned` with draft schemas.
 Agentic registration and model-selected tool calling are not implemented.
 
 ## Purpose and shared access
@@ -48,6 +50,31 @@ an index/plan question can lead to table-statistics or maintenance inspection
 only when the preceding evidence warrants it. Missing records must remain
 unknown. A replica-policy question normally needs documents plus one lag
 observation even when all ten tools are available.
+
+## Versioned catalog — catalog_v1
+
+[catalog_v1.json](../data/tools/catalog_v1.json) (version 1.0.0, `tool_card_v1`)
+has one card per candidate above. Fields: `name`, `version`, `stage`
+(`initial`/`extension`), `status` (`enabled`/`planned`), `card` (`purpose`,
+`use_when`, `examples`), a strict `input_schema` and `output_fields`. An
+enabled card must equal its implementation's `TOOL_VERSION` and
+`TOOL_DEFINITION["parameters"]`. Planned schemas and outputs are drafts until
+each tool, fixture and contract is implemented. Changing a card requires a
+new catalog version.
+
+[`card_text()`](../src/rag_workflow_lab/tools/catalog.py) produces the text to
+embed: name, purpose, use conditions, argument descriptions and examples. Status,
+version, schemas and outputs stay out of retrieval text. Cards contain no
+observation values, credentials or evaluation answers. Runtime candidates are
+limited to enabled tools. A diagnostic may search all ten cards to measure
+discrimination before the remaining tools are built.
+
+[Tool-retrieval references v1](../data/evaluation/dev/tool_retrieval_questions_v1.json)
+pin the catalog SHA-256. They hold 31 questions: document-only, single-tool,
+document-plus-tool, multi-tool (including one dependent case), missing-input
+and out-of-scope. Each question lists required tools (at most three), optional
+tools, missing arguments and a rationale. There are no reference answers.
+Question text must not copy card examples.
 
 ## Implemented document contract — search_documents_v1
 
@@ -129,12 +156,107 @@ warns that overlapping tools can distract selection.
   New tool observations can change answerability, especially for backup or
   runtime-state questions, so use separately versioned tool questions and data.
 
+## Tool retrieval and invocation — 2026-11-29
+
+**Owner decision:** use hybrid tool retrieval alongside document retrieval,
+returning **at most three distinct enabled tool candidates**, followed by one
+Luna selection/argument-generation pass and execution of the selected calls.
+Keep the document context at five chunks. The three-candidate cap supersedes the
+earlier five-candidate suggestion; the catalog is intended to contain at most
+ten tools. Test tool retrieval separately before trusting downstream selection.
+This approves the architecture direction, not a completed tool index/selector
+or a frozen thesis protocol. Retrieval discovers candidates; execution remains
+application-controlled. Parallel/dependency handling below is a recommendation.
+
+### Primary-source findings
+
+| Source | Relevant finding | Limit for this project |
+| --- | --- | --- |
+| [ToolLLM](https://arxiv.org/html/2307.16789v2), sections 3.1/3.2 | A trained dense API retriever recommends tools; one experiment supplies its top five APIs to ToolLLaMA for subsequent multi-round decisions. | Supports retrieval-then-use, not a claim that the paper uses RRF or a fixed workflow. |
+| [ToolRet, ACL 2025](https://aclanthology.org/2025.findings-acl.1258/) | Evaluates tool retrieval across 43k tools; strong conventional IR performance does not guarantee strong tool retrieval, which affects downstream success. | Our Nomic/RRF settings and top-three cutoff require tool-specific evaluation. |
+| [ReWOO](https://arxiv.org/abs/2305.18323) | Separates upfront planning, tool execution and answer synthesis, including explicit evidence dependencies. | A useful architecture example; it does not establish universal Enhanced/Agentic labels or require adopting its full planner. |
+| [Anthropic workflow/agent distinction](https://www.anthropic.com/research/building-effective-agents), [LangGraph patterns](https://docs.langchain.com/oss/python/langgraph/workflows-agents) | Predetermined workflows can contain LLM routing; dynamic control of subsequent actions distinguishes their agent examples. | Tool calling or an LLM selector alone does not settle the thesis classification. |
+
+### Approved Enhanced direction, implementation pending
+
+1. Maintain a versioned tool catalog separate from document chunks. Embed one
+   concise card per executable tool: name, purpose, appropriate use, input
+   argument names and small examples. Store canonical input/output schemas and
+   tool version alongside it. Code, credentials, connections, observation values
+   and evaluation answers are not catalog retrieval text.
+2. Retrieve five document chunks and up to three distinct enabled tool IDs using
+   separate search spaces. Three candidates do not imply three executions, and
+   document/tool candidate limits need not match. A completed automatic
+   `search_documents` call should not be executed again merely because its card
+   appears in the candidate list.
+3. One selector call receives the question, relevant document evidence/permitted
+   context and retrieved tool schemas. Luna may select zero, one, two or three
+   candidate tools with grounded arguments, or report missing inputs. An empty call list is
+   valid for document-only questions. No question IDs or gold fields guide it.
+4. Python validates candidate membership, registered name, input schema, resource
+   scope and explicit call budgets, then invokes application-bound callables.
+   Do not evaluate retrieved/generated code or accept arbitrary SQL. Execute
+   independent calls as one batch; dependent calls require a predefined dataflow
+   policy. Observation-driven replanning is excluded from this bounded Enhanced
+   path; its handling of dependent tasks remains an explicit design limit.
+5. Feed documents and actual results to sufficiency and answer generation with
+   source provenance. Record candidate IDs/scores, selector request/output,
+   selected calls, argument validation, results, timing and usage. This adds one
+   selector model call. No end-to-end quality/cost advantage has been measured.
+
+### Recommended parallel execution policy
+
+- Run selected tools concurrently only when all arguments are available and no
+  call needs another call's result. Proposed initial limits: one execution per
+  selected candidate and at most three simultaneous calls; these call budgets
+  are recommendations, separate from the approved three-candidate retrieval cap.
+- The proposed `inspect_table_schema` and `list_table_indexes` tools can run
+  together when the same table identity is already known. Resolving the replica
+  from document retrieval before `get_replica_lag` is a dependency and must wait.
+  Parallelism is an execution choice, not observation-driven replanning.
+- Give each concurrent DB call its own read-only connection and preserve the
+  same bound fixture/document state. Psycopg serializes queries sharing one
+  connection; async tasks alone do not provide parallel DB execution.
+  [Psycopg concurrent operations](https://www.psycopg.org/psycopg3/docs/advanced/async.html).
+- Record separate call IDs/spans, arguments, results/errors and durations.
+  Preserve successful results if another call fails; operational failures must
+  remain errors, not ordinary missing-data decisions. Keep source-label ordering
+  stable by planned call order rather than completion order. Use batch wall time
+  for latency, not a sum of overlapping spans. Timeout/failure aggregation details
+  remain to be designed; no automatic retry/replanning policy is introduced.
+- Do not parallelize shared local model inference merely because DB tools can
+  run concurrently. Give Enhanced/Agentic comparable resource/concurrency budgets
+  before attributing latency differences to control policy.
+
+For a later Agentic comparison, define observation-driven reselection/replanning
+within bounds and keep underlying tools/data access comparable. If Agentic can
+repeat tool discovery, expose and measure that capability explicitly. These are
+working operational definitions; papers may call upfront planners agents too.
+
+With only six to ten tools, retain an all-tools-present baseline to test whether
+retrieval helps. The runtime candidate cap remains three; the all-tools condition
+is a separate proposed diagnostic. Measure required-tool Recall@3 and full-set
+coverage, final selection
+and argument correctness, unnecessary/invalid calls, answer quality and cost/time.
+Permit alternative valid tool sets. Excluding a required tool from the retrieved
+pool can constrain the selector before it begins. Do not transfer the document
+Qwen 0.95 cutoff to tool-card relevance without development evidence. Placement
+of the existing document gate for tool-only or mixed questions remains open.
+
+### Next design increment
+
+The owner has chosen tool retrieval (top three) plus one Luna selection pass.
+Catalog cards and development references are now prepared (see above). Next
+embed the cards and evaluate retrieval before connecting the selector. Finalize call/dependency budgets and the document-gate
+interaction before executing batches. This decision increment changes docs only;
+the tool index, selector and parallel executor are not implemented yet.
+
 ## Next small increment
 
 The document adapter and replica-lag SQL/import/tool are implemented and the
 fixture is deployed/verified. Next define Enhanced's fixed tool-call conditions,
 resource resolution and shared document/tool evidence format with gate/checker
-behavior, then add workflow evidence support.
+behavior, considering the proposal above, then add workflow evidence support.
 Add the others in tested increments;
 reach ten only with supported use cases, rather than aliases or arbitrary
 splits. Evidence sufficiency and the 0.95 document gate's interaction with tool

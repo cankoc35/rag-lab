@@ -24,6 +24,8 @@ the live runner now also passes a P07/P30/P19 end-to-end check. Shared citation-
 validation is implemented and offline/DB-tested. Semantic grounding and fixed tools remain open.
 The owner now requests at least six shared tools and wants to explore ten;
 the [catalog](TOOL_CATALOG.md) is proposed, with exact contracts/budgets still open.
+Versioned cards for all ten tools and 31 tool-retrieval references are prepared;
+next is the tool index and its retrieval evaluation.
 Read the latest [handoff snapshot](HANDOFF.md#resume-snapshot--2026-11-26)
 before the dated records.
 
@@ -207,9 +209,13 @@ policies are unchanged; Agentic registration remains pending. The
 [`get_replica_lag_v1` contract](REPLICA_LAG_TOOL.md), frozen observations and
 five separate development cases are prepared. Migration `0003` is applied and
 five states/four observations are committed; all five read-only tool checks
-match references. Next define Enhanced's fixed document-plus-tool evidence path
-(resource resolution, invocation conditions, evidence format and gate/checker
-behavior), then implement it under a separately versioned workflow.
+match references. The owner now approved hybrid tool retrieval returning at most
+three candidates, then one Luna selection/argument pass and Python execution;
+document context remains five chunks. Next prepare versioned tool cards/schemas
+and retrieval dev references, then implement/evaluate Recall@3/full-set coverage
+before selector integration. Define resource scope, call/dependency policy,
+document/tool evidence format and gate/checker behavior for the new workflow.
+Parallel independent calls are recommended; execution budgets remain open.
 Build the [remaining proposed tools](TOOL_CATALOG.md) in tested increments.
 Exact conditions, final catalog size, budgets and grounding/retry policy remain open.
 

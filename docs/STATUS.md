@@ -26,6 +26,7 @@ links and `git diff --check` passed; application tests were not repeated.
 | Retrieval | Dense, English OR full-text and equal-weight RRF (`k=60`, 20 candidates/method); live `retrieve_reranked()` verified on P05 with exact saved-order/score parity; Simple remains dense with `limit=5` |
 | Document tool | `search_documents_v1`: query-only bound interface, called by Enhanced's fixed Python path; tool span owns hybrid/reranking children; Agentic registration pending |
 | Replica-lag tool | `get_replica_lag_v1` deployed with five states/four observations; all five permanent-table tool results match references; Enhanced integration pending |
+| Tool catalog | `catalog_v1`: ten cards (six initial, four extension); `search_documents`/`get_replica_lag` enabled and code-matched, eight planned with draft schemas; 31 separate tool-retrieval dev references. No tool index yet |
 | Reranker runtime | Selected Qwen4B: 120 questions/2,400 pairs verified, batch one, 43.69 s/question; full support @5 improves 82/100 to 92/100. Latency accepted; Enhanced live runner checked on P07/P30/P19 |
 | Evidence checks | Four modes including `threshold_sufficiency`; below-0.95 gates skip Luna; offline combined replay permits 14 positives/blocks 9 negatives and skips P19's checker |
 | Diagnostics | Schema 4 / `annotated-evidence-v2`: all six quality metrics at 5/10/20, answerable-only means, separate negatives and manual-review candidates; elapsed time retained |
@@ -48,6 +49,55 @@ Nomic revision: `e9b6763023c676ca8431644204f50c2b100d9aab`, CPU float32,
 - Expanded shared scope, 151 vectors: `nomic-b2793fdf4ef7869c0589851fb5ee19da961118e251066311e0219f79d534c3d1`.
 
 Keep pinned questions/snapshots/chunks/index unchanged when comparing workflows.
+
+## Tool catalog and retrieval references — 2026-11-29
+
+At the owner's request, the versioned [catalog](../data/tools/catalog_v1.json)
+contains cards for **all ten** candidates, not only the first six. Each card has
+a name, version, stage, status, purpose, use conditions, examples, a strict input
+schema and output fields. Only the two implemented tools are `enabled`; a check
+requires their version/input schema to equal the code definitions. The other
+eight are `planned`, with draft schemas and no fixtures or implementation.
+[`tools/catalog.py`](../src/rag_workflow_lab/tools/catalog.py) validates cards and
+defines the retrieval text (`card_text`). It embeds purpose, use conditions,
+argument descriptions and examples, but not status, schemas or outputs.
+
+[Tool-retrieval references](../data/evaluation/dev/tool_retrieval_questions_v1.json)
+v1.0.0 pin the catalog hash. They contain 31 questions: 4 document-only, 9 single-tool,
+6 document-plus-tool, 7 multi-tool, 3 missing-input and 2 out-of-scope.
+Required tools (at most three), optional tools, missing arguments and rationales
+are evaluation data. There are no reference answers. Every catalog tool is
+required at least twice. A validator rejects copied card examples, unknown
+tools, case-type mismatches and stray missing arguments.
+
+**344 offline unit tests and Ruff `F` passed.** No model, DB, API or embedding
+work ran. v1.8 and the replica-lag cases are unchanged. Planned cards can be
+embedded for a retrieval diagnostic, but runtime candidates stay limited to
+enabled tools. Whether Enhanced's tool search includes `search_documents` is
+still open. **Next:** embed the cards and measure Recall@3/full-set coverage on
+these references against an all-tools baseline, before connecting the selector.
+
+## Tool selection decision — 2026-11-29
+
+The owner approved separate document/tool hybrid retrieval, with **five document
+chunks and at most three distinct enabled tool candidates**. Luna then selects
+relevant candidates and arguments once; Python validates and executes calls.
+Zero selected tools is valid. This supersedes the five-tool-candidate proposal.
+The planned catalog has at most ten tools. The
+[catalog design/research note](TOOL_CATALOG.md#tool-retrieval-and-invocation--2026-11-29)
+records primary-source findings from ToolLLM, ToolRet, ReWOO and workflow/agent
+guidance. Enhanced's control flow stays bounded, with no observation-driven
+replanning; this extends the earlier rules-only selection direction.
+
+Recommendation: execute independent selected calls concurrently, initially one
+call per selected candidate and up to three simultaneous calls; wait on explicit
+dependencies. These execution budgets are proposals. Use separate read-only DB
+connections, per-call traces and stable source ordering. Catalog schemas,
+failure/dependency policy, the document gate's placement and final comparison
+conditions remain open. Next prepare tool cards and retrieval dev cases, including
+no-tool and multi-tool cases; evaluate Recall@3/full-set coverage before selector
+integration. No code, DB, model call or new runtime test changed in this decision
+increment. The index, selector and parallel executor remain unimplemented.
 
 ## Replica-lag deployment — 2026-11-29
 

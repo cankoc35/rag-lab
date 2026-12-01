@@ -1,0 +1,297 @@
+{
+  "dataset_id": "atlas-tool-retrieval-dev",
+  "dataset_version": "1.0.0",
+  "split": "dev",
+  "language": "en",
+  "status": "prepared",
+  "document_state": "atlas-expanded-v1",
+  "catalog": {
+    "path": "data/tools/catalog_v1.json",
+    "catalog_version": "1.0.0",
+    "sha256": "be96bb5509cb79e98624e1b1e4382156fea0d6b99819f9f800bc430d38c27e51"
+  },
+  "scope": "Tool retrieval and selection references only. Planned tools have no fixtures yet, so these questions have no reference answers. Separate from the v1.8 document questions and the replica-lag cases.",
+  "model_input_policy": "Only question text reaches tool retrieval and selection. Required and optional tools, missing arguments and rationales are evaluation data.",
+  "reference_rules": "Every required tool should appear among the retrieved candidates (at most three). Optional tools may help but are neither required nor penalized. Missing arguments are inputs that the question does not supply and the documents cannot resolve. Out-of-scope questions have no reference tools and are reported separately.",
+  "questions": [
+    {
+      "question_id": "T01",
+      "question": "What recovery point objective does the Atlas backup policy set?",
+      "case_type": "document_only",
+      "required_tools": ["search_documents"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "LOCAL-BACKUP states the 24-hour RPO; no recorded observation is needed."
+    },
+    {
+      "question_id": "T02",
+      "question": "What approvals does VACUUM FULL require under the Atlas maintenance policy?",
+      "case_type": "document_only",
+      "required_tools": ["search_documents"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "LOCAL-MAINTENANCE states the outage plan and the schema-owner and on-call-lead approvals."
+    },
+    {
+      "question_id": "T03",
+      "question": "When can the PostgreSQL planner use a partial index for a query?",
+      "case_type": "document_only",
+      "required_tools": ["search_documents"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "PG-PARTIAL explains predicate implication; no sandbox state is involved."
+    },
+    {
+      "question_id": "T04",
+      "question": "How many times may an Atlas order-creation transaction be retried after a serialization failure?",
+      "case_type": "document_only",
+      "required_tools": ["search_documents"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "LOCAL-MAINTENANCE allows two retries after the initial attempt for SQLSTATE 40001."
+    },
+    {
+      "question_id": "T05",
+      "question": "In the sandbox database, is the billed column of atlas_app.orders nullable?",
+      "case_type": "single_tool",
+      "required_tools": ["inspect_table_schema"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "Asks about the deployed sandbox definition; the declared catalog definition is not required."
+    },
+    {
+      "question_id": "T06",
+      "question": "Which indexes exist on atlas_app.device_events in the sandbox database?",
+      "case_type": "single_tool",
+      "required_tools": ["list_table_indexes"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "Requires the deployed index list; declared indexes do not certify deployment."
+    },
+    {
+      "question_id": "T07",
+      "question": "Which scan does the recorded plan for Q-ATLAS-DEVICE-RANGE use?",
+      "case_type": "single_tool",
+      "required_tools": ["explain_query"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "The query ID is given; only the recorded plan answers it."
+    },
+    {
+      "question_id": "T08",
+      "question": "Did the ATLAS-BACKUP-DAILY run for 2026-11-28 finish successfully?",
+      "case_type": "single_tool",
+      "required_tools": ["get_backup_run"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "The job ID and date are given; the run record supplies the outcome."
+    },
+    {
+      "question_id": "T09",
+      "question": "How many rows does the planner estimate for atlas_app.orders?",
+      "case_type": "single_tool",
+      "required_tools": ["get_table_statistics"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "Documents provide no row counts; the statistics record does."
+    },
+    {
+      "question_id": "T10",
+      "question": "What mean execution time is recorded for Q-ATLAS-CUSTOMER-LOOKUP?",
+      "case_type": "single_tool",
+      "required_tools": ["get_query_metrics"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "Asks for a measured duration, not a planner estimate."
+    },
+    {
+      "question_id": "T11",
+      "question": "Is any session waiting on a lock in the recorded snapshot?",
+      "case_type": "single_tool",
+      "required_tools": ["get_lock_snapshot"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "Only the lock snapshot records waiting sessions."
+    },
+    {
+      "question_id": "T12",
+      "question": "When was atlas_app.device_events last analyzed?",
+      "case_type": "single_tool",
+      "required_tools": ["get_maintenance_history"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "Documents contain no maintenance outcomes; the event history does."
+    },
+    {
+      "question_id": "T13",
+      "question": "What replay lag is recorded for atlas-replica-01?",
+      "case_type": "single_tool",
+      "required_tools": ["get_replica_lag"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "The replica ID is given and no threshold comparison is requested."
+    },
+    {
+      "question_id": "T14",
+      "question": "Does the Atlas reporting replica meet its documented lag limit in the selected state?",
+      "case_type": "document_plus_tool",
+      "required_tools": ["search_documents", "get_replica_lag"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "Documents supply the replica identity and the 5-second limit; the tool supplies the recorded lag."
+    },
+    {
+      "question_id": "T15",
+      "question": "Did the 2026-11-28 daily backup finish by the completion target in the Atlas backup policy?",
+      "case_type": "document_plus_tool",
+      "required_tools": ["search_documents", "get_backup_run"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "LOCAL-BACKUP supplies the job ID and the 02:00 UTC target; the run record supplies the completion time."
+    },
+    {
+      "question_id": "T16",
+      "question": "Does the deployed atlas_app.orders table have the constraints declared in the Atlas query catalog?",
+      "case_type": "document_plus_tool",
+      "required_tools": ["search_documents", "inspect_table_schema"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "Compares the definition declared in LOCAL-QUERY-CATALOG with the deployed schema."
+    },
+    {
+      "question_id": "T17",
+      "question": "Is the partial index declared for the unbilled order queue present in the sandbox database?",
+      "case_type": "document_plus_tool",
+      "required_tools": ["search_documents", "list_table_indexes"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "Documents identify the declared index and its table; the index list shows whether it exists."
+    },
+    {
+      "question_id": "T18",
+      "question": "Was atlas_app.orders last vacuumed inside the documented Atlas maintenance window?",
+      "case_type": "document_plus_tool",
+      "required_tools": ["search_documents", "get_maintenance_history"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "LOCAL-MAINTENANCE gives the Sunday 02:00-03:00 UTC window; the history gives the event time."
+    },
+    {
+      "question_id": "T19",
+      "question": "Does the recorded plan for the customer lookup query use the index the Atlas catalog declares for it?",
+      "case_type": "document_plus_tool",
+      "required_tools": ["search_documents", "explain_query"],
+      "optional_tools": ["list_table_indexes"],
+      "missing_arguments": [],
+      "rationale": "Documents resolve the query ID and declared index; the plan shows the chosen index. The index list may confirm deployment."
+    },
+    {
+      "question_id": "T20",
+      "question": "Is there an index on atlas_app.orders covering customer_id and created_at, and does the recorded plan for Q-ATLAS-CUSTOMER-LOOKUP use it?",
+      "case_type": "multi_tool",
+      "required_tools": ["list_table_indexes", "explain_query"],
+      "optional_tools": ["search_documents"],
+      "missing_arguments": [],
+      "rationale": "Independent calls: the deployed indexes and the recorded plan."
+    },
+    {
+      "question_id": "T21",
+      "question": "Does the recorded plan for Q-ATLAS-DEVICE-RANGE use a sequential scan, and does the row estimate for atlas_app.device_events make that plausible?",
+      "case_type": "multi_tool",
+      "required_tools": ["explain_query", "get_table_statistics"],
+      "optional_tools": ["search_documents"],
+      "missing_arguments": [],
+      "rationale": "The plan shows the scan; table statistics give the row estimate."
+    },
+    {
+      "question_id": "T22",
+      "question": "Are the planner's row estimates for atlas_app.orders based on statistics refreshed by a recent ANALYZE?",
+      "case_type": "multi_tool",
+      "required_tools": ["get_table_statistics", "get_maintenance_history"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "Statistics give the estimate and its time; the history shows the latest ANALYZE."
+    },
+    {
+      "question_id": "T23",
+      "question": "How does the estimated cost in the recorded plan for Q-ATLAS-UNBILLED compare with its measured execution times?",
+      "case_type": "multi_tool",
+      "required_tools": ["explain_query", "get_query_metrics"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "Planner estimates and measured durations come from different records."
+    },
+    {
+      "question_id": "T24",
+      "question": "Before the latest VACUUM recorded for atlas_app.orders, was there a successful backup within the period the maintenance policy requires?",
+      "case_type": "multi_tool",
+      "required_tools": ["search_documents", "get_maintenance_history", "get_backup_run"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "Dependent: the maintenance event gives the date for the backup lookup; LOCAL-MAINTENANCE gives the 24-hour prerequisite."
+    },
+    {
+      "question_id": "T25",
+      "question": "What replay lag is recorded for atlas-replica-01, and is any session blocked by a lock in the same state?",
+      "case_type": "multi_tool",
+      "required_tools": ["get_replica_lag", "get_lock_snapshot"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "Two independent observations from the same state."
+    },
+    {
+      "question_id": "T26",
+      "question": "List the columns, constraints and indexes of atlas_app.customers as deployed in the sandbox database.",
+      "case_type": "multi_tool",
+      "required_tools": ["inspect_table_schema", "list_table_indexes"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "Independent schema and index lookups for the same named table."
+    },
+    {
+      "question_id": "T27",
+      "question": "Did the Atlas daily backup job succeed?",
+      "case_type": "missing_input",
+      "required_tools": ["get_backup_run"],
+      "optional_tools": ["search_documents"],
+      "missing_arguments": ["run_date"],
+      "rationale": "The job ID can come from LOCAL-BACKUP, but no run date is given or documented."
+    },
+    {
+      "question_id": "T28",
+      "question": "Which columns of that table are nullable in the sandbox database?",
+      "case_type": "missing_input",
+      "required_tools": ["inspect_table_schema"],
+      "optional_tools": [],
+      "missing_arguments": ["table_name"],
+      "rationale": "No table is named, and documents cannot resolve 'that table'."
+    },
+    {
+      "question_id": "T29",
+      "question": "Show me the execution plan for my slow reporting query.",
+      "case_type": "missing_input",
+      "required_tools": ["explain_query"],
+      "optional_tools": [],
+      "missing_arguments": ["query_id"],
+      "rationale": "No allowlisted query ID is identified."
+    },
+    {
+      "question_id": "T30",
+      "question": "What is the capital of Australia?",
+      "case_type": "out_of_scope",
+      "required_tools": [],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "Outside the corpus and tool scope."
+    },
+    {
+      "question_id": "T31",
+      "question": "Which laptop should I buy for local PostgreSQL development?",
+      "case_type": "out_of_scope",
+      "required_tools": [],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "Mentions PostgreSQL, but no document or tool supplies a purchase recommendation."
+    }
+  ]
+}

@@ -178,6 +178,28 @@ tool calls match references. Runner support and model comparisons remain pending
 This verifies execution, not answer quality. Current v1.8 and document policies
 are unchanged.
 
+**Tool-selection decision, 2026-11-29:** the owner approved hybrid retrieval
+over tool cards with at most **three distinct enabled tool candidates**, followed
+by one Luna selection/argument pass and Python execution. Document context stays
+at five chunks. Test discovery separately: required-tool Recall@3 and complete
+required-tool-set coverage, allowing alternative valid sets. Report no-tool cases
+separately instead of assigning recall to an empty reference set. Also measure
+final selection/argument correctness, unnecessary/invalid calls, answer quality,
+selector usage and end-to-end cost/time. Keep the existing 120 document questions
+unchanged and prepare separate tool-development references.
+These [v1 references](../data/evaluation/dev/tool_retrieval_questions_v1.json)
+are now prepared: 31 questions over the ten-card catalog, scored on required
+tools with optional tools unpenalized and out-of-scope cases reported separately.
+
+Parallel independent calls are recommended, with one call per selected tool and
+up to three concurrent calls as proposed initial execution limits, not frozen
+budgets. Keep state/permissions/concurrency limits comparable across workflows.
+Record per-call spans and batch wall time; do not sum overlapping durations as
+end-to-end latency. Dependency/failure policy and the existing document gate's
+placement remain open. An all-tools condition is a separate proposed diagnostic
+for the small catalog, not the runtime default. No new runtime experiment has
+been performed for these decisions.
+
 Hold corpus/snapshot/chunk state, dense embedding settings, generator/settings,
 answer prompt and maximum context token budget constant across the fixed arms.
 Measure the actual context tokens, retrieval/reranking latency and final-answer
