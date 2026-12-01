@@ -1,0 +1,299 @@
+{
+  "catalog_id": "rag-workflow-lab-tools",
+  "catalog_version": "1.0.0",
+  "created": "2026-11-29",
+  "language": "en",
+  "card_format": "tool_card_v1",
+  "note": "Enabled tools are implemented and callable by application code. Planned tools are not implemented; their input schemas and output fields are drafts that may change before implementation. Cards contain no observation values, credentials or evaluation answers.",
+  "tools": [
+    {
+      "name": "search_documents",
+      "version": "search_documents_v1",
+      "stage": "initial",
+      "status": "enabled",
+      "card": {
+        "purpose": "Search the selected PostgreSQL 18 documentation and Atlas documents and return up to five whole chunks with source IDs and relevance scores.",
+        "use_when": "Use for documented facts: PostgreSQL behavior, Atlas policies, limits, schedules, approvals and roles, declared tables, queries and indexes, and resource identities such as replica or backup job names.",
+        "examples": [
+          "How does PostgreSQL decide whether a multicolumn B-tree index helps a query?",
+          "Which Atlas document defines how long backup archives are retained?"
+        ]
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Nonempty document search text."
+          }
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      },
+      "output_fields": [
+        "chunk_id", "snapshot_id", "source_id", "title", "url", "text", "token_count",
+        "metadata.heading_path", "distance", "text_score", "dense_rank", "full_text_rank",
+        "rrf_score", "rrf_rank", "reranker_score"
+      ]
+    },
+    {
+      "name": "get_replica_lag",
+      "version": "get_replica_lag_v1",
+      "stage": "initial",
+      "status": "enabled",
+      "card": {
+        "purpose": "Read the recorded replay lag, in seconds, for one replica in the selected sandbox observation state, including whether the measurement is missing.",
+        "use_when": "Use when an answer needs an actual recorded replication lag value for a named replica. The lag threshold and the replica's identity come from documents.",
+        "examples": [
+          "How many seconds behind its primary is a standby according to the recorded observation?",
+          "Is a lag measurement recorded for this replica, or is it missing?"
+        ]
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "replica_id": {
+            "type": "string",
+            "description": "Logical replica identifier from the inventory."
+          }
+        },
+        "required": ["replica_id"],
+        "additionalProperties": false
+      },
+      "output_fields": [
+        "state_id", "replica_id", "status", "observation_id", "replay_lag_seconds", "observed_at"
+      ]
+    },
+    {
+      "name": "inspect_table_schema",
+      "version": "inspect_table_schema_v1",
+      "stage": "initial",
+      "status": "planned",
+      "card": {
+        "purpose": "Return the columns, data types, nullability, defaults and constraints of one table as deployed in the frozen sandbox database.",
+        "use_when": "Use when a question asks how a table is actually defined in the sandbox database, as opposed to the definition declared in documents.",
+        "examples": [
+          "What data type does a deployed column have?",
+          "Which foreign keys and check constraints are defined on this sandbox table?"
+        ]
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "table_name": {
+            "type": "string",
+            "description": "Schema-qualified table name, for example atlas_app.orders."
+          }
+        },
+        "required": ["table_name"],
+        "additionalProperties": false
+      },
+      "output_fields": [
+        "state_id", "table_name", "status", "columns[].name", "columns[].data_type",
+        "columns[].nullable", "columns[].default", "constraints[].name", "constraints[].type",
+        "constraints[].definition"
+      ]
+    },
+    {
+      "name": "list_table_indexes",
+      "version": "list_table_indexes_v1",
+      "stage": "initial",
+      "status": "planned",
+      "card": {
+        "purpose": "List the indexes that exist on one table in the frozen sandbox database, with access method, key column order, partial-index predicate, uniqueness and validity.",
+        "use_when": "Use when a question depends on which indexes are actually present on a table, their column order or their WHERE predicate.",
+        "examples": [
+          "Does a deployed table have a GIN index?",
+          "What key columns, in order, does each index on this table use?"
+        ]
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "table_name": {
+            "type": "string",
+            "description": "Schema-qualified table name, for example atlas_app.orders."
+          }
+        },
+        "required": ["table_name"],
+        "additionalProperties": false
+      },
+      "output_fields": [
+        "state_id", "table_name", "status", "indexes[].name", "indexes[].method",
+        "indexes[].key_columns", "indexes[].predicate", "indexes[].unique", "indexes[].valid"
+      ]
+    },
+    {
+      "name": "explain_query",
+      "version": "explain_query_v1",
+      "stage": "initial",
+      "status": "planned",
+      "card": {
+        "purpose": "Return the recorded plain EXPLAIN (FORMAT JSON) plan for one allowlisted Atlas query ID in the selected state. It never runs EXPLAIN ANALYZE or arbitrary SQL.",
+        "use_when": "Use when a question asks which scan type, index or filter the planner chose for an allowlisted query, or what its estimated cost and rows are.",
+        "examples": [
+          "Does the planner pick an index scan or a bitmap scan for this query ID?",
+          "What row estimate and total cost appear in the plan for an allowlisted query?"
+        ]
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query_id": {
+            "type": "string",
+            "enum": ["Q-ATLAS-CUSTOMER-LOOKUP", "Q-ATLAS-DEVICE-RANGE", "Q-ATLAS-UNBILLED"],
+            "description": "Allowlisted Atlas query ID; parameter values are fixed by the selected state."
+          }
+        },
+        "required": ["query_id"],
+        "additionalProperties": false
+      },
+      "output_fields": [
+        "state_id", "query_id", "status", "parameters", "plan", "recorded_at"
+      ]
+    },
+    {
+      "name": "get_backup_run",
+      "version": "get_backup_run_v1",
+      "stage": "initial",
+      "status": "planned",
+      "card": {
+        "purpose": "Return the recorded run of a backup job for one UTC date: outcome, exit status, start and completion times, snapshot reference time, archive size, checksum and integrity-check result.",
+        "use_when": "Use when a question asks whether a specific backup run happened, succeeded, finished on time or passed its integrity check.",
+        "examples": [
+          "What exit status and checksum were recorded for a backup job's run?",
+          "Was an archive produced on a given day, and did its integrity check pass?"
+        ]
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "description": "Backup job ID from the backup policy, for example ATLAS-BACKUP-DAILY."
+          },
+          "run_date": {
+            "type": "string",
+            "description": "UTC date of the scheduled run, formatted YYYY-MM-DD."
+          }
+        },
+        "required": ["job_id", "run_date"],
+        "additionalProperties": false
+      },
+      "output_fields": [
+        "state_id", "job_id", "run_date", "status", "run_id", "started_at", "completed_at",
+        "snapshot_reference_time", "exit_status", "archive_bytes", "archive_sha256", "integrity_check"
+      ]
+    },
+    {
+      "name": "get_table_statistics",
+      "version": "get_table_statistics_v1",
+      "stage": "extension",
+      "status": "planned",
+      "card": {
+        "purpose": "Return planner statistics recorded for one table in the selected state: estimated row count, page count and total size, with the time they were recorded.",
+        "use_when": "Use when a question depends on how many rows a table holds or how large it is in the sandbox, rather than the storage allocation stated in documents.",
+        "examples": [
+          "What total size in bytes is recorded for a table?",
+          "How many pages and estimated rows does the planner hold for this table?"
+        ]
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "table_name": {
+            "type": "string",
+            "description": "Schema-qualified table name, for example atlas_app.orders."
+          }
+        },
+        "required": ["table_name"],
+        "additionalProperties": false
+      },
+      "output_fields": [
+        "state_id", "table_name", "status", "estimated_rows", "pages", "total_bytes", "recorded_at"
+      ]
+    },
+    {
+      "name": "get_query_metrics",
+      "version": "get_query_metrics_v1",
+      "stage": "extension",
+      "status": "planned",
+      "card": {
+        "purpose": "Return recorded execution statistics for one allowlisted query ID: number of calls, mean and maximum execution time, and the observation window.",
+        "use_when": "Use when a question asks about measured query latency or how often a query ran, as distinct from planner cost estimates.",
+        "examples": [
+          "What is the slowest recorded execution of this query ID?",
+          "How many calls of an allowlisted query were recorded in the window?"
+        ]
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query_id": {
+            "type": "string",
+            "enum": ["Q-ATLAS-CUSTOMER-LOOKUP", "Q-ATLAS-DEVICE-RANGE", "Q-ATLAS-UNBILLED"],
+            "description": "Allowlisted Atlas query ID."
+          }
+        },
+        "required": ["query_id"],
+        "additionalProperties": false
+      },
+      "output_fields": [
+        "state_id", "query_id", "status", "calls", "mean_ms", "max_ms", "window_start", "window_end"
+      ]
+    },
+    {
+      "name": "get_lock_snapshot",
+      "version": "get_lock_snapshot_v1",
+      "stage": "extension",
+      "status": "planned",
+      "card": {
+        "purpose": "Return the recorded lock snapshot of the selected state: waiting and blocking sessions, their roles, lock modes and the relations involved.",
+        "use_when": "Use when a question asks whether sessions are blocked, which session blocks another, or which lock mode is involved.",
+        "examples": [
+          "Which session holds the lock that others are waiting for?",
+          "What lock mode is a blocked session requesting?"
+        ]
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "output_fields": [
+        "state_id", "status", "snapshot_at", "sessions[].session_id", "sessions[].role",
+        "sessions[].state", "sessions[].lock_mode", "sessions[].relation", "sessions[].blocked_by"
+      ]
+    },
+    {
+      "name": "get_maintenance_history",
+      "version": "get_maintenance_history_v1",
+      "stage": "extension",
+      "status": "planned",
+      "card": {
+        "purpose": "Return recorded VACUUM, ANALYZE and autovacuum events for one table: operation, trigger, start and finish times, and outcome.",
+        "use_when": "Use when a question asks whether or when a table was vacuumed or analyzed, for example to judge whether planner statistics were refreshed.",
+        "examples": [
+          "Which VACUUM or ANALYZE operations were recorded for a table, and did they succeed?",
+          "Did autovacuum or a manual command process this table most recently?"
+        ]
+      },
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "table_name": {
+            "type": "string",
+            "description": "Schema-qualified table name, for example atlas_app.orders."
+          }
+        },
+        "required": ["table_name"],
+        "additionalProperties": false
+      },
+      "output_fields": [
+        "state_id", "table_name", "status", "events[].event_id", "events[].operation",
+        "events[].trigger", "events[].started_at", "events[].finished_at", "events[].outcome"
+      ]
+    }
+  ]
+}

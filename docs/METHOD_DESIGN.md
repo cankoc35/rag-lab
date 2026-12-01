@@ -47,7 +47,7 @@ flowchart LR
 | Workflow | Initial behavior | Decision status |
 | --- | --- | --- |
 | Simple | One dense retrieval pass, then answer or abstain. No hybrid search, reranking or sandbox tools in the initial baseline. | Implemented; live P01–P06 completed on 2026-11-17. Editorial review found four answers meeting recorded requirements and P03/P05 partial; broader controls remain. |
-| Enhanced | Dense + PostgreSQL full-text retrieval, RRF merge/deduplication, Qwen3-Reranker-4B, then answer. Relevant tool steps follow predefined Python conditions/order. | Document-tool, gate/checker, answer and tracing implemented; DB tools, budgets and their conditions remain open. |
+| Enhanced | Hybrid/reranked documents plus hybrid tool retrieval (up to three candidates), one Luna selection/argument pass, validated execution, evidence check and answer. Control flow is bounded. | Document path and standalone replica-lag tool implemented; approved tool index/selector/executor extension pending. |
 | Agentic | Shared relevant tool access; the model chooses actions from observations within limits. | General direction retained; detailed design deferred until that stage. |
 | Router | Chooses a workflow using permitted input signals. | Proposed; designed after fixed workflows and Agentic. |
 
@@ -68,7 +68,7 @@ Further additions can be considered explicitly later.
   maximum context token budget. Both return source citations and may report
   insufficient evidence. Retrieved passages can differ; the shared budget
   does not imply identical actual context lengths.
-- **Enhanced tools:** relevant sandbox operations are planned in addition to
+- **Initial Enhanced tools (updated by the 2026-11-29 decision below):** relevant sandbox operations are planned in addition to
   document retrieval. Python workflow code determines their conditions and
   order. Native LLM function calling is not required for this initial design;
   there is no model-directed tool loop. Tool contracts, arguments and branch
@@ -85,6 +85,17 @@ agentic behavior or prove an efficiency/quality difference: distinguish exposed
 tools, actual calls and sequential decision rounds. Use the same capabilities
 and frozen state for both workflows, with concrete multi-tool/conditional tasks.
 Exact interfaces, final count and budgets remain open.
+
+**Owner follow-up, 2026-11-29:** use separate hybrid tool retrieval with **at
+most three distinct enabled candidates**, alongside five document chunks, then
+one Luna selection/argument-generation pass. Luna may select no tools. Python
+validates and invokes registered calls. Evaluate tool retrieval separately.
+The planned catalog is capped at ten tools; its exact initial count remains open.
+This extends the earlier rules-only selection direction while keeping a bounded
+Enhanced workflow with no observation-driven replanning. The tool index,
+selector and executor are not implemented yet. Parallel independent calls are
+recommended; dependent calls must wait on required inputs. Final call budgets,
+dependency/failure handling and the document gate's placement remain open.
 
 **Implemented boundary, 2026-11-29:** Enhanced calls `search_documents_v1`
 once through fixed Python control. The tool exposes only `query`; the application

@@ -99,6 +99,19 @@ This is not the MOTIF-RAG evaluation library.
   five read-only tool results matching references. Existing corpus/tracing
   fingerprints and source/dataset hashes are preserved. This supersedes the
   unapplied status above; Enhanced/Agentic evidence integration remains next.
+- **2026-11-29, catalog scope:** prepare cards for all ten candidate tools now,
+  not only the first six. Only implemented tools are enabled; the eight planned
+  cards carry draft schemas. This prepares retrieval evaluation and does not
+  freeze contracts or claim that the planned tools exist.
+- **2026-11-29, tool selection:** use separate hybrid retrieval over tool cards,
+  returning at most **three distinct enabled tool candidates** from the planned
+  catalog of at most ten. Document context remains five chunks. Luna selects
+  relevant candidate tools and their arguments in one pass; Python validates
+  and executes the calls. Zero selected tools is valid. Evaluate tool retrieval
+  separately before integration. This supersedes the earlier five-candidate
+  proposal and expands Enhanced beyond rules-only tool selection while keeping
+  a bounded workflow. Parallelism/dependency and call-budget details remain
+  under design; the index, selector and executor are not implemented yet.
 
 The PostgreSQL expansion now has a separate
 [eight-source allowlist](../data/corpus/postgres_expanded_v1.json) and
