@@ -1,14 +1,15 @@
 # Proposed shared tool catalog
 
-**Updated:** 2026-12-01. The owner requests at least six tools and would like
+**Updated:** 2026-12-02. The owner requests at least six tools and would like
 to explore ten. The earlier four-tool suggestion is superseded. The
 catalog below is not frozen. `search_documents_v1` is implemented and called
-by Enhanced's fixed Python path. `get_replica_lag_v1` is implemented and deployed,
-with workflow integration pending. The
+by Enhanced's fixed Python path. `get_replica_lag_v1` is deployed and integrated
+into bounded Enhanced selection/execution and joint evidence checks. The
 other eight tools remain proposals. All ten now have versioned cards in
 [catalog_v1](#versioned-catalog--catalog_v1); the eight unimplemented cards are
 `planned` with draft schemas.
-Agentic registration and model-selected tool calling are not implemented.
+One-pass model-selected calling is implemented for Enhanced; Agentic registration
+and observation-driven replanning are not implemented.
 
 ## Purpose and shared access
 
@@ -17,7 +18,7 @@ data snapshots and result contracts. Enhanced follows predefined conditional
 Python paths; Agentic chooses calls from observations within explicit bounds.
 Enhanced should invoke only relevant branches, rather than every available
 tool. Neither workflow may route using question IDs, gold labels or answers.
-Branch/argument resolution and final budgets remain open.
+The current one-pass calling rules are below; final study budgets remain open.
 
 Each counted tool must return distinct useful evidence for concrete questions.
 Hybrid retrieval and reranking remain internal stages of `search_documents`;
@@ -115,7 +116,8 @@ fixture contains five states/four records; five separate dev cases pin sources
 and expected results. Migration `0003`, the immutable importer, raw-SQL lookup,
 callable and optional tracing pass offline and temporary-table DB tests.
 Permanent migration/import are complete, with all five read-only tool results
-matching references. Workflow evidence integration remains pending.
+matching references. Workflow evidence integration now passes model-stub/real-SQL
+tests and one real Luna/replica-lag check with independent trace read-back.
 
 ## Catalog size, calls and decision rounds
 
@@ -179,7 +181,10 @@ application-controlled. Parallel/dependency handling below is a recommendation.
 | [ReWOO](https://arxiv.org/abs/2305.18323) | Separates upfront planning, tool execution and answer synthesis, including explicit evidence dependencies. | A useful architecture example; it does not establish universal Enhanced/Agentic labels or require adopting its full planner. |
 | [Anthropic workflow/agent distinction](https://www.anthropic.com/research/building-effective-agents), [LangGraph patterns](https://docs.langchain.com/oss/python/langgraph/workflows-agents) | Predetermined workflows can contain LLM routing; dynamic control of subsequent actions distinguishes their agent examples. | Tool calling or an LLM selector alone does not settle the thesis classification. |
 
-### Approved Enhanced direction, implementation pending
+### Enhanced direction and implementation boundary
+
+Implemented as `enhanced_tools_v1` for the two enabled capabilities; eight other
+cards remain planned. [Full flow and verification](ENHANCED_TOOLS.md).
 
 1. Maintain a versioned tool catalog separate from document chunks. Embed one
    concise card per executable tool: name, purpose, appropriate use, input
@@ -189,8 +194,8 @@ application-controlled. Parallel/dependency handling below is a recommendation.
 2. Retrieve five document chunks and up to three distinct enabled tool IDs using
    separate search spaces. Three candidates do not imply three executions, and
    document/tool candidate limits need not match. A completed automatic
-   `search_documents` call should not be executed again merely because its card
-   appears in the candidate list.
+   `search_documents` call is excluded before both additional-tool SQL limits
+   and cannot be selected again.
 3. One selector call receives the question, relevant document evidence/permitted
    context and retrieved tool schemas. Luna may select zero, one, two or three
    candidate tools with grounded arguments, or report missing inputs. An empty call list is
@@ -198,9 +203,9 @@ application-controlled. Parallel/dependency handling below is a recommendation.
 4. Python validates candidate membership, registered name, input schema, resource
    scope and explicit call budgets, then invokes application-bound callables.
    Do not evaluate retrieved/generated code or accept arbitrary SQL. Execute
-   independent calls as one batch; dependent calls require a predefined dataflow
-   policy. Observation-driven replanning is excluded from this bounded Enhanced
-   path; its handling of dependent tasks remains an explicit design limit.
+   selected calls in selection order, once per tool, with at most three distinct
+   calls. Concurrency and dependent-call planning remain future work.
+   Observation-driven replanning is excluded from this bounded Enhanced path.
 5. Feed documents and actual results to sufficiency and answer generation with
    source provenance. Record candidate IDs/scores, selector request/output,
    selected calls, argument validation, results, timing and usage. This adds one
@@ -242,8 +247,10 @@ coverage, final selection
 and argument correctness, unnecessary/invalid calls, answer quality and cost/time.
 Permit alternative valid tool sets. Excluding a required tool from the retrieved
 pool can constrain the selector before it begins. Do not transfer the document
-Qwen 0.95 cutoff to tool-card relevance without development evidence. Placement
-of the existing document gate for tool-only or mixed questions remains open.
+Qwen 0.95 cutoff to tool-card relevance. The owner confirmed on 2 December:
+0.95 applies only to document context; tool discovery/execution continue without
+accepted documents. Sufficiency checks documents plus actual tool results
+together afterward, allowing tool-only answers.
 
 ### Local card embeddings — 2026-12-01
 
@@ -308,27 +315,18 @@ candidates. Both SQL queries filter enabled cards by default; the diagnostic
 explicitly includes planned descriptions. No tool execution or Luna call.
 On thirty tool-required questions, full required-set @3 is 27/30 dense, 26/30
 full-text and 28/30 RRF. Two no-tool cases are separate. RRF misses T16/T17 with
-`search_documents` fourth; the automatic-document-search overlap remains open.
+`search_documents` fourth. The subsequent workflow excludes completed document
+search from additional-tool slots; the original diagnostic stays unchanged.
 No cards, questions or candidate cap were changed after observing results.
-
-### Next design increment
-
-The owner has chosen tool retrieval (top three) plus one Luna selection pass.
-Catalog cards, development references and local card embeddings are prepared
-(see above). All ten vectors are imported and discovery is development-tested.
-Review T16/T17 and automatic document-search overlap before connecting the selector.
-Finalize call/dependency budgets and the document-gate
-interaction before executing batches. The storage migration is applied;
-selector and parallel executor remain unimplemented.
 
 ## Next small increment
 
-The document adapter and replica-lag SQL/import/tool are implemented, the
-fixture is deployed/verified and all ten card vectors are saved locally and in DB.
-Next review the diagnostic misses and define Enhanced's fixed tool-call conditions,
-resource resolution and shared document/tool evidence format with gate/checker
-behavior, considering the proposal above, then add workflow evidence support.
-Add the others in tested increments;
-reach ten only with supported use cases, rather than aliases or arbitrary
-splits. Evidence sufficiency and the 0.95 document gate's interaction with tool
-paths still need explicit design; the existing document policy is unchanged.
+The integrated path passes 392 offline and 62 temporary-table DB tests with
+model stubs and actual SQL/traces. One real Luna tool-enabled run now also passes
+independent trace read-back. Tool-only and NULL/no-row live checks now also pass;
+see [results and limits](ENHANCED_TOOLS.md#live-nullno-row-checks--2026-12-02).
+Next proposed increment prepares the `inspect_table_schema` contract, frozen
+synthetic fixture and separate dev cases. Implementation/enabling follow later.
+Add the remaining capabilities in tested increments with supported use cases.
+Concurrency, dependent planning and Agentic remain separate work. Historical
+document-only controls and discovery reports remain unchanged.

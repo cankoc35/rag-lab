@@ -1,5 +1,8 @@
 # Supervisor discussion materials
 
+**Historical package.** Use the [2 December briefing and runtime pipeline](../2026-12-02/README.md)
+for the current implementation boundary. The files below preserve their dated state.
+
 The pipeline was updated on **25 November 2026**. The folder retains its original
 preparation date. These artifacts describe implementation status; they do not
 change the experiment or finalize open design choices.

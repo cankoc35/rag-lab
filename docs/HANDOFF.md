@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-12-01. Use [STATUS](STATUS.md) for the current boundary and
+**Updated:** 2026-12-03. Use [STATUS](STATUS.md) for the current boundary and
 [STATUS_HISTORY](STATUS_HISTORY.md) for dated evidence. Scaffolds are not features.
 
 ## Read first
@@ -13,6 +13,8 @@ before experiment changes and LITERATURE_GAPS before novelty claims.
 ## Resume snapshot — 2026-11-26
 
 This is the current stopping point for a new assistant, including Claude.
+The 2 December tool-enabled Enhanced increment is complete below; earlier dated
+records describe their original checkpoints, not current missing features.
 Refreshed on 1 December after producing and verifying local tool-card embeddings.
 The tool-reference set was then extended to 32 questions (v1.1.0); see below.
 The owner applied migration `0004`; the saved ten tool vectors are now imported
@@ -83,7 +85,7 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
   [Enhanced `prepare_context()`](../src/rag_workflow_lab/workflows/enhanced.py)
   combines reranked retrieval and an explicitly selected policy; blocked usable
   context is empty, with original matches retained for inspection.
-- **Latest owner decision:** keep the 0.95 question gate before Luna and accept
+- **Document-only owner decision (2026-11-26):** keep the 0.95 question gate before Luna and accept
   rejection at 0.94. `threshold_sufficiency` is now implemented: gate on the
   top-five maximum, skip the checker below cutoff, retain all five on a pass
   and still require valid sufficient evidence. Independent controls are preserved.
@@ -189,7 +191,8 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
   distinguishes candidate retrieval from selection/arguments/execution, cites
   primary sources and records one bounded Luna selection pass for Enhanced.
   Zero selected tools is valid; Python validates and executes registered calls.
-  No observation-driven replanning. This is approved but not implemented, and
+  No observation-driven replanning. At this checkpoint it was approved but not
+  implemented (the 2 December increment below integrates it), and
   supersedes the five-candidate proposal and earlier rules-only selection.
   Recommended execution: independent calls in parallel, one per selected
   candidate and up to three simultaneous calls, with separate read-only DB
@@ -277,35 +280,115 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
   Audit: `outputs/validation/tool-retrieval-20261201/verification.json` independently
   verifies cosine/RRF/metrics; ten public tables/eight protected inputs unchanged.
   No Qwen, hosted request, tool execution or DB write. [Guide](TOOL_RETRIEVAL.md).
-- **Not built:** tool selection/execution integration, workflow evidence integration,
-  other sandbox tools/fixtures, Agentic graph/registration, router,
+- **Tool-enabled Enhanced (2026-12-02):** [guide](ENHANCED_TOOLS.md), version
+  `enhanced_tools_v1`. Document search runs once; 0.95 gates only its context.
+  Rejection permits additional tools and tool-only answers. Discovery excludes
+  `search_documents` before SQL limits; one Luna native selection pass chooses
+  up to three distinct registered calls. The whole batch is validated before
+  selection-order dispatch, then joint sufficiency sees actual tool results plus
+  accepted documents. Currently only `get_replica_lag` is executable additionally.
+  Source labels, quote checks and answer citations cover both source kinds.
+  [enhanced_tools.py](../src/rag_workflow_lab/workflows/enhanced_tools.py) owns
+  mixed evidence; [tool_selection.py](../src/rag_workflow_lab/tool_selection.py)
+  owns selection/validation/dispatch. Prompts: `tool_selection_v1`,
+  `sufficiency_tools_v1`, `answer_tools_v1`. Supply both `tool_index_id` and
+  `replica_state_id` to `enhanced.answer_question()` or the matching runner flags;
+  mode must be `threshold_sufficiency`. The runner also supports `--question`.
+  Trace stages include document gate, discovery, native selection, argument
+  checks, actual calls and joint checker. Existing document-only controls stay
+  unchanged without the two flags. **392 offline tests, 62 temporary-table DB
+  tests, Ruff `F` and locked CLI help passed.** Models were stubbed; actual tool
+  SQL/traces were tested. Ten permanent tables/eight protected files unchanged;
+  no paid calls, model inference, migration or permanent trace writes.
+  Audit: `outputs/validation/enhanced-mixed-evidence-20261202/verification.json`.
+- **Live tool-enabled check (2026-12-02):** real Nomic/Qwen/Luna completed the
+  raw lag question for `atlas-lag-v1-b`. Documents passed at max Qwen 0.998286;
+  five documents plus actual `get_replica_lag` result formed S1–S6. Luna selected
+  the correct replica, checker accepted literal S6 quotes, and answer reported
+  12.0 seconds with timestamp/synthetic provenance and S6 citation. Three hosted
+  requests, 6,743 input/171 output tokens; 31.81 s excluding model loads.
+  One new trace/12 successful spans; totals 28/61. Independent DB read-back
+  matches requests/responses/usage/results/order; eight other tables and prior
+  traces/spans are unchanged. No application code/settings changed or suite
+  rerun. Report: `outputs/answers/enhanced-tools-20261202T200843222560Z.json`;
+  audit/verifier: `outputs/validation/enhanced-tools-live-20261202/`.
+  [Scope and limits](ENHANCED_TOOLS.md#first-live-check--2026-12-02).
+- **Live tool-only check (2026-12-02):** raw question asks for observation ID,
+  timestamp and replay-lag fields. Normal retrieval/reranking returned five
+  candidates; max Qwen 0.665411 failed the unchanged 0.95 gate. No document
+  context was forced/cleared. Luna selected the lag tool with zero document
+  sources; actual SQL result was the only checker/answer source, S1. The answer
+  correctly returned the state-b ID/time/12 seconds and cited S1. Three hosted
+  calls, 1,852 input/243 output tokens; 31.25 s excluding loads. One new trace/
+  twelve successful spans; totals 29/73. Independent read-back verifies empty
+  selector documents, tool-only prompts, actual results, usage, quotes/citations,
+  stage order/parents and unchanged prior DB rows/protected inputs/runtime code.
+  Report: `outputs/answers/enhanced-tools-20261202T201803089713Z.json`;
+  verifier/audit: `outputs/validation/enhanced-tool-only-live-20261202/`.
+  No application code/settings/migration changed or suite rerun.
+  [Details and limits](ENHANCED_TOOLS.md#live-tool-only-check--2026-12-02).
+- **NULL/no-row live checks (2026-12-02):** same field-lookup question as the
+  available state-b tool-only run; only bound state changes to d/e. Both document
+  gates reject at 0.665411. Actual tool results are `unavailable`/NULL and
+  `not_found`; sufficiency returns partial/insufficient. Both abstain normally,
+  skipping final generation and citation checks. No fabricated numeric value.
+  Four hosted requests total, 2,449 input/385 output tokens; 29.08/30.14 s
+  excluding loads. Two new traces/twenty successful spans; totals **31/93**.
+  Independent read-back verifies requests/responses/usage, quotes, source scope,
+  tool results, call order/parents and skipped generation. Eight other tables,
+  all old traces/spans, protected inputs and runtime code are unchanged. No
+  application code/settings/migration changed or suite rerun.
+  Reports: `outputs/answers/enhanced-tools-20261202T202337899288Z.json` and
+  `outputs/answers/enhanced-tools-20261202T202435216278Z.json`.
+  Audit/verifier: `outputs/validation/enhanced-unavailable-live-20261202/`.
+  [Details](ENHANCED_TOOLS.md#live-nullno-row-checks--2026-12-02).
+- **Supervisor materials (2026-12-02):** [package](presentations/2026-12-02/README.md)
+  has a three-page English briefing PDF/Markdown, timed notes targeting 16 minutes
+  plus four minutes of questions, and one runtime-only SVG/5400 x 3930 PNG/PDF
+  diagram. It shows manual workflow selection, planned router/Agentic, current
+  document gate/tool selection/joint sufficiency/citations and tracing. Preparation
+  and evaluation are covered in the briefing, outside the runtime diagram.
+  Saved manifests/reports verify its figures; every PDF page was rendered and
+  visually checked. Renderer Ruff `F`, links and `git diff --check` pass; no model/
+  DB calls, application changes or suite rerun. Audit:
+  `outputs/validation/supervisor-presentation-20261202/verification.json`.
+  Owner review/rehearsal is next for these artifacts; engineering scope is unchanged.
+- **Pipeline visual revision (2026-12-03):** same runtime-pipeline PDF/PNG/SVG
+  paths in the [package](presentations/2026-12-02/README.md). Blue Simple, teal
+  Enhanced and purple Agentic lanes now have matching arrows and explicit status
+  labels. Full action/input/output explanations replace terse cross-box references;
+  the picture can be presented on its own. Named input/answer boxes are reflected
+  in the speaking notes. Briefing PDF/text are unchanged. One-page PDF and
+  6600 x 5220 PNG pass visual review, SVG/bounds checks, renderer Ruff `F`, links
+  and `git diff --check`; no application changes or model/DB/API calls. Previous
+  artifacts and revised audit/previews:
+  `outputs/validation/runtime-pipeline-revision-20261203/`.
+- **Not built:** remaining eight sandbox tools/fixtures, concurrent/dependent
+  tool execution, Agentic graph/registration, router,
   router spans, semantic grounding/citation completeness and retry policy.
   LangGraph is selected but uninstalled.
 
 ### Next small increment
 
-The samples, quote repair, combined gate/checker and accepted-context answer
-function, tracing, live runner/check, citation-label validation, document-tool
-interface and replica-lag implementation/deployment are complete.
-Do not repeat paid calls or the 120-question Qwen benchmark to resume. Next
-define **Enhanced's fixed document-plus-tool path: replica resolution, tool-call
-conditions, evidence format and gate/checker behavior**, then implement it.
-Tool cards, dev references and local card embeddings are prepared; `0004` is applied.
-The importer has committed all ten vectors; do not re-embed or re-import solely
-to resume. Hybrid tool retrieval and the first 32-question diagnostic are complete.
-Review T16/T17 and decide how automatic document retrieval satisfies the document
-tool requirement before the bounded Luna selector. The all-tools-present selector
-baseline is still pending. Finalize execution/dependency and gate rules separately;
-do not implement a hidden tool loop.
-The current answer runners do not call the DB tool; keep the document-only path
-unchanged while designing this separately versioned extension. The
-four additional diagnostic tools are candidates, not a completed/final set.
-Exact conditions and semantic grounding/retry policy remain open. Keep resources caller-owned.
-The chosen development cutoff does not freeze a final thesis policy.
+For the presentation task, review the new runtime diagram, three-page briefing
+and timed notes with the owner. Keep the November package historical.
+
+Mixed-evidence, naturally rejected-document/tool-only and NULL/no-row live Luna
+checks and independent DB read-back are complete. Do not repeat paid checks merely
+to resume. Next proposed small increment: define `inspect_table_schema`'s contract,
+frozen synthetic fixture and separate dev cases. Keep the card planned; SQL/tool
+implementation, migrations/import and enabling/re-indexing follow separately.
+Broader live answer quality is not established. The owner resolved document-search overlap and gate placement:
+do not reopen these as unanswered design questions. Keep the old 32-question
+diagnostic and document-only controls unchanged. Do not re-embed/re-import or
+repeat the 120-question Qwen benchmark merely to resume. Concurrency, dependent
+planning, remaining eight tools and the all-tools-present selector comparison
+remain later work. The chosen development cutoff does not freeze a thesis policy.
 
 `answer_question(connection, embedder, client, generator, index_id, question,
 score_passage, *, mode, writer=None, reranker_settings=None, run_id=None,
-question_id=None, configuration=None)` is a Python API, not a CLI. In combined mode it makes
+question_id=None, configuration=None, tool_index_id=None, replica_state_id=None)`
+is a Python API, not a CLI. In document-only combined mode it makes
 zero hosted calls on gate rejection, one checker call on evidence rejection,
 and two calls on sufficient evidence. `generation=None` means no answer call.
 Otherwise `generation` holds prompt/version/hash/settings and the raw response
@@ -391,7 +474,8 @@ corrective retrieval. Only the evidence comparison is added: no fallback,
 automatic context expansion or new model at that stage. The later shared
 citation-label check is now implemented. The checker
 is opt-in and fallible. Enhanced answer generation and optional tracing are
-connected in Python; live verification and the complete fixed-tool workflow remain pending.
+connected in Python. The subsequent document-only and tool-enabled live checks
+are recorded in the resume snapshot; remaining tool capabilities are not implemented.
 
 ### Focused code and evidence map
 

@@ -122,6 +122,15 @@ class ToolRetrievalStoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "differs"):
             validate_tool_scope(self.connection, self.rows)
 
+    def test_exclusions_apply_before_limits_in_dense_and_lexical_search(self):
+        exclusions = ("z_planned", "a_enabled")
+        dense = search_tools_dense(self.connection, "tool-fixture", self.vector, 1,
+                                   include_planned=True, exclude_tools=exclusions)
+        lexical = search_tools_full_text(self.connection, "tool-fixture", "replica backup", 1,
+                                         include_planned=True, exclude_tools=exclusions)
+        self.assertEqual([row["tool_name"] for row in dense], ["b_enabled"])
+        self.assertEqual([row["tool_name"] for row in lexical], ["b_enabled"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -146,13 +146,17 @@ PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python
 | --- | --- |
 | `--index-id ID` | Required; must match the dataset's complete pinned source/chunk/input scope. |
 | `--question-id ID` | Select an ID; repeat for a small batch in the stated order. Unknown/duplicate IDs fail before DB/model access. |
+| `--question TEXT` | Ask one raw question instead of `--question-id`/`--all`; the dataset still pins document scope, not an expected answer. |
 | `--all` | Use every question in dataset order, instead of `--question-id`; the default dataset has 120 questions. |
 | `--dataset PATH` | Optional; defaults to expanded development v1.8. |
 | `--mode MODE` | Defaults to `threshold_sufficiency`; independent `baseline`, `threshold` and `sufficiency` controls remain available. |
+| `--tool-index-id ID` | Enable additional-tool discovery together with `--replica-state-id`; requires `threshold_sufficiency`. |
+| `--replica-state-id ID` | Bind a frozen synthetic state for tool execution; requires `--tool-index-id`. |
 | `--call-api` | Required for execution; allows hosted requests and DB trace writes. |
 | `--help` | Print usage without DB, model or API access. |
 
-The default path is dense/full-text → RRF top 20 → Qwen4B top five → maximum
+Without the paired tool/state flags, the document-only path is dense/full-text
+→ RRF top 20 → Qwen4B top five → maximum
 score gate at 0.95 → Luna sufficiency/source-quote checks → `answer_v1`.
 A gate rejection makes zero hosted requests; a checker rejection makes one;
 accepted context followed by generation makes two. `--all` can therefore make
@@ -177,13 +181,64 @@ Skipped checks have `citation_validation=null`; absent citations are allowed.
 No extra model call is added. The [trace map](TRACING_PLAN.md#enhanced-workflow--2026-11-26)
 explains stages, timings and usage. Enhanced now invokes `search_documents_v1`
 through fixed Python control; no new CLI flag is needed. Traces include the tool
-arguments/result and retrieval/reranking children. Replica-lag SQL/tool code is
-ready separately; DB-tool workflow integration, Agentic registration and semantic
-grounding remain separate work.
+arguments/result and retrieval/reranking children. The optional DB-tool workflow
+is below; Agentic registration and semantic grounding remain separate work.
 
 The P07/P30/P19 batch completed on 26 November: one cited answer, one checker
 abstention and one gate abstention, with three hosted calls and exact trace
 read-back. See [STATUS](STATUS.md#enhanced-runner-and-live-check--2026-11-26).
+
+### Tool-enabled Enhanced RAG
+
+Both resource flags enable `enhanced_tools_v1`. Document search runs once;
+0.95 applies only to its context. Rejected documents do not prevent tool calls.
+Additional-tool discovery excludes `search_documents` before SQL limits. One
+Luna selection pass chooses validated calls; joint sufficiency then checks
+accepted documents plus actual tool results. Currently only `get_replica_lag`
+is available additionally. [Flow and verification](ENHANCED_TOOLS.md).
+
+```sh
+PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python 3.11 scripts/run_enhanced_rag.py \
+  --index-id nomic-b2793fdf4ef7869c0589851fb5ee19da961118e251066311e0219f79d534c3d1 \
+  --tool-index-id tools-c7699f065b869e33014bec6d2e827d8e37ba362f8e007cac8b134f6c30c34be0 \
+  --replica-state-id atlas-lag-v1-b \
+  --question "What replay lag is recorded for atlas-replica-01?" \
+  --call-api
+```
+
+State `atlas-lag-v1-b` is frozen synthetic data recording 12 seconds, not a live
+production measurement. This command completed once with real Luna on 2 December;
+selection, actual SQL, sufficient assessment, cited answer and DB traces passed
+[independent read-back](ENHANCED_TOOLS.md#first-live-check--2026-12-02). Rerunning can make
+up to **three paid requests per question** and writes public DB traces.
+`--offline` prevents dependency downloads, not hosted requests.
+
+Reports use `outputs/answers/enhanced-tools-<timestamp>.json` and preserve the
+workflow version, document gate, candidates, native selector request/response,
+actual tool results/provenance, mixed sources, joint assessment and generation.
+Calls execute once per selected tool in selection order; concurrency and dependent
+planning remain future work. The historical document-only controls stay available
+by omitting both tool/state flags.
+
+For the verified tool-only scenario, keep the same state/indexes and replace
+the command's `--question` value with:
+
+```text
+Return the stored observation_id, observed_at and replay_lag_seconds for replica_id atlas-replica-01 in the selected frozen state.
+```
+
+The 2 December run kept the normal document search and 0.95 cutoff. Maximum
+Qwen 0.665411 rejected all document context; real Luna then selected the lag
+tool and answered from tool source S1 alone. No context was forcibly emptied.
+[Result and audit](ENHANCED_TOOLS.md#live-tool-only-check--2026-12-02).
+Rerunning still makes paid requests and writes new traces.
+
+The same field-lookup question was also verified with
+`--replica-state-id atlas-lag-v1-d` (NULL lag) and `atlas-lag-v1-e` (no row).
+Each uses selection/checker calls, then abstains without generation. The normal
+abstention is an `ok` execution outcome. Details/reports are in the
+[NULL/no-row checks](ENHANCED_TOOLS.md#live-nullno-row-checks--2026-12-02).
+These calls are already complete; rerun only for an explicit new paid check.
 
 ## Changed-evidence control
 
@@ -778,7 +833,8 @@ PYTHONPATH=src:. RAG_LAB_TEST_DB=1 uv run --offline --no-project --env-file .env
 ```
 
 The [tool factory](REPLICA_LAG_TOOL.md#input-and-application-bound-scope) is a
-Python API; no replica-lag CLI or workflow runner is implemented yet.
+Python API; the [tool-enabled Enhanced runner](#tool-enabled-enhanced-rag)
+can now select and invoke it with a bound state.
 
 ## Luna connectivity check
 

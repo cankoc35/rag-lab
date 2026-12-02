@@ -13,9 +13,10 @@ its historical records.
 
 For copyable terminal commands and their options, see the
 [command reference](docs/COMMANDS.md).
-The [supervisor discussion materials](docs/presentations/2026-11-23/README.md)
-contain the detailed pipeline updated on 25 November and the earlier
-one-page project briefing from 23 November.
+The [current supervisor materials](docs/presentations/2026-12-02/README.md)
+contain a three-page briefing, timed speaking notes and a runtime-only pipeline
+with current/planned status, prepared for 16 minutes plus four minutes of questions.
+The [November materials](docs/presentations/2026-11-23/README.md) remain historical.
 
 ## Current status
 
@@ -24,21 +25,26 @@ one-page project briefing from 23 November.
 | Corpus | Fourteen expanded sources/151 chunks imported and embedded; earlier Atlas controls preserved | Sandbox fixtures |
 | Embeddings / DB | 18 snapshots, 175 chunks; four document indexes/224 vectors, plus ten tool vectors in a separate collection | Remaining sandbox fixtures |
 | Retrieval | Dense/full-text/RRF and selected Qwen4B checked on 120 development questions; traced Enhanced runner checked end-to-end on P07/P30/P19 | Broader answer evaluation and fixed tools |
-| Evidence checks | Independent controls plus combined 0.95 gate → Luna; accepted context feeds Enhanced answer generation and tracing | Broader live evaluation |
-| Tracing | Applied `0002`; Enhanced document-tool span with retrieval/reranking children, evidence/LLM/validation spans | DB tools and batch reporting |
+| Evidence checks | Document-only controls preserved; tool-enabled path uses document-only 0.95 gate and joint document/tool sufficiency | Broader live evaluation |
+| Tracing | Applied `0002`; document/tool discovery, native selection, execution, evidence/LLM/validation spans | Router instrumentation and broader reporting |
 | Generation | Simple/Enhanced share versioned citation-label validation; prior live P07/P30/P19 results preserved | Semantic grounding, broader evaluation and fixed tools |
 | Evaluation | Version 1.8.0: same 100 answerable + 20 unanswerable; twelve annotation corrections and common offline rescoring | Further relevance review; held-out set and final protocol |
 
-The owner confirmed a **0.95 question gate before Luna sufficiency**, accepting
-rejection below the cutoff. The combined `threshold_sufficiency` mode is now
-implemented and offline-tested; [commands](docs/COMMANDS.md#compare-evidence-policies-on-saved-rankings)
-include the no-API gate-rejection path. Existing independent controls remain available.
-Enhanced's [answer function](src/rag_workflow_lab/workflows/enhanced.py) now
-returns a fixed abstention on evidence rejection and calls the answer model
-only for accepted context. The [terminal runner](#run-enhanced-rag) now loads
-models once and records all stages. Its P07/P30/P19 live check matches DB traces
-and preserves corpus fingerprints. See [status](docs/STATUS.md) and
-[tracing](docs/TRACING_PLAN.md#enhanced-workflow--2026-11-26).
+The [tool-enabled Enhanced path](docs/ENHANCED_TOOLS.md), approved on 2 December,
+applies **0.95 only to documents**. Rejected documents do not block tools.
+Document search runs once, Luna selects additional enabled tools once, Python
+validates/executes calls, then sufficiency checks accepted documents and actual
+tool results together. Tool-only answers are supported. This is implemented with
+offline/temporary-table DB checks and one real Luna run: the replica-lag tool
+returned 12 seconds, joint sufficiency passed and the answer cited its S6 source.
+The subsequent [tool-only live check](docs/ENHANCED_TOOLS.md#live-tool-only-check--2026-12-02)
+naturally rejected documents at max Qwen 0.665411, then answered from actual
+tool source S1 alone. Two [NULL/no-row follow-ups](docs/ENHANCED_TOOLS.md#live-nullno-row-checks--2026-12-02)
+also pass: partial/insufficient assessments produce normal abstentions, skipping
+generation without inventing a numeric value. The cutoff/settings are unchanged.
+Broader evaluation remains pending.
+Historical document-only `threshold_sufficiency` and independent controls remain
+available. Their earlier P07/P30/P19 live check and reports are preserved.
 
 Simple and Enhanced now check completed answers with
 [`citation_labels_v1`](src/rag_workflow_lab/validation.py). Unknown source labels
@@ -49,13 +55,14 @@ factual support and citation completeness remain separate evaluation tasks.
 Enhanced now calls [`search_documents`](src/rag_workflow_lab/tools/retrieval.py)
 through a query-only interface, with the index and models bound by the application.
 Its hybrid/RRF/Qwen top-five retrieval is unchanged; the gate/checker stay outside
-the tool. Python selects this call; Agentic/model-selected tool calling is pending.
+the tool. Python selects this document call; Luna can select additional enabled
+tools in the bounded Enhanced extension. Agentic registration remains pending.
 The owner requests **six to ten shared tools**. The
 [catalog](docs/TOOL_CATALOG.md) proposes the remaining capabilities; the final
 count and broader DB-tool contracts remain open.
 
-The approved next extension uses **hybrid tool retrieval with at most three
-candidates**, followed by one Luna selection/argument pass and Python execution.
+The implemented extension uses **hybrid tool retrieval with at most three
+additional candidates**, followed by one Luna selection/argument pass and Python execution.
 Document context remains five chunks. Tool retrieval will be evaluated separately.
 A [ten-card catalog](data/tools/catalog_v1.json) (two enabled, eight planned) and
 32 tool-retrieval references are prepared (dataset v1.1.0). The
@@ -70,13 +77,15 @@ provenance and commits atomically; identical repeats preserve content.
 enabled candidates. The all-ten-card 32-question diagnostic finds the full
 required set in the top three for 28/30 tool-required questions with RRF,
 versus 27/30 dense and 26/30 full-text; two no-tool cases are separate.
-These are development discovery scores. Selector, executor and Enhanced
-integration remain pending.
+These are development discovery scores. Bounded selection/execution is now
+integrated with the executable replica-lag tool; eight planned capabilities,
+concurrency, broader answer evaluation and Agentic remain pending.
 
 The [replica-lag tool](docs/REPLICA_LAG_TOOL.md), raw-SQL importer and migration
 `0003` are deployed locally. Five states/four observations are committed, and all
 five read-only tool checks match their references. Corpus/tracing fingerprints
-are unchanged. Enhanced evidence integration is next; the document dataset is preserved.
+are unchanged. Enhanced integration now passes model-stub/real-SQL tests;
+the document dataset is preserved.
 
 The first dense diagnostic found annotated evidence in the top five for five
 of six questions. P05 showed wording sensitivity; these are development
@@ -148,7 +157,8 @@ rankings gives full support at five of 83/65/82 and at twenty of 88/95/100 for
 dense/full-text/RRF. These are revised-reference development scores; unannotated
 passages remain unjudged. No Luna call or DB write occurred. The subsequent
 Qwen4B evaluation and owner selection are recorded below.
-The complete Enhanced workflow, tools, LangGraph and router remain unimplemented.
+The bounded document-plus-replica-lag Enhanced path is implemented; eight planned
+tools, LangGraph orchestration and the router remain unimplemented.
 The [Qwen4B setup](docs/QWEN_RERANKER_SETUP.md) pins a separate runtime and verifies
 all 2,400 saved candidate inputs without truncation. The 8.04-GB weights are now
 local and the MPS/float16 smoke passed. A four-question/80-pair real-candidate
@@ -184,7 +194,7 @@ literal source quotes are recorded separately. Enhanced now reuses the shared
 context builder, `answer_v1` and generation client. Enhanced tracing now records
 retrieval, reranking, evidence decisions and separate checker/answer calls.
 The live Enhanced runner now verifies that path on three selected questions;
-broader answer evaluation and fixed tools remain pending.
+broader answer evaluation and the remaining tool capabilities remain pending.
 Simple remains dense-only.
 A [Qwen4B batch-four command](docs/COMMANDS.md#run-qwen4b-with-batch-size-four)
 is also prepared; one P05 check preserved ranks but was slower than batch one.
@@ -430,14 +440,18 @@ PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python
   --question-id P07 --call-api
 ```
 
-The default is the combined 0.95 gate → Luna sufficiency → answer path on
+Without tool/state flags, this is the document-only 0.95 gate → Luna sufficiency → answer path on
 expanded development v1.8. Repeat `--question-id` for a small batch; `--all`
 selects all 120 questions and can make up to 240 hosted requests. Models load
 once and all stages are traced. Progress appears during loading/reranking;
 normal abstentions continue, while operational errors stop with a partial
 report under `outputs/answers/`. Dataset/index compatibility is checked before
 models or clients are loaded. See [options](docs/COMMANDS.md#enhanced-rag).
-The complete Enhanced fixed-tool workflow remains unfinished.
+Use paired `--tool-index-id`/`--replica-state-id` for the implemented
+[tool-enabled path](docs/COMMANDS.md#tool-enabled-enhanced-rag), including raw
+`--question` input. Its document gate never stops tools; joint sufficiency follows
+actual results. Mixed-evidence/tool-only live runs and independent trace read-back now pass;
+broader answer evaluation remains pending.
 
 ## Run Simple RAG
 

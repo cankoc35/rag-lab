@@ -23,20 +23,22 @@ def validate_tool_index(index: dict, settings) -> None:
         raise ValueError("Tool index model or embedding settings differ from the query profile.")
 
 
-def rank_tools(connection, embedder, index_id: str, question: str, *, include_planned: bool = False) -> dict:
+def rank_tools(connection, embedder, index_id: str, question: str, *, include_planned: bool = False,
+               exclude_tools: tuple[str, ...] = ()) -> dict:
     """Embed raw text once and keep component rankings for the retrieval diagnostic."""
     validate_tool_index(get_tool_embedding_index(connection, index_id), embedder.settings)
     query = embedder.embed_query(question)
-    dense = search_tools_dense(connection, index_id, query.vector, TOOL_POOL_SIZE,
-                               include_planned=include_planned)
-    full_text = search_tools_full_text(connection, index_id, question, TOOL_POOL_SIZE,
-                                       include_planned=include_planned)
+    options = {"include_planned": include_planned}
+    if exclude_tools:
+        options["exclude_tools"] = exclude_tools
+    dense = search_tools_dense(connection, index_id, query.vector, TOOL_POOL_SIZE, **options)
+    full_text = search_tools_full_text(connection, index_id, question, TOOL_POOL_SIZE, **options)
     return {"query": query, "dense": dense, "full_text": full_text,
             "hybrid": reciprocal_rank_fusion(dense, full_text, id_field="tool_name")}
 
 
 def retrieve_tools(connection, embedder, index_id: str, question: str,
-                   *, include_planned: bool = False) -> list[dict]:
+                   *, include_planned: bool = False, exclude_tools: tuple[str, ...] = ()) -> list[dict]:
     """Return at most three distinct candidates; planned cards are diagnostic-only."""
     return rank_tools(connection, embedder, index_id, question,
-                      include_planned=include_planned)["hybrid"][:TOOL_LIMIT]
+                      include_planned=include_planned, exclude_tools=exclude_tools)["hybrid"][:TOOL_LIMIT]

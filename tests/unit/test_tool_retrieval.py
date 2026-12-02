@@ -54,6 +54,11 @@ class ToolRetrievalTests(unittest.TestCase):
         self.assertTrue(self.dense.call_args.kwargs["include_planned"])
         self.assertTrue(self.full_text.call_args.kwargs["include_planned"])
 
+    def test_completed_document_tool_is_excluded_in_both_component_queries(self):
+        retrieve_tools(self.connection, self.embedder, "tools-index", "Question", exclude_tools=("search_documents",))
+        self.assertEqual(self.dense.call_args.kwargs["exclude_tools"], ("search_documents",))
+        self.assertEqual(self.full_text.call_args.kwargs["exclude_tools"], ("search_documents",))
+
     def test_unknown_or_inconsistent_collection_fails_before_query_embedding(self):
         self.get_index.side_effect = ValueError("Unknown or inconsistent tool embedding index.")
         with self.assertRaisesRegex(ValueError, "Unknown"):
