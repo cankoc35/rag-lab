@@ -1,6 +1,6 @@
 {
   "dataset_id": "atlas-tool-retrieval-dev",
-  "dataset_version": "1.0.0",
+  "dataset_version": "1.1.0",
   "split": "dev",
   "language": "en",
   "status": "prepared",
@@ -292,6 +292,15 @@
       "optional_tools": [],
       "missing_arguments": [],
       "rationale": "Mentions PostgreSQL, but no document or tool supplies a purchase recommendation."
+    },
+    {
+      "question_id": "T32",
+      "question": "Which data type is declared for the created_at column of atlas_app.orders in the sandbox schema?",
+      "case_type": "single_tool",
+      "required_tools": ["inspect_table_schema"],
+      "optional_tools": [],
+      "missing_arguments": [],
+      "rationale": "The deployed column type requires schema inspection; the schema-qualified table is supplied."
     }
   ]
 }

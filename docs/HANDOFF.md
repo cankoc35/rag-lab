@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-11-29. Use [STATUS](STATUS.md) for the current boundary and
+**Updated:** 2026-12-01. Use [STATUS](STATUS.md) for the current boundary and
 [STATUS_HISTORY](STATUS_HISTORY.md) for dated evidence. Scaffolds are not features.
 
 ## Read first
@@ -13,12 +13,23 @@ before experiment changes and LITERATURE_GAPS before novelty claims.
 ## Resume snapshot — 2026-11-26
 
 This is the current stopping point for a new assistant, including Claude.
-Refreshed on 29 November after approval of top-three tool retrieval and one-pass Luna selection.
+Refreshed on 1 December after producing and verifying local tool-card embeddings.
+The tool-reference set was then extended to 32 questions (v1.1.0); see below.
+The owner applied migration `0004`; the saved ten tool vectors are now imported
+and verified in the separate table. The application DB remains at `0004`.
 The longer preparation records below are historical; use this snapshot and
 the current owner decisions in PROJECT_CONTEXT when their older next-step
-wording differs. [CLAUDE.md](../CLAUDE.md) is a short entry point to the same rules.
+wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
+
+- **Resume check (2026-12-01):** clean checkout at `e022393`. Catalog/reference
+  validation passed for ten cards (two enabled/eight planned), 31 questions and
+  the pinned catalog hash. A read-only DB check confirms `0003`, 175 chunks/
+  224 vectors and five lag states/four observations. The subsequent tool-card
+  embedding increment is complete below. DB tool indexing/retrieval, Luna
+  selection and the parallel executor remain unimplemented. Earlier test totals
+  are historical; the latest embedding increment passed 350 offline tests.
 
 - **Working:** versioned ingestion/chunking, local Nomic embeddings, raw-SQL
   PostgreSQL/pgvector storage, dense/full-text/RRF retrieval, Simple RAG and
@@ -169,7 +180,8 @@ wording differs. [CLAUDE.md](../CLAUDE.md) is a short entry point to the same ru
   fixture/case/v1.8/runtime-code hashes are unchanged. No model calls or new
   public traces. Seven replica-lag DB tests passed again after deployment.
   Audit: `outputs/validation/replica-lag-deployment-20261129/verification.json`.
-  Repository/database revisions are both `0003`.
+  That deployment left repository/database revisions at `0003`; the later
+  `0004` preparation and subsequent application are recorded below.
 - **Tool-selection decision (2026-11-29):** the owner approved hybrid search
   over tool cards alongside documents: five document chunks and at most three
   distinct enabled tool candidates from a planned catalog of at most ten.
@@ -192,12 +204,80 @@ wording differs. [CLAUDE.md](../CLAUDE.md) is a short entry point to the same ru
   `validate_catalog`, `card_text`; only purpose, use conditions, argument
   descriptions and examples are retrieval text.
   [Tool-retrieval references](../data/evaluation/dev/tool_retrieval_questions_v1.json)
-  have 31 questions in six case types and pin the catalog SHA-256. They store
+  now have 32 questions (v1.1.0) in six case types and pin the catalog SHA-256. They store
   required/optional tools and missing arguments only, with no answers.
   [evaluation/tool_questions.py](../src/rag_workflow_lab/evaluation/tool_questions.py)
   validates them. **344 offline tests and Ruff `F` passed**; no model/DB/API work.
   Open: whether Enhanced's tool search includes `search_documents`.
-- **Not built:** tool-catalog indexing/selection, workflow evidence integration,
+- **Tool-reference extension (2026-12-01):** appended T32, a deployed-column-type
+  question requiring `inspect_table_schema`. T01–T31, catalog bytes and saved card
+  vectors are unchanged. Dataset v1.1.0 has 4/10/6/7/3/2 questions across the six
+  existing case types. Catalog/reference checks and all 350 offline tests passed;
+  no migration, DB or model call ran. Use all 32 references for the next diagnostic.
+- **Local tool embeddings (2026-12-01):**
+  [embed_tool_catalog.py](../scripts/embed_tool_catalog.py), matching lock and
+  [tests](../tests/unit/test_embed_tool_catalog.py). Same pinned Nomic adapter,
+  CPU/float32, one model load, one prefix and full-input token preflight. All
+  ten descriptions are embedded (two enabled/eight planned); no tool executes.
+  Real run: ten distinct normalized 768-dimensional vectors, 94–161 tokens,
+  no truncation. Artifact version `tool-card-embeddings-v1`:
+  `outputs/tool_embeddings/20261201T152133823698Z/tool_embeddings.json`.
+  It preserves catalog/card/input/version/status, vector/token data and
+  model/runtime/code/lock provenance. Existing outputs are not overwritten;
+  partial failures do not publish an artifact. **350 offline tests and Ruff `F`
+  passed**. Real artifact norm/prefix/hash/runtime checks passed; eight protected
+  existing inputs/adapter files are unchanged. Network was blocked during local
+  loading/inference. No DB, query embedding, retrieval evaluation, Qwen or API
+  call ran. Audit: `outputs/validation/tool-card-embeddings-20261201/verification.json`.
+- **Tool storage preparation (2026-12-01):** raw-SQL
+  [0004](../migrations/versions/0004_create_tool_embeddings.py) creates one
+  `tool_embeddings` table, keyed by `(index_id, tool_name)`, with card text,
+  schemas/status/version, model/catalog provenance and `vector(768)`. Downgrade
+  drops only this table. **Preparation checkpoint:** repository head `0004`,
+  application DB `0003`, no permanent tool table. All nine public-table content
+  fingerprints/counts are unchanged. **350 offline tests, four temporary-table
+  schema tests and Ruff `F` passed.** SQL previews and before/after audit:
+  `outputs/validation/tool-embedding-schema-0004/`. No importer or model call.
+- **Tool migration applied/verified (2026-12-01):** the owner applied `0004`.
+  Read-only verification confirms `0004 (head)`, zero tool rows, all 19 columns,
+  `vector(768)`, the composite primary key and ten CHECK constraints. The eight
+  prior application-table content fingerprints/counts are unchanged. Audit:
+  `outputs/validation/tool-embedding-migration-0004-applied/verification.json`.
+  No migration rerun, import or model call; no application test rerun for docs only.
+- **Tool embedding import (2026-12-01):**
+  [script](../scripts/import_tool_embeddings.py) `load_tool_embeddings()` validates
+  the saved JSON/catalog/current model profile before a DB connection.
+  [store.py](../src/rag_workflow_lab/store.py) `save_tool_embeddings()` writes
+  immutable rows in the caller's transaction, rejecting conflicts/unexpected
+  collection members. The CLI commits the complete artifact atomically.
+  Collection: `tools-c7699f065b869e33014bec6d2e827d8e37ba362f8e007cac8b134f6c30c34be0`.
+  Ten rows (two enabled/eight planned), exact metadata/float32 read-back and an
+  identical second import are verified. Nine other public tables and eight
+  protected inputs are unchanged. **357 offline tests, nine temporary-table
+  tool schema/import DB tests and Ruff `F` passed.** The downgrade test now
+  compares public table OIDs, avoiding name-shadowing false failures.
+  No new migration, model call or tool execution. Audit:
+  `outputs/validation/tool-embedding-import-20261201/verification.json`.
+- **Tool hybrid retrieval (2026-12-01):**
+  [module](../src/rag_workflow_lab/tool_retrieval.py) `retrieve_tools()` returns
+  at most three distinct candidates, enabled-only by default. `rank_tools()`
+  retains full dense/full-text/RRF lists and the single query embedding for
+  diagnostics. SQL/profile lookup is in store.py; the shared fusion helper now
+  accepts `id_field`, defaulting to document `chunk_id`. Tool pools are ten,
+  English OR `card_text` search, equal RRF `k=60`; no tool reranker/selector.
+  [Checker](../scripts/check_tool_retrieval.py) and exact reused dependency lock
+  validate the complete stored artifact before one Nomic load, then run read-only.
+  Raw report: `outputs/tool_retrieval/tools-20261201T195352180824Z.json`.
+  Thirty positive cases: full-set @3 **27/30 dense, 26/30 full-text, 28/30 RRF**;
+  two no-tool cases ungraded. RRF misses T16/T17 (`search_documents` rank four).
+  All ten cards, including eight planned descriptions, were explicitly searched;
+  this is discovery quality, not successful selection/execution or answer quality.
+  Four saved-query runtime replays confirm enabled-only filtering separately.
+  **372 offline tests, seventeen tool DB tests and Ruff `F` passed.**
+  Audit: `outputs/validation/tool-retrieval-20261201/verification.json` independently
+  verifies cosine/RRF/metrics; ten public tables/eight protected inputs unchanged.
+  No Qwen, hosted request, tool execution or DB write. [Guide](TOOL_RETRIEVAL.md).
+- **Not built:** tool selection/execution integration, workflow evidence integration,
   other sandbox tools/fixtures, Agentic graph/registration, router,
   router spans, semantic grounding/citation completeness and retry policy.
   LangGraph is selected but uninstalled.
@@ -210,10 +290,12 @@ interface and replica-lag implementation/deployment are complete.
 Do not repeat paid calls or the 120-question Qwen benchmark to resume. Next
 define **Enhanced's fixed document-plus-tool path: replica resolution, tool-call
 conditions, evidence format and gate/checker behavior**, then implement it.
-Tool cards (all ten) and dev references are prepared. Next embed the cards with
-the pinned Nomic settings into a separate tool index. Then evaluate hybrid tool
-retrieval against those references (Recall@3, full required-set coverage and an
-all-tools baseline), before selector integration. Finalize execution/dependency and gate rules separately;
+Tool cards, dev references and local card embeddings are prepared; `0004` is applied.
+The importer has committed all ten vectors; do not re-embed or re-import solely
+to resume. Hybrid tool retrieval and the first 32-question diagnostic are complete.
+Review T16/T17 and decide how automatic document retrieval satisfies the document
+tool requirement before the bounded Luna selector. The all-tools-present selector
+baseline is still pending. Finalize execution/dependency and gate rules separately;
 do not implement a hidden tool loop.
 The current answer runners do not call the DB tool; keep the document-only path
 unchanged while designing this separately versioned extension. The

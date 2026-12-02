@@ -661,8 +661,92 @@ PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/
 ```
 
 Append `--sql` to `upgrade head` to print the upgrade SQL without applying it.
-Repository head and the application DB are both `0003`, applied on 2026-11-29.
+Repository head and the application DB are both `0004`, confirmed on 2026-12-01.
+The separate tool table contains ten saved vectors; its hybrid retrieval diagnostic is complete.
 See [migration notes](../migrations/README.md).
+
+### Tool-embedding schema
+
+Migration `0004` creates the separate `tool_embeddings` table. It is **applied**
+locally and its table is verified. Preview just this revision without a
+DB connection or real credentials:
+
+```sh
+POSTGRES_PASSWORD=offline-preview .venv/bin/alembic upgrade 0003:0004 --sql
+POSTGRES_PASSWORD=offline-preview .venv/bin/alembic downgrade 0004:0003 --sql
+```
+
+The rollback drops only `tool_embeddings`. Saved previews are under
+`outputs/validation/tool-embedding-schema-0004/`.
+For a fresh setup, this command **applies the migration and changes the DB schema**:
+
+```sh
+PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python alembic upgrade 0004
+```
+
+This creates an empty table; the separate saved-vector import below populates it.
+Test only session-local temporary
+tables, without applying the permanent migration:
+
+```sh
+PYTHONPATH=src:. RAG_LAB_TEST_DB=1 uv run --offline --no-project --env-file .env --python .venv/bin/python python -m unittest discover -s tests/integration -p test_tool_embedding_schema.py -v
+```
+
+### Import tool embeddings
+
+Import a complete saved artifact; this command **commits DB records**:
+
+```sh
+PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python python scripts/import_tool_embeddings.py \
+  --artifact outputs/tool_embeddings/20261201T152133823698Z/tool_embeddings.json
+```
+
+`--artifact PATH` is required. `--catalog PATH` defaults to
+`data/tools/catalog_v1.json`. The script validates the full artifact/catalog and
+pinned embedding profile before connecting, then commits all rows in one
+transaction. It uses saved vectors and needs only the existing DB dependencies.
+No embedding model, hosted request, tool execution or migration is involved.
+The collection ID is `tools-` plus the artifact SHA-256. Identical repeats
+preserve content; conflicting rows or unexpected collection members abort
+without overwriting. JSON output reports the collection ID, row count and hash.
+
+All ten rows (two enabled/eight planned) are already imported and read-back
+verified. Reimport is optional; no repeat is needed to resume. Hybrid retrieval
+is implemented below. Test storage/import/retrieval using only temporary tables:
+
+```sh
+PYTHONPATH=src:. RAG_LAB_TEST_DB=1 uv run --offline --no-project --env-file .env --python .venv/bin/python python -m unittest discover -s tests/integration -p 'test_tool*.py' -v
+```
+
+### Check tool retrieval
+
+Compare dense/full-text/RRF on the unchanged 32 development questions, explicitly
+including all ten tool descriptions:
+
+```sh
+PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python 3.11 scripts/check_tool_retrieval.py \
+  --artifact outputs/tool_embeddings/20261201T152133823698Z/tool_embeddings.json \
+  --include-planned
+```
+
+`--artifact PATH` is required and determines the already-imported collection ID.
+`--catalog PATH` defaults to `data/tools/catalog_v1.json`; `--dataset PATH`
+defaults to `data/evaluation/dev/tool_retrieval_questions_v1.json`.
+Omit `--include-planned` for enabled-only scope; required tools outside that
+scope are reported separately and excluded from recall averages. Planned cards
+are never executed. Both modes cap final candidates at three distinct tools.
+
+The checker validates exact stored metadata/vectors before loading cached Nomic
+once. It uses a repeatable-read/read-only DB connection and blocks model socket
+connections. No migration, DB writes, Qwen, hosted requests or tool execution.
+Progress goes to stderr; a new JSON report under `outputs/tool_retrieval/`
+contains query vectors, full component rankings, top-three candidates, per-case
+metrics, source/runtime/code pins and timings. Gold is scored after retrieval.
+The lockfile reuses the document checker's exact dependency resolution.
+
+The first all-card run completed: 28/30 full required-set RRF hits at three,
+versus 27/30 dense and 26/30 full-text; two no-tool cases are ungraded. See
+[scope, misses and integration boundary](TOOL_RETRIEVAL.md).
 
 ### Replica-lag fixture
 
@@ -672,7 +756,7 @@ Preview the replica-lag migration SQL without changing the DB:
 PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python alembic upgrade 0002:0003 --sql
 ```
 
-The existing `alembic upgrade head` command applies `0003`. After that step,
+Revision `0003` creates the replica-lag tables. After that step,
 explicitly import the synthetic fixture; this command **commits DB records**:
 
 ```sh
@@ -923,6 +1007,29 @@ Options: `--config PATH` (default pilot config), `--dataset PATH` (default
 development questions), `--question-id ID` (default P04), `--download-model`
 (explicitly allow model downloads), `--output-dir PATH` (new output directory).
 Default reports are under `outputs/embeddings/`; no DB records are written.
+
+### Embed the tool catalog locally
+
+Embed all ten cards for the tool-retrieval diagnostic with cached Nomic:
+
+```sh
+PYTHONPATH=src uv run --offline --locked --no-project --python 3.11 scripts/embed_tool_catalog.py
+```
+
+Options: `--catalog PATH` (default `data/tools/catalog_v1.json`), `--config PATH`
+(default `configs/pilot.toml`) and `--output-dir PATH` (must be new). The script
+checks all complete prefixed inputs against the token budget before inference,
+loads the checksummed local model once and prints per-tool progress.
+
+It saves `tool_embeddings.json` under a fresh `outputs/tool_embeddings/` run.
+The artifact contains tool names/versions/statuses, exact card/input text, input
+hashes, token counts, 768-dimensional vectors and model/runtime/code provenance.
+Both enabled and planned cards are embedded as descriptions for diagnostics;
+no tools are called. Network connections are blocked during model loading and
+inference. No DB, query embedding, retrieval evaluation or Luna call runs.
+The script reuses the embedding smoke's exact dependency lock.
+
+### Import and index corpus artifacts
 
 Import existing snapshot/chunk artifacts, then index stored chunks locally.
 Both commands **commit DB records**:

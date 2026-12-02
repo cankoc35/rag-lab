@@ -7,7 +7,7 @@ The owner rejected MLflow on 2026-11-16. Project-owned PostgreSQL tracing is
 the new direction. Its [code and migration](TRACING_PLAN.md) were subsequently
 applied on the owner's instruction and verified with one real P04 query.
 
-**Current position, 2026-11-29:** the 120-question Qwen4B evaluation is verified
+**Current position, 2026-12-01:** the 120-question Qwen4B evaluation is verified
 and the owner selected 4B with its latency accepted. The live RRF top-20 →
 Qwen4B → initial top-5 path passed a real P05 check with exact saved-order/score
 parity. Three explicit evidence policies and an Enhanced context hook are now
@@ -24,8 +24,11 @@ the live runner now also passes a P07/P30/P19 end-to-end check. Shared citation-
 validation is implemented and offline/DB-tested. Semantic grounding and fixed tools remain open.
 The owner now requests at least six shared tools and wants to explore ten;
 the [catalog](TOOL_CATALOG.md) is proposed, with exact contracts/budgets still open.
-Versioned cards for all ten tools and 31 tool-retrieval references are prepared;
-next is the tool index and its retrieval evaluation.
+Versioned cards for all ten tools and 32 tool-retrieval references are prepared;
+local card vectors are verified. Migration `0004` is applied and all ten vectors
+are imported. Hybrid tool retrieval and its first 32-question diagnostic are
+complete (RRF full required-set @3: 28/30 positives). Review T16/T17 and the
+document-tool overlap before Luna selection/execution integration.
 Read the latest [handoff snapshot](HANDOFF.md#resume-snapshot--2026-11-26)
 before the dated records.
 
@@ -211,9 +214,14 @@ five separate development cases are prepared. Migration `0003` is applied and
 five states/four observations are committed; all five read-only tool checks
 match references. The owner now approved hybrid tool retrieval returning at most
 three candidates, then one Luna selection/argument pass and Python execution;
-document context remains five chunks. Next prepare versioned tool cards/schemas
-and retrieval dev references, then implement/evaluate Recall@3/full-set coverage
-before selector integration. Define resource scope, call/dependency policy,
+document context remains five chunks. Ten versioned tool cards and 32 retrieval
+dev references are prepared. All ten cards now have local pinned-Nomic vectors,
+verified on 2026-12-01. The separate `tool_embeddings` migration `0004` is now
+applied, and its immutable importer has committed all ten saved vectors with
+exact read-back and identical-reimport checks. Hybrid tool retrieval and its
+32-question diagnostic are complete: RRF full required-set @3 is 28/30, with
+two no-tool cases separate. Review T16/T17 and resolve automatic document-search
+overlap before selector integration. Define resource scope, call/dependency policy,
 document/tool evidence format and gate/checker behavior for the new workflow.
 Parallel independent calls are recommended; execution budgets remain open.
 Build the [remaining proposed tools](TOOL_CATALOG.md) in tested increments.

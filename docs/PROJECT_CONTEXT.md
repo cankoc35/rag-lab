@@ -1,6 +1,6 @@
 # Project context
 
-**Updated:** 2026-11-29. This file records purpose and lasting decisions.
+**Updated:** 2026-12-01. This file records purpose and lasting decisions.
 Use [STATUS](STATUS.md) for progress, [ROADMAP](ROADMAP.md) for sequence,
 [HANDOFF](HANDOFF.md) for code/artifacts and [history](STATUS_HISTORY.md) for
 dated implementation details. Repository: `/Users/cankoc/Desktop/rag-workflow-lab`.
@@ -111,7 +111,22 @@ This is not the MOTIF-RAG evaluation library.
   separately before integration. This supersedes the earlier five-candidate
   proposal and expands Enhanced beyond rules-only tool selection while keeping
   a bounded workflow. Parallelism/dependency and call-budget details remain
-  under design; the index, selector and executor are not implemented yet.
+  under design. Storage/discovery were subsequently implemented below; the
+  selector and execution integration remain pending.
+
+- **2026-12-01, tool storage:** use a separate `tool_embeddings` table in the
+  same PostgreSQL database, keeping document `chunks`/`chunk_embeddings` unchanged.
+  Store one card/vector per `(index_id, tool_name)`, with schemas, status and
+  catalog/model/input provenance. Prepare raw-SQL migration `0004` for review;
+  applying it and importing the saved vectors are separate steps. The owner
+  subsequently applied `0004`; a read-only check confirms the empty table.
+  The saved ten vectors were then imported atomically, with exact metadata and
+  float32 read-back verified. Identical repeats preserve content. Tool collection
+  IDs use `tools-` plus the source artifact SHA-256, independently of document
+  indexes. Hybrid tool retrieval is now implemented: one query embedding,
+  cosine + English full-text OR over cards, equal-weight RRF (`k=60`) and at
+  most three candidates. SQL filters enabled tools by default; all-ten-card
+  diagnostics require explicit opt-in. Selection/execution remain separate.
 
 The PostgreSQL expansion now has a separate
 [eight-source allowlist](../data/corpus/postgres_expanded_v1.json) and
@@ -283,7 +298,7 @@ and [evaluation](EVALUATION_PLAN.md); neither is a finalized protocol.
 | --- | --- |
 | Runtime | Python 3.11+, initially a CLI |
 | Storage | Local Docker PostgreSQL + pgvector; parameterized Psycopg SQL, no application ORM |
-| Migrations | Alembic raw-SQL revisions; SQLAlchemy only for connections; repository and application DB both `0003` (verified 2026-11-29) |
+| Migrations | Alembic raw-SQL revisions; SQLAlchemy only for connections; repository head and application DB both `0004` (verified 2026-12-01) |
 | Embeddings | Local `nomic-ai/nomic-embed-text-v1.5`, pinned revision, CPU float32, 768 dimensions |
 | Chunking | Whole blocks within sections; target 512 / ceiling 1024 tokens including context; no overlap or silent truncation |
 | Generator | Initial `gpt-6-luna` via OpenAI Responses API; reasoning `none`, maximum 1000 output tokens; SDK `3.51.0` |

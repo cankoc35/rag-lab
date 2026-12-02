@@ -43,8 +43,8 @@ and verified. Corpus/index records are unchanged. See the
 See [the setup guide](../docs/POSTGRES_SETUP.md#alembic-migrations) for commands.
 
 Revision [0003](versions/0003_create_replica_lag_tables.py) was **applied** on
-2026-11-29 following the owner's instruction. Repository and application DB
-are both `0003`. It creates `replica_lag_states` and `replica_lag_observations`, preserving
+2026-11-29 following the owner's instruction. That deployment set the
+application DB to `0003`. It creates `replica_lag_states` and `replica_lag_observations`, preserving
 empty states and immutable fixture provenance. Numeric lag must be finite and
 nonnegative, with NULL permitted. One observation per state/replica is allowed.
 Downgrade drops observations before states, without touching retrieval/tracing.
@@ -55,3 +55,26 @@ committed five states/four observations. All five read-only tool checks match
 references, and existing corpus/index/trace table fingerprints are unchanged.
 See the
 [contract](../docs/REPLICA_LAG_TOOL.md) and [commands](../docs/COMMANDS.md#replica-lag-fixture).
+
+Revision [0004](versions/0004_create_tool_embeddings.py) was **applied by the owner**
+(2026-12-01). Read-only verification confirms repository/application DB `0004`.
+It creates only `tool_embeddings`, independent of document chunk storage, with
+one row per `(index_id, tool_name)`. Each row preserves the tool contract/status,
+catalog/model/input provenance, settings, token count and `vector(768)`.
+Downgrade drops only this table. The ten existing vectors remain in their local
+artifact and are now imported with [import_tool_embeddings.py](../scripts/import_tool_embeddings.py).
+
+Upgrade/rollback SQL renders offline. Four opt-in DB tests execute the real
+DDL only on session-local temporary tables, covering round-trip, constraints,
+collection isolation and downgrade. At that preparation checkpoint, public-table
+fingerprints and revision `0003` were unchanged. Previews/audit:
+`outputs/validation/tool-embedding-schema-0004/`.
+Immediately after application, the table had zero rows; all 19 columns, `vector(768)`, primary
+key and ten CHECK constraints match the migration. The eight prior application
+tables are unchanged; only the Alembic revision and new table differ.
+Verification: `outputs/validation/tool-embedding-migration-0004-applied/verification.json`.
+The subsequent importer committed ten rows and verified an identical repeat,
+without another migration. Import audit:
+`outputs/validation/tool-embedding-import-20261201/verification.json`.
+See the [storage map](../docs/TOOL_CATALOG.md#storage-migration--2026-12-01)
+and [commands](../docs/COMMANDS.md#tool-embedding-schema).

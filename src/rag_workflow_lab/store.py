@@ -179,6 +179,102 @@ def save_embeddings(connection, index_id: str, embeddings: list[tuple[str, Embed
                 raise ValueError(f"Missing chunk, input hash mismatch or conflicting embedding: {chunk_id}")
 
 
+def save_tool_embeddings(connection, rows: list[dict]) -> None:
+    """Save validated tool rows immutably; the caller owns the transaction."""
+    from psycopg.types.json import Jsonb
+
+    with connection.cursor() as cursor:
+        for row in rows:
+            cursor.execute("""
+                INSERT INTO tool_embeddings
+                    (index_id, tool_name, tool_version, status, card_text, embedding_text,
+                     input_schema, output_fields, catalog_id, catalog_version, catalog_sha256,
+                     model_id, model_revision, adapter_version, settings, artifact_sha256,
+                     input_sha256, token_count, embedding)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::vector)
+                ON CONFLICT (index_id, tool_name) DO UPDATE SET tool_name = EXCLUDED.tool_name
+                WHERE (tool_embeddings.tool_version, tool_embeddings.status, tool_embeddings.card_text,
+                       tool_embeddings.embedding_text, tool_embeddings.input_schema, tool_embeddings.output_fields,
+                       tool_embeddings.catalog_id, tool_embeddings.catalog_version, tool_embeddings.catalog_sha256,
+                       tool_embeddings.model_id, tool_embeddings.model_revision, tool_embeddings.adapter_version,
+                       tool_embeddings.settings, tool_embeddings.artifact_sha256, tool_embeddings.input_sha256,
+                       tool_embeddings.token_count, tool_embeddings.embedding)
+                    = (EXCLUDED.tool_version, EXCLUDED.status, EXCLUDED.card_text,
+                       EXCLUDED.embedding_text, EXCLUDED.input_schema, EXCLUDED.output_fields,
+                       EXCLUDED.catalog_id, EXCLUDED.catalog_version, EXCLUDED.catalog_sha256,
+                       EXCLUDED.model_id, EXCLUDED.model_revision, EXCLUDED.adapter_version,
+                       EXCLUDED.settings, EXCLUDED.artifact_sha256, EXCLUDED.input_sha256,
+                       EXCLUDED.token_count, EXCLUDED.embedding)
+            """, (row["index_id"], row["tool_name"], row["tool_version"], row["status"], row["card_text"],
+                  row["embedding_text"], Jsonb(row["input_schema"]), Jsonb(row["output_fields"]),
+                  row["catalog_id"], row["catalog_version"], row["catalog_sha256"], row["model_id"],
+                  row["model_revision"], row["adapter_version"], Jsonb(row["settings"]), row["artifact_sha256"],
+                  row["input_sha256"], row["token_count"], json.dumps(row["embedding"], allow_nan=False)))
+            if cursor.rowcount != 1:
+                raise ValueError(f"Stored tool embedding differs: {row['tool_name']}")
+        cursor.execute("SELECT count(*) FROM tool_embeddings WHERE index_id = %s", (rows[0]["index_id"],))
+        if cursor.fetchone()[0] != len(rows):
+            raise ValueError("Stored tool index contains unexpected tools.")
+
+
+def get_tool_embedding_index(connection, index_id: str) -> dict:
+    """Read one uniform tool collection's provenance; reject absent or mixed metadata."""
+    from psycopg.rows import dict_row
+
+    with connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute("""
+            SELECT DISTINCT index_id, model_id, model_revision, adapter_version,
+                   catalog_id, catalog_version, catalog_sha256, artifact_sha256, settings
+            FROM tool_embeddings WHERE index_id = %s
+        """, (index_id,))
+        rows = cursor.fetchall()
+    if len(rows) != 1:
+        raise ValueError("Unknown or inconsistent tool embedding index.")
+    return rows[0]
+
+
+def search_tools_dense(connection, index_id: str, query_vector: tuple[float, ...],
+                       limit: int = 10, *, include_planned: bool = False) -> list[dict]:
+    """Read cosine-ranked tool cards; planned descriptions require explicit opt-in."""
+    if limit < 1 or len(query_vector) != DIMENSIONS or not any(query_vector):
+        raise ValueError("Expected a positive limit and a nonzero 768-dimensional query vector.")
+    vector = json.dumps(query_vector, allow_nan=False)
+    from psycopg.rows import dict_row
+
+    with connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute("""
+            SELECT tool_name, tool_version, status, card_text, input_schema, output_fields,
+                   embedding <=> %s::vector AS distance
+            FROM tool_embeddings
+            WHERE index_id = %s AND (%s OR status = 'enabled')
+            ORDER BY distance, tool_name LIMIT %s
+        """, (vector, index_id, include_planned, limit))
+        return cursor.fetchall()
+
+
+def search_tools_full_text(connection, index_id: str, question: str,
+                           limit: int = 10, *, include_planned: bool = False) -> list[dict]:
+    """Read tool cards matching any English question lexeme, with deterministic ties."""
+    if limit < 1:
+        raise ValueError("Result limit must be positive.")
+    from psycopg.rows import dict_row
+
+    with connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute("""
+            WITH query AS (
+                SELECT string_agg(quote_literal(term), ' | ')::tsquery AS value
+                FROM unnest(tsvector_to_array(to_tsvector('english', %s))) AS terms(term)
+            )
+            SELECT tool_name, tool_version, status, card_text, input_schema, output_fields,
+                   ts_rank_cd(to_tsvector('english', card_text), query.value) AS text_score
+            FROM tool_embeddings CROSS JOIN query
+            WHERE index_id = %s AND (%s OR status = 'enabled')
+              AND to_tsvector('english', card_text) @@ query.value
+            ORDER BY text_score DESC, tool_name LIMIT %s
+        """, (question, index_id, include_planned, limit))
+        return cursor.fetchall()
+
+
 def get_embedding_index(connection, index_id: str) -> dict:
     """Read the selected index metadata without committing or opening a connection."""
     from psycopg.rows import dict_row
