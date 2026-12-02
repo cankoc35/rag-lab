@@ -21,3 +21,6 @@ outputs/
 traces/
 data/private/
 data/local/
+
+# Local supervisor presentation materials
+/docs/presentations/
