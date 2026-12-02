@@ -1,7 +1,8 @@
 # Local PostgreSQL + pgvector Compose setup
 
 **Updated:** 2026-11-29. Compose, extension bootstrap and raw-SQL Alembic
-migrations are implemented. Repository/database revision is `0003`. The
+migrations are implemented. Repository head and the application database are
+both `0004`, verified on 2026-12-01. The
 database holds 18 snapshots/175 chunks, four indexes/224 vectors and five
 replica-lag states/four observations. All five read-only tool checks match
 references; existing corpus/index/trace content fingerprints are preserved.
@@ -172,7 +173,11 @@ Check the connected database's current revision:
 PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python alembic current
 ```
 
-Repository head and database `current` are both `0003` as of 2026-11-29.
+Repository head and database `current` are both `0004`. A read-only check on
+2026-12-01 confirms the separate tool table, its 768-dimensional vector column
+and constraints. The saved ten vectors are now imported and verified, with
+identical repeats preserving content; see
+[schema](COMMANDS.md#tool-embedding-schema) and [import commands](COMMANDS.md#import-tool-embeddings).
 The replica-lag migration is applied and its separate fixture import is complete.
 See [replica-lag commands](COMMANDS.md#replica-lag-fixture).
 Revision `0001` was applied on 2026-11-07 following the owner's instruction.

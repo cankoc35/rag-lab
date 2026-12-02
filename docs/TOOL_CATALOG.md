@@ -1,6 +1,6 @@
 # Proposed shared tool catalog
 
-**Updated:** 2026-11-29. The owner requests at least six tools and would like
+**Updated:** 2026-12-01. The owner requests at least six tools and would like
 to explore ten. The earlier four-tool suggestion is superseded. The
 catalog below is not frozen. `search_documents_v1` is implemented and called
 by Enhanced's fixed Python path. `get_replica_lag_v1` is implemented and deployed,
@@ -70,11 +70,13 @@ limited to enabled tools. A diagnostic may search all ten cards to measure
 discrimination before the remaining tools are built.
 
 [Tool-retrieval references v1](../data/evaluation/dev/tool_retrieval_questions_v1.json)
-pin the catalog SHA-256. They hold 31 questions: document-only, single-tool,
+pin the catalog SHA-256. Dataset v1.1.0 holds 32 questions: document-only, single-tool,
 document-plus-tool, multi-tool (including one dependent case), missing-input
 and out-of-scope. Each question lists required tools (at most three), optional
 tools, missing arguments and a rationale. There are no reference answers.
 Question text must not copy card examples.
+T32 was appended on 2026-12-01 to check deployed column-type lookup with
+`inspect_table_schema`; the original T01–T31 records and catalog are unchanged.
 
 ## Implemented document contract — search_documents_v1
 
@@ -243,18 +245,87 @@ pool can constrain the selector before it begins. Do not transfer the document
 Qwen 0.95 cutoff to tool-card relevance without development evidence. Placement
 of the existing document gate for tool-only or mixed questions remains open.
 
+### Local card embeddings — 2026-12-01
+
+[embed_tool_catalog.py](../scripts/embed_tool_catalog.py) and its lock reuse the
+existing pinned Nomic document adapter/dependency resolution. All ten complete
+`card_text` inputs are embedded with one document prefix; status/version are
+saved as metadata. The real run yields ten distinct normalized 768-dimensional
+vectors, 94–161 tokens, without truncation. Local artifact:
+`outputs/tool_embeddings/20261201T152133823698Z/tool_embeddings.json`.
+Names/versions/statuses, exact input text/hash, token/vector data and
+catalog/model/runtime/code provenance are preserved. No tool, DB, query
+embedding or retrieval evaluation runs. Eight planned cards remain descriptions
+only; this artifact does not make them callable.
+
+### Storage migration — 2026-12-01
+
+The owner approved a separate table in the same PostgreSQL database.
+[Migration 0004](../migrations/versions/0004_create_tool_embeddings.py) was
+applied by the owner. The table now contains all ten saved vectors; DB revision
+remains `0004`.
+
+| Stored information | Columns |
+| --- | --- |
+| Collection/tool identity | `index_id`, `tool_name`, `tool_version`, `status` |
+| Card and canonical contract | `card_text`, `embedding_text`, `input_schema`, `output_fields` |
+| Catalog source | `catalog_id`, `catalog_version`, `catalog_sha256` |
+| Embedding provenance | `model_id`, `model_revision`, `adapter_version`, `settings` |
+| Saved artifact/input | `artifact_sha256`, `input_sha256`, `token_count` |
+| Dense vector | `embedding vector(768)` |
+
+The primary key is `(index_id, tool_name)`: one tool per versioned embedding
+collection. This index ID is independent of document indexes. Existing document
+tables are unchanged. Status is `enabled` or `planned`; runtime retrieval must
+filter enabled cards, while diagnostics may include all ten. Settings preserve
+the saved model/runtime configuration. The importer checks the pinned catalog
+before taking schemas from it. Migration creates storage only; the separate
+saved-vector import and first hybrid retrieval diagnostic are now complete. Rollback drops
+only `tool_embeddings`. [Preview commands](COMMANDS.md#tool-embedding-schema).
+
+### Saved-vector importer — 2026-12-01
+
+[import_tool_embeddings.py](../scripts/import_tool_embeddings.py) checks artifact
+version, catalog identity/hash, complete card membership, exact texts/prefixes,
+input hashes, tool/model versions, token range and finite normalized vectors
+before DB access. Settings preserve the artifact's source metadata. The collection
+ID is `tools-` plus its raw-file SHA-256. Parameterized
+[`save_tool_embeddings()`](../src/rag_workflow_lab/store.py) rejects changed rows
+or unexpected tools; the CLI owns the atomic transaction. Identical repeats
+preserve content. [Commands](COMMANDS.md#import-tool-embeddings).
+
+All ten cards are committed (two enabled/eight planned). Read-back verifies exact
+metadata and float32 vectors; a second import keeps ten rows and all fingerprints.
+The nine other public tables are unchanged. No model or tool ran; planned cards
+remain descriptions. **357 offline and nine temporary-table DB tests passed.**
+Audit: `outputs/validation/tool-embedding-import-20261201/verification.json`.
+
+### Hybrid discovery — 2026-12-01
+
+[Tool retrieval](TOOL_RETRIEVAL.md) is implemented: one Nomic query embedding,
+cosine + English full-text OR, equal-weight RRF (`k=60`), then at most three
+candidates. Both SQL queries filter enabled cards by default; the diagnostic
+explicitly includes planned descriptions. No tool execution or Luna call.
+On thirty tool-required questions, full required-set @3 is 27/30 dense, 26/30
+full-text and 28/30 RRF. Two no-tool cases are separate. RRF misses T16/T17 with
+`search_documents` fourth; the automatic-document-search overlap remains open.
+No cards, questions or candidate cap were changed after observing results.
+
 ### Next design increment
 
 The owner has chosen tool retrieval (top three) plus one Luna selection pass.
-Catalog cards and development references are now prepared (see above). Next
-embed the cards and evaluate retrieval before connecting the selector. Finalize call/dependency budgets and the document-gate
-interaction before executing batches. This decision increment changes docs only;
-the tool index, selector and parallel executor are not implemented yet.
+Catalog cards, development references and local card embeddings are prepared
+(see above). All ten vectors are imported and discovery is development-tested.
+Review T16/T17 and automatic document-search overlap before connecting the selector.
+Finalize call/dependency budgets and the document-gate
+interaction before executing batches. The storage migration is applied;
+selector and parallel executor remain unimplemented.
 
 ## Next small increment
 
-The document adapter and replica-lag SQL/import/tool are implemented and the
-fixture is deployed/verified. Next define Enhanced's fixed tool-call conditions,
+The document adapter and replica-lag SQL/import/tool are implemented, the
+fixture is deployed/verified and all ten card vectors are saved locally and in DB.
+Next review the diagnostic misses and define Enhanced's fixed tool-call conditions,
 resource resolution and shared document/tool evidence format with gate/checker
 behavior, considering the proposal above, then add workflow evidence support.
 Add the others in tested increments;

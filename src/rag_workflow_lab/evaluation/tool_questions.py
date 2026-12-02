@@ -48,3 +48,40 @@ def validate_tool_questions(dataset: dict, catalog: dict) -> None:
 
 def _normalize(text: str) -> str:
     return " ".join(text.lower().split())
+
+
+def measure_tool_retrieval(question: dict, ranked_names: list[str], available_tools: set[str]) -> dict:
+    """Score required-tool discovery at three; unavailable references and no-tool cases are separate."""
+    required = set(question["required_tools"])
+    unavailable = sorted(required - available_tools)
+    hits = sorted(required & set(ranked_names[:MAX_CANDIDATES]))
+    applicable = bool(required) and not unavailable
+    return {"required_tool_ranks": {name: ranked_names.index(name) + 1 if name in ranked_names else None
+                                    for name in sorted(required)},
+            "unavailable_required_tools": unavailable, "hits_at_3": hits,
+            "missing_at_3": sorted(required - set(hits)),
+            "recall_at_3": len(hits) / len(required) if applicable else None,
+            "full_set_at_3": required <= set(hits) if applicable else None}
+
+
+def summarize_tool_retrieval(records: list[dict]) -> dict:
+    """Average only questions with nonempty, fully available required-tool sets."""
+    def summarize_group(group):
+        result = {}
+        for method in ("dense", "full_text", "hybrid"):
+            scored = [record["metrics"][method] for record in group
+                      if record["metrics"][method]["recall_at_3"] is not None]
+            hits = sum(metric["full_set_at_3"] for metric in scored)
+            result[method] = {
+                "scored_questions": len(scored), "full_set_hits_at_3": hits,
+                "mean_required_tool_recall_at_3": sum(metric["recall_at_3"] for metric in scored) / len(scored) if scored else None,
+                "full_set_coverage_at_3": hits / len(scored) if scored else None,
+            }
+        return result
+
+    return {"questions": len(records),
+            "no_tool_questions": sum(not record["required_tools"] for record in records),
+            "unavailable_reference_questions": sum(bool(record["metrics"]["hybrid"]["unavailable_required_tools"]) for record in records),
+            "methods": summarize_group(records),
+            "by_case_type": {case: summarize_group([record for record in records if record["case_type"] == case])
+                             for case in sorted({record["case_type"] for record in records})}}

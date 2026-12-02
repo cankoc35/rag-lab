@@ -47,7 +47,7 @@ flowchart LR
 | Workflow | Initial behavior | Decision status |
 | --- | --- | --- |
 | Simple | One dense retrieval pass, then answer or abstain. No hybrid search, reranking or sandbox tools in the initial baseline. | Implemented; live P01–P06 completed on 2026-11-17. Editorial review found four answers meeting recorded requirements and P03/P05 partial; broader controls remain. |
-| Enhanced | Hybrid/reranked documents plus hybrid tool retrieval (up to three candidates), one Luna selection/argument pass, validated execution, evidence check and answer. Control flow is bounded. | Document path and standalone replica-lag tool implemented; approved tool index/selector/executor extension pending. |
+| Enhanced | Hybrid/reranked documents plus hybrid tool retrieval (up to three candidates), one Luna selection/argument pass, validated execution, evidence check and answer. Control flow is bounded. | Document path, standalone replica-lag tool and hybrid tool discovery implemented; selection/execution integration pending. |
 | Agentic | Shared relevant tool access; the model chooses actions from observations within limits. | General direction retained; detailed design deferred until that stage. |
 | Router | Chooses a workflow using permitted input signals. | Proposed; designed after fixed workflows and Agentic. |
 
@@ -92,8 +92,9 @@ one Luna selection/argument-generation pass. Luna may select no tools. Python
 validates and invokes registered calls. Evaluate tool retrieval separately.
 The planned catalog is capped at ten tools; its exact initial count remains open.
 This extends the earlier rules-only selection direction while keeping a bounded
-Enhanced workflow with no observation-driven replanning. The tool index,
-selector and executor are not implemented yet. Parallel independent calls are
+Enhanced workflow with no observation-driven replanning. Tool storage and
+[hybrid discovery](TOOL_RETRIEVAL.md) are now implemented and development-tested;
+selector/execution integration remains pending. Parallel independent calls are
 recommended; dependent calls must wait on required inputs. Final call budgets,
 dependency/failure handling and the document gate's placement remain open.
 

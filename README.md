@@ -8,8 +8,8 @@ Repository content is English; conversation with the owner may be Turkish.
 For a new session, follow [AGENTS.md](AGENTS.md), then read
 [context](docs/PROJECT_CONTEXT.md), [status](docs/STATUS.md),
 [roadmap](docs/ROADMAP.md) and [handoff](docs/HANDOFF.md).
-For Claude, start with [CLAUDE.md](CLAUDE.md); the handoff's **Resume snapshot**
-summarizes the latest stopping point before its historical records.
+The handoff's **Resume snapshot** summarizes the latest stopping point before
+its historical records.
 
 For copyable terminal commands and their options, see the
 [command reference](docs/COMMANDS.md).
@@ -22,7 +22,7 @@ one-page project briefing from 23 November.
 | Area | Implemented | Remaining |
 | --- | --- | --- |
 | Corpus | Fourteen expanded sources/151 chunks imported and embedded; earlier Atlas controls preserved | Sandbox fixtures |
-| Embeddings / DB | 18 snapshots, 175 chunks; four indexes/224 vectors, including the shared 151-vector index | Sandbox fixtures |
+| Embeddings / DB | 18 snapshots, 175 chunks; four document indexes/224 vectors, plus ten tool vectors in a separate collection | Remaining sandbox fixtures |
 | Retrieval | Dense/full-text/RRF and selected Qwen4B checked on 120 development questions; traced Enhanced runner checked end-to-end on P07/P30/P19 | Broader answer evaluation and fixed tools |
 | Evidence checks | Independent controls plus combined 0.95 gate → Luna; accepted context feeds Enhanced answer generation and tracing | Broader live evaluation |
 | Tracing | Applied `0002`; Enhanced document-tool span with retrieval/reranking children, evidence/LLM/validation spans | DB tools and batch reporting |
@@ -58,8 +58,20 @@ The approved next extension uses **hybrid tool retrieval with at most three
 candidates**, followed by one Luna selection/argument pass and Python execution.
 Document context remains five chunks. Tool retrieval will be evaluated separately.
 A [ten-card catalog](data/tools/catalog_v1.json) (two enabled, eight planned) and
-31 tool-retrieval references are prepared; the index, selector and parallel
-executor are not implemented yet.
+32 tool-retrieval references are prepared (dataset v1.1.0). The
+[local embedding script](scripts/embed_tool_catalog.py) has produced ten pinned
+Nomic 768-dimensional vectors. Migration
+[0004](migrations/versions/0004_create_tool_embeddings.py) is applied and the
+separate `tool_embeddings` table contains all ten saved vectors. The
+[importer](scripts/import_tool_embeddings.py) validates catalog/input/model
+provenance and commits atomically; identical repeats preserve content.
+[Import commands](docs/COMMANDS.md#import-tool-embeddings) are available.
+[Tool hybrid retrieval](docs/TOOL_RETRIEVAL.md) now returns at most three
+enabled candidates. The all-ten-card 32-question diagnostic finds the full
+required set in the top three for 28/30 tool-required questions with RRF,
+versus 27/30 dense and 26/30 full-text; two no-tool cases are separate.
+These are development discovery scores. Selector, executor and Enhanced
+integration remain pending.
 
 The [replica-lag tool](docs/REPLICA_LAG_TOOL.md), raw-SQL importer and migration
 `0003` are deployed locally. Five states/four observations are committed, and all
@@ -279,7 +291,8 @@ PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/
 PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python alembic current
 ```
 
-`check-db` is read-only. The project DB and repository head are both `0003`.
+`check-db` is read-only. The project DB and repository head are both `0004`,
+verified on 2026-12-01.
 See [migrations](migrations/README.md) and
 [tracing](docs/TRACING_PLAN.md).
 The current corpus and original PostgreSQL vectors are already imported. For a new DB, the

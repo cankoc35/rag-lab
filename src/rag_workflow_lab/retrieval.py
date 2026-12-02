@@ -39,21 +39,22 @@ def retrieve(connection, embedder: NomicEmbedder, index_id: str, question: str, 
     return search_chunks(connection, index_id, query.vector, limit=limit)
 
 
-def reciprocal_rank_fusion(dense_matches: list[dict], full_text_matches: list[dict]) -> list[dict]:
-    """Sum 1/(60 + rank) per list, deduplicate by chunk ID and retain source ranks."""
+def reciprocal_rank_fusion(dense_matches: list[dict], full_text_matches: list[dict],
+                           *, id_field: str = "chunk_id") -> list[dict]:
+    """Sum 1/(60 + rank) per list; retain ranks and deduplicate chunks or tools."""
     fused = {}
     for method, score_key, matches in (("dense", "distance", dense_matches),
                                         ("full_text", "text_score", full_text_matches)):
         for rank, match in enumerate(matches, 1):
-            chunk_id = match["chunk_id"]
-            if chunk_id not in fused:
-                fused[chunk_id] = {**match, "rrf_score": 0.0, "dense_rank": None,
+            identifier = match[id_field]
+            if identifier not in fused:
+                fused[identifier] = {**match, "rrf_score": 0.0, "dense_rank": None,
                                    "full_text_rank": None, "distance": None, "text_score": None}
-            item = fused[chunk_id]
+            item = fused[identifier]
             item[method + "_rank"] = rank
             item[score_key] = match[score_key]
             item["rrf_score"] += 1 / (RRF_K + rank)
-    return sorted(fused.values(), key=lambda item: (-item["rrf_score"], item["chunk_id"]))
+    return sorted(fused.values(), key=lambda item: (-item["rrf_score"], item[id_field]))
 
 
 def retrieve_hybrid(connection, embedder: NomicEmbedder, index_id: str, question: str,

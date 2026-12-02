@@ -188,8 +188,25 @@ final selection/argument correctness, unnecessary/invalid calls, answer quality,
 selector usage and end-to-end cost/time. Keep the existing 120 document questions
 unchanged and prepare separate tool-development references.
 These [v1 references](../data/evaluation/dev/tool_retrieval_questions_v1.json)
-are now prepared: 31 questions over the ten-card catalog, scored on required
+are now prepared: 32 questions (dataset v1.1.0) over the ten-card catalog, scored on required
 tools with optional tools unpenalized and out-of-scope cases reported separately.
+T32 adds deployed column-type lookup; the original 31 records are unchanged.
+
+On 2026-12-01 all ten card descriptions were embedded locally with the pinned
+Nomic adapter; complete inputs, prefix/hash identity and normalized finite
+768-dimensional vectors were verified. The saved artifact includes the eight
+planned descriptions only for diagnostics. This is embedding preparation, not
+a retrieval/selector score or tool execution. The separate table now holds all
+ten saved vectors, with provenance/read-back and identical reimport verified.
+The first [tool retrieval diagnostic](TOOL_RETRIEVAL.md) is now complete on the
+unchanged 32 references: thirty required-tool cases and two no-tool cases. Over
+all ten cards, full required-set @3 is 27/30 dense, 26/30 full-text and 28/30 RRF;
+macro required-tool recall is 95.00%/90.56%/96.67%. RRF misses T16/T17, with
+`search_documents` fourth. Gold is used only after discovery. No-tool cases are
+ungraded here; missing-input cases measure discovery, not argument correctness.
+Unavailable required tools are reported/excluded when testing enabled-only
+scope. Selection/execution/answer quality and the all-tools-present selector
+comparison remain pending. These are development scores, not held-out evidence.
 
 Parallel independent calls are recommended, with one call per selected tool and
 up to three concurrent calls as proposed initial execution limits, not frozen
