@@ -13,6 +13,7 @@ from rag_workflow_lab.tracing import generate_with_trace
 MODES = ("baseline", "threshold", "sufficiency", "threshold_sufficiency")
 THRESHOLD = 0.95
 PROMPT_VERSION = "sufficiency_v1"
+MIXED_PROMPT_VERSION = "sufficiency_tools_v1"
 QUOTE_CHECK_VERSION = "source_span_v2"
 SCHEMA = {
     "type": "object", "additionalProperties": False,
@@ -122,18 +123,37 @@ def assess_evidence(question: str, matches: list[dict], *, mode: str,
         "chunk_id", "snapshot_id", "source_id", "text",
     )}, "heading_path": match["metadata"]["heading_path"]}
         for rank, match in enumerate(matches, 1)]
-    instructions = files("rag_workflow_lab").joinpath(f"prompts/{PROMPT_VERSION}.md").read_text(encoding="utf-8")
+    return _assess_sources(question, sources, result, client, generator, PROMPT_VERSION,
+                           writer, trace_id, parent_span_id)
+
+
+def assess_mixed_evidence(question: str, sources: list[dict], *, client, generator,
+                          writer=None, trace_id=None, parent_span_id=None) -> dict:
+    """Check accepted documents and returned tool evidence together; no score gate here."""
+    result = {"mode": "mixed_sufficiency", "allowed": False, "decision": "no_evidence", "checker_called": False}
+    if not sources:
+        return result
+    if client is None or generator is None:
+        raise ValueError("Sufficiency mode requires a caller-owned client and generator settings.")
+    return _assess_sources(question, sources, result, client, generator, MIXED_PROMPT_VERSION,
+                           writer, trace_id, parent_span_id)
+
+
+def _assess_sources(question, sources, result, client, generator, prompt_version, writer,
+                    trace_id, parent_span_id) -> dict:
+    """Share model-call and literal-quote validation across document/mixed evidence."""
+    instructions = files("rag_workflow_lab").joinpath(f"prompts/{prompt_version}.md").read_text(encoding="utf-8")
     prompt = json.dumps({"question": question, "sources": sources}, ensure_ascii=False, indent=2)
-    if mode == "threshold_sufficiency":
+    if "checker_called" in result:
         result["checker_called"] = True
     request = {"instructions": instructions, "prompt": prompt,
-               "text_format": {"type": "json_schema", "name": PROMPT_VERSION, "strict": True, "schema": SCHEMA}}
+               "text_format": {"type": "json_schema", "name": prompt_version, "strict": True, "schema": SCHEMA}}
     if writer is None:
         response = generate_text(client, generator, **request)
     else:
         response = generate_with_trace(writer, trace_id, "sufficiency_check", client, generator,
                                        parent_span_id=parent_span_id, **request)
-    result.update(decision="error", prompt_version=PROMPT_VERSION, quote_validation=QUOTE_CHECK_VERSION,
+    result.update(decision="error", prompt_version=prompt_version, quote_validation=QUOTE_CHECK_VERSION,
                   instructions_sha256=sha256(instructions.encode()).hexdigest(),
                   instructions=instructions, prompt=prompt, response=response)
     if response["status"] != "completed" or not response["answer"].strip():

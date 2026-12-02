@@ -188,6 +188,47 @@ class EnhancedRunnerTests(unittest.TestCase):
         self.answer.assert_not_called()
         self.assertNotIn("fixture-secret", self.stderr.getvalue())
 
+    def test_raw_question_with_tools_validates_resources_and_records_the_new_workflow(self):
+        with patch.object(runner, "get_tool_embedding_index", return_value={"index_id": "tools-index"}) as get_index, \
+                patch.object(runner, "validate_tool_index") as validate_profile, \
+                patch.object(runner, "get_replica_lag_state", return_value={"state_id": "state-b"}) as get_state:
+            code = self.run_cli("--question", "What lag is recorded for atlas-replica-01?",
+                                "--tool-index-id", "tools-index", "--replica-state-id", "state-b")
+        self.assertEqual(code, 0)
+        _, report = self.read_report()
+        self.assertEqual(report["report_type"], "enhanced_tool_answers")
+        self.assertEqual(report["workflow_version"], "enhanced_tools_v1")
+        self.assertIn("dataset provides document scope only", report["question_source"])
+        self.assertEqual(report["questions"][0]["question_id"], "custom")
+        self.assertEqual(self.answer.call_args.kwargs["tool_index_id"], "tools-index")
+        self.assertEqual(self.answer.call_args.kwargs["replica_state_id"], "state-b")
+        get_index.assert_called_once_with(self.reader, "tools-index")
+        get_state.assert_called_once_with(self.reader, "state-b")
+        validate_profile.assert_called_once()
+        self.scope.assert_called_once()
+
+    def test_missing_tool_pair_wrong_mode_or_empty_raw_question_fail_before_setup(self):
+        cases = (("--all", "--tool-index-id", "tools-index"),
+                 ("--all", "--replica-state-id", "state-b"),
+                 ("--all", "--tool-index-id", "tools-index", "--replica-state-id", "state-b", "--mode", "baseline"),
+                 ("--question", " "))
+        for arguments in cases:
+            with self.subTest(arguments=arguments), self.assertRaises(SystemExit):
+                self.run_cli(*arguments)
+        self.connect.assert_not_called()
+        self.embedding_loader.assert_not_called()
+        self.openai.assert_not_called()
+
+    def test_invalid_tool_profile_stops_before_model_loads_or_hosted_client(self):
+        with patch.object(runner, "get_tool_embedding_index", return_value={}), \
+                patch.object(runner, "validate_tool_index", side_effect=ValueError("fixture-secret")), \
+                self.assertRaises(SystemExit):
+            self.run_cli("--all", "--tool-index-id", "tools-index", "--replica-state-id", "state-b")
+        self.embedding_loader.assert_not_called()
+        self.reranker_loader.assert_not_called()
+        self.openai.assert_not_called()
+        self.assertNotIn("fixture-secret", self.stderr.getvalue())
+
 
 class RerankerLoadingTests(unittest.TestCase):
     def test_loader_requires_native_local_safetensors_and_evaluation_mode(self):

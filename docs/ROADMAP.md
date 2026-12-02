@@ -7,7 +7,7 @@ The owner rejected MLflow on 2026-11-16. Project-owned PostgreSQL tracing is
 the new direction. Its [code and migration](TRACING_PLAN.md) were subsequently
 applied on the owner's instruction and verified with one real P04 query.
 
-**Current position, 2026-12-01:** the 120-question Qwen4B evaluation is verified
+**Current position, 2026-12-02:** the 120-question Qwen4B evaluation is verified
 and the owner selected 4B with its latency accepted. The live RRF top-20 →
 Qwen4B → initial top-5 path passed a real P05 check with exact saved-order/score
 parity. Three explicit evidence policies and an Enhanced context hook are now
@@ -21,14 +21,25 @@ before Luna, accepting rejection below it. The combined mode is now implemented
 and offline-tested. Enhanced accepted-context generation now also passes offline
 tests. Optional Enhanced tracing also passes temporary-table DB checks;
 the live runner now also passes a P07/P30/P19 end-to-end check. Shared citation-label
-validation is implemented and offline/DB-tested. Semantic grounding and fixed tools remain open.
+validation is implemented and offline/DB-tested. Semantic grounding remains open.
 The owner now requests at least six shared tools and wants to explore ten;
 the [catalog](TOOL_CATALOG.md) is proposed, with exact contracts/budgets still open.
 Versioned cards for all ten tools and 32 tool-retrieval references are prepared;
 local card vectors are verified. Migration `0004` is applied and all ten vectors
 are imported. Hybrid tool retrieval and its first 32-question diagnostic are
-complete (RRF full required-set @3: 28/30 positives). Review T16/T17 and the
-document-tool overlap before Luna selection/execution integration.
+complete (RRF full required-set @3: 28/30 positives). The separately versioned
+[tool-enabled Enhanced path](ENHANCED_TOOLS.md) is now implemented: document
+search once, 0.95 for documents only, additional-tool discovery excluding that
+completed search, one bounded Luna selector, validated calls and joint sufficiency
+after actual results. Tool-only answers are allowed. Model-stub/real-SQL tests
+pass. One real Luna/replica-lag run now also passes independent DB read-back:
+12 seconds, S6 citation, one trace/twelve successful spans. A second live check
+naturally rejects documents at max Qwen 0.665411 and answers solely from tool
+source S1. NULL/no-row live checks now also pass: partial/insufficient decisions
+skip final generation without inventing a numeric value. All four runs pass
+independent read-back. Next proposed increment prepares the `inspect_table_schema`
+contract/fixture/dev cases. Eight tools, concurrency and dependent-call
+planning remain unimplemented.
 Read the latest [handoff snapshot](HANDOFF.md#resume-snapshot--2026-11-26)
 before the dated records.
 
@@ -220,10 +231,15 @@ verified on 2026-12-01. The separate `tool_embeddings` migration `0004` is now
 applied, and its immutable importer has committed all ten saved vectors with
 exact read-back and identical-reimport checks. Hybrid tool retrieval and its
 32-question diagnostic are complete: RRF full required-set @3 is 28/30, with
-two no-tool cases separate. Review T16/T17 and resolve automatic document-search
-overlap before selector integration. Define resource scope, call/dependency policy,
-document/tool evidence format and gate/checker behavior for the new workflow.
-Parallel independent calls are recommended; execution budgets remain open.
+two no-tool cases separate. The 2 December increment resolves document-search
+overlap by excluding it from additional candidates before SQL limits. It binds
+the selected replica state in Python, validates up to three distinct calls in
+one pass, executes in selection order and checks mixed evidence afterward.
+The 0.95 gate applies only to documents and cannot stop the tool path.
+Mixed-evidence, tool-only and NULL/no-row live checks now pass. Broader answer
+evaluation remains open, with explicit paid-call opt-in. Next proposed tool
+increment prepares `inspect_table_schema`'s contract/fixture/dev cases before
+implementation. Concurrency and dependent planning remain later work.
 Build the [remaining proposed tools](TOOL_CATALOG.md) in tested increments.
 Exact conditions, final catalog size, budgets and grounding/retry policy remain open.
 

@@ -1,7 +1,8 @@
 # Tool retrieval
 
-**Updated:** 2026-12-01. Candidate discovery is implemented and development-tested.
-Luna selection, argument generation, execution and Enhanced integration remain pending.
+**Updated:** 2026-12-02. Candidate discovery is implemented and development-tested.
+[Tool-enabled Enhanced](ENHANCED_TOOLS.md) now integrates bounded Luna selection,
+validated execution and joint sufficiency; one real Luna/replica-lag run is verified.
 
 ## Implemented path
 
@@ -31,8 +32,13 @@ Queries are parameterized raw SQL in [store.py](../src/rag_workflow_lab/store.py
 The shared RRF helper defaults to document `chunk_id`; tool search supplies
 `id_field="tool_name"`. Document retrieval behavior is preserved.
 
+`exclude_tools` defaults to an empty tuple, preserving the original diagnostic.
+Tool-enabled Enhanced supplies `("search_documents",)` because document search
+has already run once. Both SQL queries exclude it before ranking/limits; currently
+only `get_replica_lag` remains an enabled additional candidate.
+
 No tool, Qwen reranker, Luna selector or answer model runs in this path. Out-of-scope
-questions can still produce candidates; the planned selector must support zero calls.
+questions can still produce candidates; the integrated selector supports zero calls.
 Missing-argument cases test discovery only, not executable argument correctness.
 
 ## First 32-question diagnostic
@@ -58,9 +64,10 @@ coverage counts questions whose entire required tool set appears in the top thre
 RRF misses **T16/T17**: both require `search_documents`, which ranks fourth. T16's
 schema tool ranks second; T17's index tool ranks first. All seven multi-tool cases
 have complete top-three coverage. No question, card, cap or threshold was changed
-after observing results. Whether automatic document retrieval satisfies the
-document-tool requirement remains an open integration decision; these scores use
-the unchanged catalog references. Do not silently remove that requirement.
+after observing results. At this checkpoint document-search overlap was open.
+The owner resolved it on 2 December: completed document search is workflow state,
+excluded from additional-tool slots. These scores retain the original catalog
+references and must not be relabeled as integrated-workflow performance.
 
 These are small development discovery results, not held-out quality, successful
 tool selection/execution or answer accuracy. The all-tools-present selector
@@ -80,7 +87,9 @@ temporary tables and synthetic vectors. No new migration or dependency resolutio
 
 ## Next boundary
 
-Review T16/T17 and decide how the already-performed document search is represented
-in the selector's candidate set. Then add one bounded Luna selection/argument pass
-over eligible candidates, with Python validation and execution designed separately.
-Keep parallel/dependency budgets and mixed-evidence checks explicit.
+Bounded selection, argument validation, execution and mixed-evidence checks are
+implemented and model-stub/real-SQL tested. The [prepared command](COMMANDS.md#tool-enabled-enhanced-rag)
+now passes one real Luna check and independent trace read-back; see the
+[result and next proposed check](ENHANCED_TOOLS.md#first-live-check--2026-12-02).
+Preserve the original discovery report. Concurrency, dependent-call planning and
+the remaining eight capabilities are not implemented.

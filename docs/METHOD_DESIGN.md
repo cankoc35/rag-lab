@@ -1,6 +1,6 @@
 # Method-level design — first draft
 
-**Status:** Working draft, updated 2026-11-29. The owner approved the initial
+**Status:** Working draft, updated 2026-12-02. The owner approved the initial
 Simple/Enhanced design below, PostgreSQL docs/synthetic-runbook pilot and
 prior-knowledge controls. Agentic details, the router and final thesis protocol
 remain open. The supervisor liked the
@@ -47,7 +47,7 @@ flowchart LR
 | Workflow | Initial behavior | Decision status |
 | --- | --- | --- |
 | Simple | One dense retrieval pass, then answer or abstain. No hybrid search, reranking or sandbox tools in the initial baseline. | Implemented; live P01–P06 completed on 2026-11-17. Editorial review found four answers meeting recorded requirements and P03/P05 partial; broader controls remain. |
-| Enhanced | Hybrid/reranked documents plus hybrid tool retrieval (up to three candidates), one Luna selection/argument pass, validated execution, evidence check and answer. Control flow is bounded. | Document path, standalone replica-lag tool and hybrid tool discovery implemented; selection/execution integration pending. |
+| Enhanced | Hybrid/reranked documents plus hybrid tool retrieval (up to three candidates), one Luna selection/argument pass, validated execution, joint evidence check and answer. Control flow is bounded. | Integrated for replica lag; model-stub/real-SQL tests and mixed-evidence/tool-only/NULL/no-row live checks pass. Broader evaluation and eight additional capabilities pending. |
 | Agentic | Shared relevant tool access; the model chooses actions from observations within limits. | General direction retained; detailed design deferred until that stage. |
 | Router | Chooses a workflow using permitted input signals. | Proposed; designed after fixed workflows and Agentic. |
 
@@ -94,9 +94,19 @@ The planned catalog is capped at ten tools; its exact initial count remains open
 This extends the earlier rules-only selection direction while keeping a bounded
 Enhanced workflow with no observation-driven replanning. Tool storage and
 [hybrid discovery](TOOL_RETRIEVAL.md) are now implemented and development-tested;
-selector/execution integration remains pending. Parallel independent calls are
-recommended; dependent calls must wait on required inputs. Final call budgets,
-dependency/failure handling and the document gate's placement remain open.
+the selector/execution integration is now implemented as described below.
+Parallel independent calls remain a proposal; dependent planning is not implemented.
+
+**Owner decision and implementation, 2026-12-02:** `enhanced_tools_v1` runs
+document search once and excludes `search_documents` from additional-tool SQL
+rankings before limits. Maximum Qwen score >= 0.95 retains all up-to-five document
+chunks; a rejection supplies zero documents but never blocks tools. One Luna
+selection pass may choose up to three distinct enabled calls; Python validates
+the complete batch and executes in selection order, once per tool. Currently
+only `get_replica_lag` is available additionally. Joint sufficiency runs after
+actual tool results and permits tool-only answers. No observation-driven loop,
+concurrency or dependent-call planning is implemented. The historical document-only
+controls/reports remain separate. See [implementation and verification](ENHANCED_TOOLS.md).
 
 **Implemented boundary, 2026-11-29:** Enhanced calls `search_documents_v1`
 once through fixed Python control. The tool exposes only `query`; the application
@@ -109,8 +119,9 @@ The subsequent [replica-lag contract](REPLICA_LAG_TOOL.md) prepares five frozen
 observation states and separate dev cases. The tool returns measurement evidence;
 policy interpretation stays in the workflow. Its callable, raw SQL, importer and
 optional tracing are implemented/tested. Migration/import are deployed and all
-five permanent-table tool checks match references. Evidence integration remains
-pending, and existing document policies are unchanged.
+five permanent-table tool checks match references. Mixed-evidence integration
+now passes model-stub/real-SQL tests and one live Luna check with independent
+DB read-back. Broader evaluation remains pending.
 
 During development, measure dense-only, hybrid-only and hybrid-plus-reranking
 conditions in sequence to distinguish component contributions. These are
@@ -161,7 +172,7 @@ Optional DB tracing now separates retrieval, reranking, evidence decisions and
 checker/answer calls; offline and temporary-table DB tests pass. A live runner
 now completes P07/P30/P19 with two checker calls and one final answer, verified
 against DB records. This is a selected execution diagnostic; broader answer
-evaluation, semantic grounding and fixed tools remain pending. Simple and
+evaluation, semantic grounding and remaining tool capabilities remain pending. Simple and
 Enhanced now share `citation_labels_v1`: completed answers are checked for
 unknown source labels, with raw responses preserved and a separate validation
 span. This verifies membership only; it requires no citations and establishes

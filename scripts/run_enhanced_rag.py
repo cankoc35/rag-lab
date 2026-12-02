@@ -26,7 +26,9 @@ from rag_workflow_lab.config import load_database_settings, load_settings
 from rag_workflow_lab.embeddings import NomicEmbedder, file_sha256
 from rag_workflow_lab.evaluation.dataset import select_questions
 from rag_workflow_lab.evidence import MODES
-from rag_workflow_lab.store import get_embedding_index
+from rag_workflow_lab.store import get_embedding_index, get_replica_lag_state, get_tool_embedding_index
+from rag_workflow_lab.tool_retrieval import validate_tool_index
+from rag_workflow_lab.workflows.enhanced_tools import WORKFLOW_VERSION
 from rag_workflow_lab.workflows.enhanced import answer_question
 from scripts.check_document_questions import validate
 from scripts.check_retrieval import validate_index_scope
@@ -55,7 +57,7 @@ def load_reranker(settings: dict, model_dir: Path):
 
 
 def run_questions(connection, writer, embedder, client, generator, index_id, questions, model, tokenizer,
-                  reranker, *, mode, run_id, configuration) -> list[dict]:
+                  reranker, *, mode, run_id, configuration, tool_index_id=None, replica_state_id=None) -> list[dict]:
     """Reuse loaded resources; preserve completed records and stop on operational errors."""
     records = []
     for question in questions:
@@ -73,7 +75,8 @@ def run_questions(connection, writer, embedder, client, generator, index_id, que
         try:
             result = answer_question(connection, embedder, client, generator, index_id, question["question"],
                                      score_passage, mode=mode, writer=writer, reranker_settings=reranker,
-                                     run_id=run_id, question_id=question_id, configuration=configuration)
+                                     run_id=run_id, question_id=question_id, configuration=configuration,
+                                     tool_index_id=tool_index_id, replica_state_id=replica_state_id)
         except Exception as exc:
             result = {"ok": False, "outcome": "error", "trace_id": None, "answer": None,
                       "error": {"type": type(exc).__name__, "message": "Enhanced workflow failed; inspect traces by run/question ID."}}
@@ -90,10 +93,19 @@ def main(argv=None) -> int:
     parser.add_argument("--dataset", type=Path, default=DATASET, help="Development dataset; default: expanded v1.8, 120 questions.")
     selection = parser.add_mutually_exclusive_group(required=True)
     selection.add_argument("--question-id", action="append", help="Run a question, for example P07; repeat for a small batch.")
-    selection.add_argument("--all", action="store_true", help="Run every question; up to two hosted calls per question.")
+    selection.add_argument("--question", help="Ask one raw question; the dataset still pins document/index scope.")
+    selection.add_argument("--all", action="store_true", help="Run every question; tool-enabled mode can make three hosted calls per question.")
     parser.add_argument("--mode", choices=MODES, default="threshold_sufficiency", help="Evidence policy; default: threshold_sufficiency.")
-    parser.add_argument("--call-api", action="store_true", help="Allow hosted requests and DB trace writes; rejected gates make no request.")
+    parser.add_argument("--tool-index-id", help="Enable the mixed-evidence path using this tool collection.")
+    parser.add_argument("--replica-state-id", help="Frozen replica observation state; required with --tool-index-id.")
+    parser.add_argument("--call-api", action="store_true", help="Allow hosted requests and DB trace writes.")
     args = parser.parse_args(argv)
+    if (args.tool_index_id is None) != (args.replica_state_id is None):
+        parser.error("Provide --tool-index-id and --replica-state-id together.")
+    if args.tool_index_id is not None and args.mode != "threshold_sufficiency":
+        parser.error("Tool-enabled Enhanced requires --mode threshold_sufficiency.")
+    if args.question is not None and not args.question.strip():
+        parser.error("--question must be nonempty.")
     if not args.call_api:
         parser.error("Pass --call-api to allow hosted requests and trace writes.")
     if not os.environ.get("OPENAI_API_KEY", "").strip():
@@ -105,15 +117,20 @@ def main(argv=None) -> int:
     os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1",
                       TOKENIZERS_PARALLELISM="false")
     created = datetime.now(timezone.utc)
-    run_id = created.strftime("enhanced-%Y%m%dT%H%M%S%fZ")
+    prefix = "enhanced-tools-" if args.tool_index_id is not None else "enhanced-"
+    run_id = prefix + created.strftime("%Y%m%dT%H%M%S%fZ")
     try:
         print("Checking references, question selection and settings...", file=sys.stderr, flush=True)
         dataset_check = validate(args.dataset)
         dataset = json.loads(args.dataset.read_text())
         if args.question_id and len(set(args.question_id)) != len(args.question_id):
             raise ValueError("Question IDs must be unique.")
-        questions = ([select_questions(dataset, qid)[0] for qid in args.question_id]
-                     if args.question_id else select_questions(dataset, None))
+        if args.question is not None:
+            questions = [{"question_id": "custom", "question": args.question}]
+        elif args.question_id:
+            questions = [select_questions(dataset, qid)[0] for qid in args.question_id]
+        else:
+            questions = select_questions(dataset, None)
         settings = load_settings(ROOT / "configs/pilot.toml")
         if settings.embedding is None or settings.generator is None:
             raise ValueError("Pilot config requires embedding and generator settings.")
@@ -141,6 +158,11 @@ def main(argv=None) -> int:
                 "src/rag_workflow_lab/tools/retrieval.py",
                 "src/rag_workflow_lab/workflows/enhanced.py", "src/rag_workflow_lab/prompts/answer_v1.md",
                 "src/rag_workflow_lab/prompts/sufficiency_v1.md",
+                "src/rag_workflow_lab/workflows/enhanced_tools.py", "src/rag_workflow_lab/tool_selection.py",
+                "src/rag_workflow_lab/tool_retrieval.py", "src/rag_workflow_lab/tools/database.py",
+                "src/rag_workflow_lab/prompts/tool_selection_v1.md",
+                "src/rag_workflow_lab/prompts/sufficiency_tools_v1.md",
+                "src/rag_workflow_lab/prompts/answer_tools_v1.md",
             )},
         }
         print(f"Selected {len(questions)} question(s); run {run_id}. Checking index scope...", file=sys.stderr, flush=True)
@@ -149,6 +171,11 @@ def main(argv=None) -> int:
             connection.read_only = True
             index = get_embedding_index(connection, args.index_id)
             validate_index_scope(connection, args.index_id, dataset)
+            if args.tool_index_id is not None:
+                tool_index = get_tool_embedding_index(connection, args.tool_index_id)
+                validate_tool_index(tool_index, settings.embedding)
+                state = get_replica_lag_state(connection, args.replica_state_id)
+                provenance.update(workflow_version=WORKFLOW_VERSION, tool_index=tool_index, tool_state=state)
             print("Hashing cached Qwen files...", file=sys.stderr, flush=True)
             provenance["reranker_files_sha256"] = {name: file_sha256(model_dir / name) for name in (
                 *reranker.get("tokenizer_files", TOKENIZER_FILES), *reranker.get("weight_files", WEIGHT_FILES),
@@ -167,14 +194,17 @@ def main(argv=None) -> int:
                 started = perf_counter()
                 records = run_questions(connection, writer, embedder, client, settings.generator, args.index_id,
                                         questions, model, tokenizer, reranker, mode=args.mode, run_id=run_id,
-                                        configuration={**provenance, "index": index})
+                                        configuration={**provenance, "index": index},
+                                        tool_index_id=args.tool_index_id, replica_state_id=args.replica_state_id)
                 elapsed = perf_counter() - started
         failed = any(not record["ok"] for record in records)
-        report = {"schema_version": 1, "report_type": "enhanced_answers", "run_id": run_id,
+        report = {"schema_version": 1, "report_type": "enhanced_tool_answers" if args.tool_index_id is not None else "enhanced_answers", "run_id": run_id,
                   "created_at": created.isoformat(), "mode": args.mode, "index": index, **provenance,
                   "scope": "Development answers; execution outcomes do not grade correctness or grounding.",
                   "reranker_settings": reranker, "load_seconds": load_seconds, "elapsed_seconds": elapsed,
                   "requested_questions": len(questions), "batch_stopped_on_error": failed, "questions": records}
+        if args.question is not None:
+            report["question_source"] = "raw_user_question; dataset provides document scope only"
         output = ROOT / "outputs/answers" / f"{run_id}.json"
         output.parent.mkdir(parents=True, exist_ok=True)
         with output.open("x") as stream:

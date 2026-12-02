@@ -1,11 +1,12 @@
 # PostgreSQL tracing
 
-**Updated:** 2026-11-29. Migration `0002` provides the existing `traces` and
+**Updated:** 2026-12-02. Migration `0002` provides the existing `traces` and
 `spans` tables. Retrieval-only, Simple and LLM-only tracing have historical live
 checks. Enhanced tracing now passes offline, session-local PostgreSQL tests and
 a three-question live runner/read-back check. No new migration is required. MLflow
 is not used. Document-tool and standalone replica-lag tool tracing are
-implemented; DB-tool workflow integration and router instrumentation remain future work.
+implemented. Tool-enabled Enhanced passes model-stub/real-SQL checks and live
+mixed-evidence/tool-only runs with independent trace read-back. Router instrumentation remains future work.
 
 ## Implementation files
 
@@ -24,6 +25,58 @@ Offline SQL previews are saved locally as
 `outputs/validation/tracing-schema-0002/upgrade.sql` and `downgrade.sql`.
 The upgrade was applied through Alembic; the downgrade remains an offline preview.
 
+## Tool-enabled Enhanced — 2026-12-02
+
+Version `enhanced_tools_v1` uses the existing trace schema:
+
+| Stage | Recorded evidence |
+| --- | --- |
+| `search_documents` (`tool`) | One document search with hybrid/reranking children |
+| `document_gate` | Maximum Qwen score, 0.95 cutoff and accepted document context; rejection does not finish the workflow |
+| `tool_discovery` | Query hash/token count, full component rankings, candidates and completed-tool exclusions |
+| `tool_selection` | Exact native function schemas/settings saved before the request; raw output/call IDs/arguments and separate usage |
+| `tool_arguments` | Whole-batch validation before any dispatch |
+| Actual tool call | Call ID/version/arguments, application-bound state/fixture provenance and exact result |
+| `combined_evidence_check` | Joint document/tool assessment, owning its checker LLM child |
+| Answer and `answer_citations` | Raw generation/usage and citation membership over both source kinds |
+
+The root records the workflow version and bound resource IDs. A sufficient path
+can make three hosted requests: selector, joint checker, answer. Rejected documents
+can still lead to all three through tool evidence. Empty combined evidence skips
+checker/generation. API `parallel_tool_calls` allows multiple proposals; Python
+execution remains sequential in v1. Preserve source labels by selection order.
+
+Four new full-flow DB checks use model stubs and real SQL/traces in temporary
+tables; all 62 DB tests pass. No public trace rows, migration or paid requests
+were created for this increment. [Guide](ENHANCED_TOOLS.md).
+
+The subsequent owner-authorized live run
+`enhanced-tools-20261202T200843222560Z` adds one successful trace and twelve
+successful spans. Exactly one document search and one actual lag call occurred;
+selection/checker/answer used three hosted requests. Fresh read-back matches
+their exact prompts/responses/usage, native call IDs/arguments/results and stage
+order/parent links. The answer cites tool source S6 for 12 seconds. Eight other
+tables and all old trace/span rows are unchanged; totals are 28 traces/61 spans.
+Audit: `outputs/validation/enhanced-tools-live-20261202/verification.json`.
+
+The subsequent `enhanced-tools-20261202T201803089713Z` verifies natural gate
+rejection (max Qwen 0.665411, cutoff unchanged). Selector inputs contain zero
+documents; checker/answer inputs contain only actual tool source S1. All requests,
+responses, usage, literal quotes, call order/results and citation checks match
+fresh DB read-back. One additional trace/twelve successful spans; totals **29/73**.
+Older rows and eight non-trace tables are unchanged.
+Audit: `outputs/validation/enhanced-tool-only-live-20261202/verification.json`.
+
+NULL/no-row follow-ups `enhanced-tools-20261202T202337899288Z` and
+`enhanced-tools-20261202T202435216278Z` each have one successful trace and ten
+successful spans. Both include one document search, one lag call and two LLM
+calls (selection/checker). Partial/insufficient assessments are normal abstentions;
+there is no `answer` or `answer_citations` span. Exact requests/responses/usage,
+actual results, literal quotes, order and parent links match independent read-back.
+The fixed insufficient-evidence answer is persisted on each successful root.
+Totals **31 traces/93 spans**; prior rows and eight non-trace tables are unchanged.
+Audit: `outputs/validation/enhanced-unavailable-live-20261202/verification.json`.
+
 ## Tables
 
 Replica-lag calls use the same trace schema. Passing `writer`/`trace_id` to
@@ -31,7 +84,7 @@ Replica-lag calls use the same trace schema. Passing `writer`/`trace_id` to
 replica argument, selected state/fixture provenance and exact result. NULL or
 absent observations finish normally; SQL failures record sanitized errors and
 propagate. No model usage/cost is assigned. This wrapper is tested using
-session-local tables; Enhanced has not started invoking the DB tool yet.
+session-local tables and is now invoked by the tool-enabled Enhanced path.
 
 | Table | Columns |
 | --- | --- |

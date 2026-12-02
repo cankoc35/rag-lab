@@ -1,6 +1,6 @@
 # Project context
 
-**Updated:** 2026-12-01. This file records purpose and lasting decisions.
+**Updated:** 2026-12-02. This file records purpose and lasting decisions.
 Use [STATUS](STATUS.md) for progress, [ROADMAP](ROADMAP.md) for sequence,
 [HANDOFF](HANDOFF.md) for code/artifacts and [history](STATUS_HISTORY.md) for
 dated implementation details. Repository: `/Users/cankoc/Desktop/rag-workflow-lab`.
@@ -112,7 +112,8 @@ This is not the MOTIF-RAG evaluation library.
   proposal and expands Enhanced beyond rules-only tool selection while keeping
   a bounded workflow. Parallelism/dependency and call-budget details remain
   under design. Storage/discovery were subsequently implemented below; the
-  selector and execution integration remain pending.
+  selector and execution integration were pending at this checkpoint; the
+  2 December increment below implements them for the enabled lag capability.
 
 - **2026-12-01, tool storage:** use a separate `tool_embeddings` table in the
   same PostgreSQL database, keeping document `chunks`/`chunk_embeddings` unchanged.
@@ -126,7 +127,19 @@ This is not the MOTIF-RAG evaluation library.
   indexes. Hybrid tool retrieval is now implemented: one query embedding,
   cosine + English full-text OR over cards, equal-weight RRF (`k=60`) and at
   most three candidates. SQL filters enabled tools by default; all-ten-card
-  diagnostics require explicit opt-in. Selection/execution remain separate.
+  diagnostics require explicit opt-in. The bounded integration follows below.
+
+- **2026-12-02, Enhanced evidence/tool policy:** run document search once and
+  exclude `search_documents` from additional candidates before ranking. Keep
+  the maximum-Qwen-score gate at **0.95 for documents only**: a pass retains
+  all five chunks; rejection supplies zero documents but does not stop tools.
+  One Luna selection pass and validated Python calls precede joint sufficiency
+  over accepted documents plus actual tool results. Tool-only answers are valid.
+  The implemented version is `enhanced_tools_v1`, bound to a tool collection
+  and replica state; historical document-only controls/reports remain separate.
+  V1 permits one call per distinct selected tool, up to three, in selection
+  order. Concurrency and dependent-call planning remain later work. Eight planned
+  tools remain unimplemented. These rules are confirmed, not open proposals.
 
 The PostgreSQL expansion now has a separate
 [eight-source allowlist](../data/corpus/postgres_expanded_v1.json) and
@@ -249,16 +262,17 @@ owner on 2026-11-16 in favor of small project-owned PostgreSQL tracing.
 | Enhanced | Dense + PostgreSQL full-text retrieval, RRF merge/deduplication, reranking and one answer call. Relevant tools follow fixed Python conditions/order. |
 | Agentic | Comparable relevant tool access and dynamic model decisions; detailed design deferred. |
 
-Share corpus/chunks, dense embedding settings, generator/settings, answer
-prompt and maximum context budget. Both fixed document paths cite evidence
-and may abstain. Native LLM function calling is not required for Enhanced's
-fixed steps. Exact tools/conditions and Agentic graph/loop details remain open.
-The workflows are not implemented by recording these decisions.
+Share corpus/chunks, dense embedding settings and generator/settings in matched
+comparisons; record prompt versions and actual context budgets explicitly.
+Both fixed document paths cite evidence and may abstain. The initial definitions
+above were extended on 29 November and 2 December: tool-enabled Enhanced now uses
+one native function-selection pass and source-aware prompts. It is implemented
+for replica lag; the remaining capabilities and Agentic graph remain open.
 
 Use dense-only → hybrid-only → hybrid + reranking as development ablations,
 not extra main workflows. Build the Simple baseline before orchestration or UI.
 Ingestion, retrieval, model calls, tools and evaluation remain separate modules.
-Tool retrieval/reranking is only a proposal if a larger tool catalog warrants it.
+Hybrid tool retrieval is implemented; tool-card reranking remains unimplemented.
 
 The first Enhanced component, [index-scoped full-text search](FULL_TEXT_RETRIEVAL.md),
 is now implemented. Its initial development policy OR-combines English lexemes
@@ -302,7 +316,7 @@ and [evaluation](EVALUATION_PLAN.md); neither is a finalized protocol.
 | Embeddings | Local `nomic-ai/nomic-embed-text-v1.5`, pinned revision, CPU float32, 768 dimensions |
 | Chunking | Whole blocks within sections; target 512 / ceiling 1024 tokens including context; no overlap or silent truncation |
 | Generator | Initial `gpt-6-luna` via OpenAI Responses API; reasoning `none`, maximum 1000 output tokens; SDK `3.51.0` |
-| Reranker | Selected `Qwen/Qwen3-Reranker-4B`, pinned local MPS/float16, batch-one default; 120-question run verified, workflow integration pending; 0.6B optional |
+| Reranker | Selected `Qwen/Qwen3-Reranker-4B`, pinned local MPS/float16, batch-one default; 120-question run and Enhanced document integration verified; 0.6B optional |
 | Tracing | Project-owned `traces` / `spans` through raw SQL; separate writer for retrieval and LLM records |
 | Agent orchestration | LangGraph selected, not installed |
 

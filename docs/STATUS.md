@@ -1,6 +1,6 @@
 # Current status
 
-**Last updated:** 2026-12-01. This is the current implementation boundary.
+**Last updated:** 2026-12-03. This is the current implementation boundary.
 Detailed dated records are in [STATUS_HISTORY.md](STATUS_HISTORY.md);
 plans are in [ROADMAP](ROADMAP.md), decisions in [PROJECT_CONTEXT](PROJECT_CONTEXT.md),
 and code/artifact paths in [HANDOFF](HANDOFF.md).
@@ -13,6 +13,47 @@ checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
 
+## Runtime pipeline visual revision — 2026-12-03
+
+The owner requested a self-contained, easier-to-present diagram. Revised the
+existing [pipeline](presentations/2026-12-02/runtime-pipeline.pdf) with blue
+Simple, teal Enhanced and purple Agentic lanes, matching arrows, prominent
+headers and explicit implemented/planned labels. Replaced terse code references
+with explanations of each action, input, method and output. A named document-tool
+bracket explains the search/merge/rerank scope; gate continuation, tool-only
+evidence, joint sufficiency, abstention and actual citation checks are described
+in the picture. The three-page briefing PDF/text remain unchanged; speaking-note
+navigation and the package README now match the revised diagram.
+
+One vector PDF page and 6600 x 5220 PNG were rendered and visually inspected,
+including enlarged Enhanced/validation details. SVG parsing, character bounds,
+renderer Ruff `F`, local links and `git diff --check` pass. Previous artifacts
+are backed up in the local audit directory. No application code/settings,
+model/DB/API calls or experiment changes; application suites were not repeated.
+Audit: `outputs/validation/runtime-pipeline-revision-20261203/verification.json`.
+**Next:** owner review of the clearer diagram; engineering scope remains unchanged.
+
+## Supervisor briefing package — 2026-12-02
+
+Prepared [current materials](presentations/2026-12-02/README.md): a three-page
+English summary PDF/editable Markdown, 16-minute speaking notes plus four minutes
+for questions, and one runtime-only pipeline exported as SVG/PNG/PDF. The talk
+covers corpus rationale/Atlas, snapshots/parsing/chunking, Nomic/pgvector, Simple/
+Enhanced/tools, tracing, six metrics, measured development results and remaining
+Agentic/router work. The diagram excludes preparation/evaluation and distinguishes
+manual entry, the planned router, built stages and open design choices.
+
+All PDF pages were rendered/visually inspected; the briefing is three pages and
+the diagram one vector page. The 5400 x 3930 PNG and SVG parsed successfully;
+renderer Ruff `F`, local links and `git diff --check` pass. Source counts, ranking
+figures and live-case outcomes were checked against saved manifests/reports.
+No application code/settings, model/DB calls or experiment results changed;
+application suites were not rerun. Audit: `outputs/validation/supervisor-presentation-20261202/verification.json`.
+
+**Presentation next:** owner review, starting with the pipeline and then the brief/
+notes; rehearse the estimated 16-minute script. The engineering next step remains
+the proposed schema-inspection contract/fixture/dev cases below.
+
 ## Implemented
 
 | Area | Current state |
@@ -22,18 +63,19 @@ links and `git diff --check` passed; application tests were not repeated.
 | Parsing | Selected expansion scope: eight PostgreSQL + six Atlas sources, 638 blocks; four original HTML outputs reused |
 | Chunking | Expanded scope: 552 content blocks → 151 saved chunks (113 PostgreSQL/38 Atlas); target 512 / ceiling 1024; maximum 822; original 49 unchanged |
 | Embedding | Pinned local Nomic; normalized 768-dimensional vectors; shared fourteen-snapshot index has 151 vectors |
-| Database | Applied Alembic `0004`; ten tool vectors imported separately; 18 snapshots, 175 chunks, four document indexes/224 vectors, 27 traces/49 spans, five replica-lag states/four observations preserved (verified 2026-12-01) |
+| Database | Applied Alembic `0004`; ten tool vectors imported separately; 18 snapshots, 175 chunks, four document indexes/224 vectors, 31 traces/93 spans, five replica-lag states/four observations (verified 2026-12-02) |
 | Retrieval | Dense, English OR full-text and equal-weight RRF (`k=60`, 20 candidates/method); live `retrieve_reranked()` verified on P05 with exact saved-order/score parity; Simple remains dense with `limit=5` |
 | Document tool | `search_documents_v1`: query-only bound interface, called by Enhanced's fixed Python path; tool span owns hybrid/reranking children; Agentic registration pending |
-| Replica-lag tool | `get_replica_lag_v1` deployed with five states/four observations; all five permanent-table tool results match references; Enhanced integration pending |
+| Replica-lag tool | Deployed with five states/four observations; integrated into bounded Enhanced selection/execution and joint evidence checks; model-stub/real-SQL tests pass |
+| Tool-enabled Enhanced | Four real Luna/SQL checks pass: mixed evidence, tool-only, NULL measurement and missing record; both missing-data cases abstain without generation |
 | Tool catalog | Ten cards, two enabled/eight planned; 32 tool-retrieval dev references (v1.1.0); discovery tested separately from execution |
 | Tool embeddings | Ten Nomic 768-dimensional vectors imported immutably; dense/full-text/RRF retrieval implemented with at most three enabled candidates by default |
 | Tool discovery | All-ten-card diagnostic: full required-set @3 is 27/30 dense, 26/30 full-text, 28/30 RRF; two no-tool cases ungraded; T16/T17 miss `search_documents` at rank four |
 | Reranker runtime | Selected Qwen4B: 120 questions/2,400 pairs verified, batch one, 43.69 s/question; full support @5 improves 82/100 to 92/100. Latency accepted; Enhanced live runner checked on P07/P30/P19 |
-| Evidence checks | Four modes including `threshold_sufficiency`; below-0.95 gates skip Luna; offline combined replay permits 14 positives/blocks 9 negatives and skips P19's checker |
+| Evidence checks | Four document-only controls preserved; tool-enabled Enhanced applies 0.95 only to documents, then checks documents + actual tool results together |
 | Diagnostics | Schema 4 / `annotated-evidence-v2`: all six quality metrics at 5/10/20, answerable-only means, separate negatives and manual-review candidates; elapsed time retained |
 | Expanded comparison | Same saved dense/full-text/RRF rankings rescored with v1.8 references; full support @5: 83/65/82 of 100; @20: 88/95/100. Original v1.7 scores preserved; relevance review is not exhaustive |
-| Tracing | Retrieval-only, Simple/LLM-only and optional Enhanced tracing; three live Enhanced traces/12 spans independently read back |
+| Tracing | Prior document-only checks preserved; four tool-enabled live runs add four traces/44 spans, independently read back |
 | Generator | Luna client, source-linked context and `answer_v1`; Enhanced P07 answer matches both names with S1, P30/P19 abstain through checker/gate |
 | Answer validation | Shared `citation_labels_v1` in Simple/Enhanced, with `answer_citations` spans; unknown labels fail while raw answers remain intact; semantic grounding remains open |
 | Answer runners | Simple/LLM-only plus Enhanced; Enhanced supports repeatable IDs/all, one model load, exact index scope, separate outcomes and partial reports on errors |
@@ -51,6 +93,112 @@ Nomic revision: `e9b6763023c676ca8431644204f50c2b100d9aab`, CPU float32,
 - Expanded shared scope, 151 vectors: `nomic-b2793fdf4ef7869c0589851fb5ee19da961118e251066311e0219f79d534c3d1`.
 
 Keep pinned questions/snapshots/chunks/index unchanged when comparing workflows.
+
+## Live NULL/no-row checks — 2026-12-02
+
+The owner-authorized follow-ups reused the exact state-b field-lookup question,
+changing only the selected observation state. Both document gates again rejected
+at max Qwen **0.665411**, leaving zero documents. Actual lag calls returned
+`unavailable`/NULL for state d and `not_found` for state e. Luna sufficiency
+returned **partial / insufficient**, respectively. Both workflows abstained
+normally, with no final generation or citation check. Neither fabricated a
+numeric lag, replaced NULL with zero or reused another state's value. Detailed
+reasons/quotes remain in traces; the user sees the fixed insufficient-evidence response.
+
+Four hosted requests total; **2,449 input/385 output tokens**. Question times
+excluding loads: **29.08/30.14 s**. Two successful traces/twenty successful
+spans; totals **31/93**. Independent read-back verifies exact requests/responses/
+usage, actual results, literal quotes, source scope, stage order/parents and
+skipped generation. Eight non-trace tables and prior traces/spans are unchanged;
+protected inputs and runtime code match their original hashes. No application
+code/settings/migration changed or suite rerun. The read-only verifier passed.
+
+Reports: `outputs/answers/enhanced-tools-20261202T202337899288Z.json` (NULL),
+`outputs/answers/enhanced-tools-20261202T202435216278Z.json` (no row).
+Audit/verifier: `outputs/validation/enhanced-unavailable-live-20261202/`.
+[Detailed results](ENHANCED_TOOLS.md#live-nullno-row-checks--2026-12-02).
+These are targeted development checks, not general answer accuracy.
+**Next proposed increment:** prepare `inspect_table_schema` contract, frozen
+fixture and separate dev references; keep the card planned until implementation.
+
+## Live tool-only Enhanced — 2026-12-02
+
+The owner requested a no-document check. A raw question asks for stored
+`observation_id`, `observed_at` and `replay_lag_seconds` for `atlas-replica-01`.
+The normal document search/reranker ran once; max Qwen **0.665411** rejected
+all five candidates at the unchanged **0.95** gate. Context was not manually
+emptied. Luna selected `get_replica_lag` without document sources. Actual SQL
+returned the state-b record; joint sufficiency accepted four literal S1 quotes.
+The final answer correctly reported the observation ID, time and **12 seconds**,
+identified the frozen state and cited **S1**, the only supplied source.
+
+Three hosted requests, **1,852 input/243 output tokens**. Execution **31.25 s**
+excluding loads; reranking **26.04 s**. Independent read-back verifies tool-only
+checker/answer inputs, exact prompts/responses/usage, actual result, citations,
+stage order and parents. One new trace/twelve successful spans; totals **29/73**.
+Eight non-trace tables, all older traces/spans and protected inputs/runtime code
+are unchanged. No application code/settings/migration changed or suite rerun.
+
+Report: `outputs/answers/enhanced-tools-20261202T201803089713Z.json`.
+Read-only verifier/audit: `outputs/validation/enhanced-tool-only-live-20261202/`.
+[Detailed result](ENHANCED_TOOLS.md#live-tool-only-check--2026-12-02).
+This is targeted execution coverage, not general accuracy or a paired quality
+comparison with the differently worded first question.
+The subsequent NULL/no-row checks above complete this checkpoint's next action.
+
+## Live tool-enabled Enhanced — 2026-12-02
+
+The owner-authorized [prepared command](COMMANDS.md#tool-enabled-enhanced-rag)
+completed on real Nomic/Qwen/Luna. Question: `What replay lag is recorded for
+atlas-replica-01?`, state `atlas-lag-v1-b`. Document search ran once; maximum
+Qwen **0.998286** retained five chunks. Luna selected `get_replica_lag` with
+the exact replica ID. Actual SQL returned **12.0 seconds**; joint sufficiency
+accepted its S6 evidence and the final answer cited S6, identifying the value
+and observation as synthetic. Literal quotes and final citations passed.
+
+Three hosted requests used **6,743 input/171 output tokens**. Question time
+was **31.81 s**, including **21.94 s** reranking, excluding **4.15/21.96 s**
+Nomic/Qwen loads. Fresh read-back verifies exact prompts/responses/usage,
+call IDs/results, stage order and parent links: **one new trace/12 successful
+spans**, totals **28/61**. Eight other tables, old traces/spans and protected
+inputs/code hashes are unchanged. No application code or migration changed;
+application suites were not repeated. The independent read-only verifier passed.
+
+Report: `outputs/answers/enhanced-tools-20261202T200843222560Z.json`.
+Audit/verifier: `outputs/validation/enhanced-tools-live-20261202/`.
+[Detailed result and limits](ENHANCED_TOOLS.md#first-live-check--2026-12-02).
+This is one successful execution, not general accuracy. The live document gate
+passed; the subsequent tool-only check above verifies rejected-document behavior live.
+The subsequent NULL/no-row checks above also complete this checkpoint's follow-up.
+
+## Tool-enabled Enhanced implementation — 2026-12-02
+
+The owner confirmed the flow in [ENHANCED_TOOLS](ENHANCED_TOOLS.md). Document
+search runs once. A maximum selected Qwen score below 0.95 removes document
+context only; tool discovery/selection/execution continue. A pass retains all
+up-to-five chunks. `search_documents` is excluded from both additional-tool SQL
+rankings before limits, so it cannot be called again.
+
+One Luna native function-selection pass proposes zero to three distinct calls.
+Python validates the whole batch before dispatch. Currently `get_replica_lag`
+is the only executable additional capability; eight cards remain planned.
+Calls execute in selection order, without dependent-call replanning or concurrency.
+Joint sufficiency runs after actual results and supports tool-only answers.
+Literal quotes and final citation labels use shared document/tool source IDs.
+
+The runner accepts paired `--tool-index-id`/`--replica-state-id` and a raw
+`--question`; historical document-only controls/reports remain unchanged.
+New prompts are `tool_selection_v1`, `sufficiency_tools_v1`, `answer_tools_v1`.
+Tracing records discovery, native calls, argument checks, actual results and
+joint assessment separately. [Commands](COMMANDS.md#tool-enabled-enhanced-rag).
+
+**392 offline tests, 62 DB integration tests, Ruff `F` and locked CLI help passed.**
+DB checks use temporary tables, actual tool SQL and stubbed models. Ten public
+table fingerprints and eight protected inputs are unchanged. No hosted request,
+Nomic/Qwen inference, migration or permanent trace write ran.
+Audit: `outputs/validation/enhanced-mixed-evidence-20261202/verification.json`.
+The subsequent live check above completes this increment's next action;
+broader answer-quality evaluation is pending.
 
 ## Hybrid tool retrieval — 2026-12-01
 
@@ -85,10 +233,9 @@ hosted request, tool execution, migration or DB write. Load: 34.13 s; all three
 methods together: 42.46 ms/question after model load in this single local run.
 **372 offline tests, seventeen tool DB tests and Ruff `F` passed.**
 
-**Next:** review T16/T17 and resolve the existing automatic-document-search/tool
-candidate overlap before the bounded Luna selector. Preserve the original
-questions, cards, three-candidate cap and measured report. The integration,
-executor, execution/dependency budgets and mixed-evidence checks remain pending.
+The subsequent 2 December integration resolves the overlap by excluding completed
+document search from additional-tool slots. Preserve this original all-card
+report and references; it is not a score for the new integrated workflow.
 See [guide](TOOL_RETRIEVAL.md) and [commands](COMMANDS.md#check-tool-retrieval).
 
 ## Tool-embedding import — 2026-12-01

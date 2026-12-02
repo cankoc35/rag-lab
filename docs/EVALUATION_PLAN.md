@@ -1,6 +1,6 @@
 # Evaluation protocol — first draft
 
-**Status:** Working draft, updated 2026-11-29. The owner approved the initial
+**Status:** Working draft, updated 2026-12-02. The owner approved the initial
 Simple/Enhanced design, prior-knowledge controls and PostgreSQL
 docs/synthetic-runbook pilot. Metrics, thresholds,
 final thesis sample sizes, and the complete final protocol remain open. This is a planning
@@ -128,7 +128,8 @@ validator version with each new run; retain older reports/trace statuses.
 Offline replay validates fourteen saved answers and skips two fixed abstentions,
 without new model responses or retrospective trace edits. The updated workflow
 has a separate post-answer validation span with no LLM usage. Broader live
-answer comparison, semantic grounding and the fixed-tool workflow remain pending.
+answer comparison and semantic grounding remain pending. The later tool-enabled
+path is implemented for replica lag with model-stub/real-SQL tests below.
 
 ## Comparisons
 
@@ -174,7 +175,8 @@ both Enhanced and Agentic must bind the same selected state for each case.
 The raw-SQL importer/tool and optional tracing now pass offline and session-local
 DB tests against all five reference outputs. Migration `0003` is now applied
 and five states/four observations are imported; all five permanent-table read-only
-tool calls match references. Runner support and model comparisons remain pending.
+tool calls match references. Tool-enabled runner support is now implemented;
+one live state-b execution is verified below; broader state/model comparisons remain pending.
 This verifies execution, not answer quality. Current v1.8 and document policies
 are unchanged.
 
@@ -205,17 +207,44 @@ macro required-tool recall is 95.00%/90.56%/96.67%. RRF misses T16/T17, with
 `search_documents` fourth. Gold is used only after discovery. No-tool cases are
 ungraded here; missing-input cases measure discovery, not argument correctness.
 Unavailable required tools are reported/excluded when testing enabled-only
-scope. Selection/execution/answer quality and the all-tools-present selector
+scope. Live selection/execution/answer quality and the all-tools-present selector
 comparison remain pending. These are development scores, not held-out evidence.
 
-Parallel independent calls are recommended, with one call per selected tool and
-up to three concurrent calls as proposed initial execution limits, not frozen
-budgets. Keep state/permissions/concurrency limits comparable across workflows.
-Record per-call spans and batch wall time; do not sum overlapping durations as
-end-to-end latency. Dependency/failure policy and the existing document gate's
-placement remain open. An all-tools condition is a separate proposed diagnostic
-for the small catalog, not the runtime default. No new runtime experiment has
-been performed for these decisions.
+**Tool-enabled condition, 2026-12-02:** version `enhanced_tools_v1` preserves
+the old document-only controls and the unchanged 32-question all-card report.
+Document search runs once and is excluded before additional-tool SQL limits.
+The 0.95 gate applies only to document context; tool discovery and execution
+continue after document rejection. One Luna selector proposes up to three distinct
+calls; the whole batch is validated before selection-order execution. Joint
+sufficiency follows actual results and supports tool-only answers. Do not treat
+the old discovery report as an integrated-workflow score or silently rescore its
+`search_documents` references. Record completed workflow capabilities separately
+from newly retrieved candidates.
+
+**392 offline and 62 temporary-table DB tests pass** with stubbed models and
+actual SQL/traces; these establish functional behavior, not answer quality.
+No hosted request ran for that implementation increment. The subsequent
+owner-authorized live check now passes on one raw lag question in state
+`atlas-lag-v1-b`: actual SQL returned 12 seconds, joint sufficiency accepted
+literal S6 evidence and the answer cited S6. All three hosted requests and twelve
+spans match independent DB read-back. This is an execution check, not answer
+accuracy or a selector benchmark. A subsequent raw field-lookup question also
+passes live: max Qwen 0.665411 fails the unchanged 0.95 gate; selector documents
+are empty and checker/answer receive only the actual tool result, S1. Requested
+observation ID/time/12-second value and citation match the frozen record. Three
+hosted requests and twelve spans pass independent read-back. These different
+questions provide targeted branch coverage, not a paired quality/latency estimate.
+The same raw field-lookup question was then checked in NULL/no-row states d/e,
+changing only the bound state. Actual results were unavailable/not_found; checker
+decisions partial/insufficient caused normal abstention with no final generation.
+No numeric measurement was fabricated. Four hosted calls and twenty successful
+spans pass independent read-back; previous DB rows/protected inputs are unchanged.
+This is a small state-sensitive development check, not an accuracy estimate.
+No experiment setting changed. [Recorded results](ENHANCED_TOOLS.md#live-nullno-row-checks--2026-12-02).
+Concurrency/dependent planning and eight planned capabilities remain later work.
+An all-tools condition remains a separate proposed diagnostic. Keep state,
+permissions and concurrency budgets comparable across workflows; measure batch
+wall time rather than adding overlapping spans.
 
 Hold corpus/snapshot/chunk state, dense embedding settings, generator/settings,
 answer prompt and maximum context token budget constant across the fixed arms.

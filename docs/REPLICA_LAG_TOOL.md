@@ -1,10 +1,12 @@
 # Replica-lag tool contract — v1
 
-**Updated:** 2026-11-29. Version `get_replica_lag_v1`. Migration `0003`, the
+**Updated:** 2026-12-02. Version `get_replica_lag_v1`. Migration `0003`, the
 fixture importer, raw-SQL lookup and optionally traced callable are implemented.
 The migration is applied and five states/four observations are committed in
-the local DB at `0003`; all five read-only tool results match references.
-Enhanced/Agentic integration remains pending.
+the local DB (now at `0004`); all five read-only tool results match references.
+[Tool-enabled Enhanced](ENHANCED_TOOLS.md) now integrates selection/execution and
+joint sufficiency with model-stub/real-SQL tests and one verified live Luna run
+(12 seconds, S6 citation). Broader live checks and Agentic integration remain pending.
 
 ## Purpose and sources
 

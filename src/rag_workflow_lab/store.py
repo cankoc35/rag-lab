@@ -234,7 +234,7 @@ def get_tool_embedding_index(connection, index_id: str) -> dict:
 
 
 def search_tools_dense(connection, index_id: str, query_vector: tuple[float, ...],
-                       limit: int = 10, *, include_planned: bool = False) -> list[dict]:
+                       limit: int = 10, *, include_planned: bool = False, exclude_tools: tuple[str, ...] = ()) -> list[dict]:
     """Read cosine-ranked tool cards; planned descriptions require explicit opt-in."""
     if limit < 1 or len(query_vector) != DIMENSIONS or not any(query_vector):
         raise ValueError("Expected a positive limit and a nonzero 768-dimensional query vector.")
@@ -247,13 +247,14 @@ def search_tools_dense(connection, index_id: str, query_vector: tuple[float, ...
                    embedding <=> %s::vector AS distance
             FROM tool_embeddings
             WHERE index_id = %s AND (%s OR status = 'enabled')
+              AND NOT (tool_name = ANY(%s))
             ORDER BY distance, tool_name LIMIT %s
-        """, (vector, index_id, include_planned, limit))
+        """, (vector, index_id, include_planned, list(exclude_tools), limit))
         return cursor.fetchall()
 
 
 def search_tools_full_text(connection, index_id: str, question: str,
-                           limit: int = 10, *, include_planned: bool = False) -> list[dict]:
+                           limit: int = 10, *, include_planned: bool = False, exclude_tools: tuple[str, ...] = ()) -> list[dict]:
     """Read tool cards matching any English question lexeme, with deterministic ties."""
     if limit < 1:
         raise ValueError("Result limit must be positive.")
@@ -269,9 +270,10 @@ def search_tools_full_text(connection, index_id: str, question: str,
                    ts_rank_cd(to_tsvector('english', card_text), query.value) AS text_score
             FROM tool_embeddings CROSS JOIN query
             WHERE index_id = %s AND (%s OR status = 'enabled')
+              AND NOT (tool_name = ANY(%s))
               AND to_tsvector('english', card_text) @@ query.value
             ORDER BY text_score DESC, tool_name LIMIT %s
-        """, (question, index_id, include_planned, limit))
+        """, (question, index_id, include_planned, list(exclude_tools), limit))
         return cursor.fetchall()
 
 
