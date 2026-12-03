@@ -13,6 +13,63 @@ checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
 
+## Enhanced terminal answer output — 2026-12-03
+
+The P07 run completed and saved a cited answer, but the terminal showed only
+progress and the report summary. Enhanced now prints answers and normal
+abstention messages alongside progress on stderr. Stdout still carries the JSON
+summary. Failed responses remain in the report for inspection. The 46 focused
+Enhanced tests passed. The local demo verifier can check changed source paths
+against the recorded commit so the historical run remains verifiable.
+
+## Recorded Enhanced demo — 2026-12-03
+
+Prepared the [two-page real-run demo](presentations/enhanced-demo/README.md), with
+Turkish explanations, unchanged runtime values/full DB IDs, two PNG pages,
+an expanded walkthrough and complete captured JSON embedded in the PDF.
+The old 2 December trace lacks the complete pre-fusion lists, so one new,
+single-question run captured them with pass-through observers around the
+unchanged application functions.
+
+Question: `What replay lag is recorded for atlas-replica-01?` Run
+`enhanced-tools-20261203T170254658518Z`, trace
+`507d41c4-067b-4f12-9172-4e8ad88e1d61`. Dense/full-text each returned 20 records;
+RRF's union had 25 unique chunks, its first 20 were reranked, and five were kept.
+The 0.95 document gate passed at 0.998285961520812. One native tool selection
+called `get_replica_lag`; actual SQL returned 12.0 seconds from
+`atlas-lag-v1-b-01`. Sufficiency passed and the answer cited only tool source S6.
+
+Read-back and offline checks verify full candidate/text/ID preservation, RRF
+arithmetic, all twenty scored pairs, selected five, exact tool results, quotes,
+prompts/responses and citation output. Eight data-table fingerprints are
+unchanged. The run added one trace/twelve successful spans (totals 32/105),
+used three hosted calls and 6,731 input + 167 output = 6,898 tokens, and took
+32.690417249687016 seconds excluding separately recorded model loads.
+Application source/configuration and prior runs are preserved.
+
+The two PDF pages were visually reviewed; all 25 complete IDs and displayed
+scores match the capture. Both embedded JSON attachments match their files
+byte-for-byte. Renderer/capture/verifier Ruff `F`, local links, ignore rules and
+`git diff --check` pass. The full application test suites were not repeated.
+Audit/data: `docs/presentations/enhanced-demo/verification.json` and
+`captured-run.json`; `artifact-validation.json` also records fresh exact DB
+read-back and final PDF/image/attachment checks. Original report:
+`outputs/answers/enhanced-tools-20261203T170254658518Z.json`.
+**Next:** owner review of the demo; engineering remains the proposed
+schema-inspection contract/fixture/dev cases.
+
+## Local Turkish project narrative — 2026-12-03
+
+Added the owner-requested [Turkish narrative](presentations/proje-anlatimi-tr.md)
+under the Git-ignored presentation folder. It explains completed work, corpus
+choices/Atlas, ingestion/chunking, models/storage, retrieval/reranking, development
+metrics/results, tools, evidence/citation checks, tracing and remaining work.
+It has no timed sections and is local discussion support, separate from the
+English system/corpus and earlier English speaking notes. Source facts and links
+were checked; no runtime code, experiment setting, model/API/DB call changed.
+**Next:** owner review of the narrative; the engineering next step remains the
+proposed schema-inspection tool contract/fixture/dev cases.
+
 ## Runtime pipeline visual revision — 2026-12-03
 
 The owner requested a self-contained, easier-to-present diagram. Revised the
@@ -22,14 +79,29 @@ headers and explicit implemented/planned labels. Replaced terse code references
 with explanations of each action, input, method and output. A named document-tool
 bracket explains the search/merge/rerank scope; gate continuation, tool-only
 evidence, joint sufficiency, abstention and actual citation checks are described
-in the picture. The three-page briefing PDF/text remain unchanged; speaking-note
-navigation and the package README now match the revised diagram.
+in the picture. Speaking-note navigation and the package README match the
+revised diagram.
+The input box now says only "The user asks a question in English", without
+requesting a resource name or using an Atlas replica example.
+The current presentation sources now use the full configured model identifiers:
+`nomic-ai/nomic-embed-text-v1.5`, `Qwen/Qwen3-Reranker-4B` and `gpt-6-luna`.
+The briefing PDF and diagram exports were rebuilt for this naming correction.
+Chunk terminology and citation labels are now explicit: example chunks C1/C2/C3
+receive answer-local labels [S1]/[S2]/[S3], while stored chunk IDs remain unchanged.
+Simple step tags are now DENSE SEARCH / ANSWER INPUT to avoid confusion with
+citation labels. The formatter's mapping was checked directly without model calls.
+The final-validation panel now states Simple/Enhanced scope and planned Agentic
+reuse, completed/nonempty response checks, valid/unknown citation examples,
+missing-citation and factual-support limits, and error preservation without retry.
+Speaking notes distinguish this Python check from pre-answer Luna sufficiency.
 
 One vector PDF page and 6600 x 5220 PNG were rendered and visually inspected,
 including enlarged Enhanced/validation details. SVG parsing, character bounds,
 renderer Ruff `F`, local links and `git diff --check` pass. Previous artifacts
 are backed up in the local audit directory. No application code/settings,
-model/DB/API calls or experiment changes; application suites were not repeated.
+model/DB/API calls or experiment changes. The validation explanation was checked
+with 38 focused offline citation/Simple/Enhanced/tool-workflow tests, all passing;
+the full application suites were not repeated.
 Audit: `outputs/validation/runtime-pipeline-revision-20261203/verification.json`.
 **Next:** owner review of the clearer diagram; engineering scope remains unchanged.
 

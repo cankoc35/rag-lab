@@ -163,8 +163,9 @@ accepted context followed by generation makes two. `--all` can therefore make
 up to **240 hosted requests**, plus local reranking. `--offline` blocks dependency
 downloads, not the API; all model loading uses cached files only.
 
-Nomic/Qwen, reader, writer and API client are reused for the batch. Progress
-goes to stderr, including model loading and each reranking candidate. Trace
+Nomic/Qwen, reader, writer and API client are reused for the batch. The terminal
+shows progress, final answers with citations, and abstention messages on stderr.
+Stdout carries the JSON summary and report path. Trace
 writes are always enabled for this runner. Normal abstentions continue; the
 first operational error stops the batch, preserving earlier question records
 and a sanitized failure record. An exception may have `trace_id=null`; inspect

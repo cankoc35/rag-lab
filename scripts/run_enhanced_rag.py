@@ -84,6 +84,8 @@ def run_questions(connection, writer, embedder, client, generator, index_id, que
         print(f"{question_id}: {result['outcome']} (trace {result['trace_id']}).", file=sys.stderr, flush=True)
         if not result["ok"]:
             break
+        if result["answer"]:
+            print(f"{question_id}: {result['answer']}", file=sys.stderr, flush=True)
     return records
 
 

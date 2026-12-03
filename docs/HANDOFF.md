@@ -363,6 +363,23 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
   and `git diff --check`; no application changes or model/DB/API calls. Previous
   artifacts and revised audit/previews:
   `outputs/validation/runtime-pipeline-revision-20261203/`.
+- **Local owner narrative (2026-12-03):** [Turkish project explanation](presentations/proje-anlatimi-tr.md)
+  is a Git-ignored, untimed Markdown companion for discussion with the supervisor.
+  It covers the work to date and distinguishes measured development results,
+  current validation limits and planned Agentic/router work. The English corpus,
+  prompts, existing briefing/diagram content and runtime behavior are unchanged.
+- **Recorded Enhanced demo (2026-12-03):** [local package](presentations/enhanced-demo/README.md)
+  includes a two-page PDF/PNGs and a Turkish walkthrough, generated from new run
+  `enhanced-tools-20261203T170254658518Z`, trace
+  `507d41c4-067b-4f12-9172-4e8ad88e1d61`. Pass-through observers preserve the real
+  20 dense + 20 full-text outputs, 25-way RRF union, twenty scored pairs and five
+  selected chunks. Ordinary DB tracing records the twelve actual spans. The
+  native `get_replica_lag` call returned 12.0 seconds; answer cites S6. Three
+  hosted calls used 6,898 tokens. One trace/twelve spans added (totals 32/105);
+  eight non-trace table fingerprints unchanged. Full JSON is a sibling file and
+  embedded PDF attachment. Offline source/DB-snapshot checks and visual/text/
+  attachment checks pass. Read the saved package; do not rerun the paid capture
+  merely to open or rebuild the PDF. Core source/configuration is unchanged.
 - **Not built:** remaining eight sandbox tools/fixtures, concurrent/dependent
   tool execution, Agentic graph/registration, router,
   router spans, semantic grounding/citation completeness and retry policy.
@@ -370,8 +387,10 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Next small increment
 
-For the presentation task, review the new runtime diagram, three-page briefing
-and timed notes with the owner. Keep the November package historical.
+For the supervisor discussion, review the local Turkish narrative and recorded
+Enhanced demo with the owner; the runtime diagram remains the architecture view.
+The English timed notes remain separate earlier material. Keep the November
+package historical.
 
 Mixed-evidence, naturally rejected-document/tool-only and NULL/no-row live Luna
 checks and independent DB read-back are complete. Do not repeat paid checks merely
