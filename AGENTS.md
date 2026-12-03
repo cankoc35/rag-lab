@@ -2,6 +2,8 @@
 
 - Keep the entire repository in English: documentation, README files, code comments and docstrings, identifiers, messages, prompts, datasets, corpus documents, and evaluation text.
 - The user may communicate in Turkish in this chat. Respond in natural Turkish when they do, keeping established AI and software engineering terms in English where appropriate. This chat preference does not change the repository's English-only policy.
+- In presentation materials and explanatory diagrams, use full model identifiers instead of family-name shorthand, matching the project configuration.
+- Use "chunk" for retrieved text units in explanatory material, and introduce citation labels with a concrete example.
 
 # Repository instructions
 

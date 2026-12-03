@@ -97,6 +97,8 @@ class EnhancedRunnerTests(unittest.TestCase):
 
     def test_single_selection_and_independent_mode_are_forwarded(self):
         self.assertEqual(self.run_cli("--question-id", "P19", "--mode", "sufficiency"), 0)
+        _, report = self.read_report()
+        self.assertIn(f"P19: {report['questions'][0]['answer']}", self.stderr.getvalue())
         self.answer.assert_called_once()
         self.assertEqual(self.answer.call_args.args[5], "Raw P19?")
         self.assertEqual(self.answer.call_args.kwargs["mode"], "sufficiency")
@@ -121,6 +123,7 @@ class EnhancedRunnerTests(unittest.TestCase):
         self.assertEqual(self.run_cli(), 0)
         summary, report = self.read_report()
         self.assertEqual((summary["answered"], summary["abstained"]), (0, 3))
+        self.assertIn("P07: Insufficient evidence.", self.stderr.getvalue())
         self.assertFalse(report["batch_stopped_on_error"])
         self.answer.assert_called()
         self.assertEqual(self.answer.call_count, 3)
@@ -145,6 +148,7 @@ class EnhancedRunnerTests(unittest.TestCase):
         _, report = self.read_report()
         self.answer.assert_called_once()
         self.assertEqual(report["questions"][0]["answer"], "Partial")
+        self.assertNotIn("Partial", self.stderr.getvalue())
         self.assertTrue(report["batch_stopped_on_error"])
 
     def test_wrong_scope_stops_before_model_loading_writer_or_client(self):
