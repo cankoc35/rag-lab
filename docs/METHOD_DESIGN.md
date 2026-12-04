@@ -97,7 +97,13 @@ Enhanced workflow with no observation-driven replanning. Tool storage and
 the selector/execution integration is now implemented as described below.
 Parallel independent calls remain a proposal; dependent planning is not implemented.
 
-**Owner decision and implementation, 2026-12-02:** `enhanced_tools_v1` runs
+**Current runtime, 2026-12-03:** the owner removed the separate sufficiency
+call. Enhanced runs the 0.95 document gate and sends assembled sources directly
+to the answer model in `enhanced_tools_v2`. An empty source list returns a fixed
+abstention. Final citation-label validation remains. The saved-ranking checker
+conditions below are available for comparison.
+
+**Earlier implementation, 2026-12-02:** `enhanced_tools_v1` runs
 document search once and excludes `search_documents` from additional-tool SQL
 rankings before limits. Maximum Qwen score >= 0.95 retains all up-to-five document
 chunks; a rejection supplies zero documents but never blocks tools. One Luna

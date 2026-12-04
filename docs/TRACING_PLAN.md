@@ -25,6 +25,14 @@ Offline SQL previews are saved locally as
 `outputs/validation/tracing-schema-0002/upgrade.sql` and `downgrade.sql`.
 The upgrade was applied through Alembic; the downgrade remains an offline preview.
 
+## Enhanced runtime — 2026-12-03
+
+Current Enhanced runs record the document score decision as `document_gate`.
+Tool-enabled `enhanced_tools_v2` records discovery, selection, argument checks,
+and actual tool calls. Assembled sources appear in the `answer` span's prompt.
+Completed answers have an `answer_citations` span. Empty sources skip answer
+generation. Earlier v1 traces contain the separate checker spans described below.
+
 ## Tool-enabled Enhanced — 2026-12-02
 
 Version `enhanced_tools_v1` uses the existing trace schema:

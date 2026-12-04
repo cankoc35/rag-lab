@@ -35,19 +35,14 @@ class EnhancedTracingTests(unittest.TestCase):
         for module in ("tracing", "workflows.enhanced", "tools.retrieval"):
             self.enterContext(patch(f"rag_workflow_lab.{module}.start_span", self.span))
             self.enterContext(patch(f"rag_workflow_lab.{module}.finish_span", self.finish_span))
-        self.assessment = {"status": "sufficient", "reason": "The policy gives the limit.",
-                           "evidence": [{"source_label": "S1", "quote": "Canary lag must not exceed 5 seconds."}],
-                           "missing_information": []}
-        self.checker = SimpleNamespace(id="check", model="gpt-6-luna", status="completed",
-                                       output_text=json.dumps(self.assessment), usage=None, incomplete_details=None)
         self.answer = SimpleNamespace(id="answer", model="gpt-6-luna", status="completed",
                                       output_text="The limit is 5 seconds [S1].", usage=Mock(), incomplete_details=None)
         self.answer.usage.model_dump.return_value = {"input_tokens": 30, "output_tokens": 10}
-        self.client.responses.create.side_effect = [self.checker, self.answer]
+        self.client.responses.create.side_effect = [self.answer]
 
     def run_question(self, **kwargs):
         return answer_question(self.reader, self.embedder, self.client, self.generator, "index", "Raw question?",
-                               self.scorer, mode="threshold_sufficiency", writer=self.writer,
+                               self.scorer, mode="threshold", writer=self.writer,
                                reranker_settings=self.reranker, run_id="batch", question_id="P01", **kwargs)
 
     def starts(self):
@@ -56,7 +51,7 @@ class EnhancedTracingTests(unittest.TestCase):
     def finishes(self):
         return {call.args[1]: call.kwargs for call in self.finish_span.call_args_list}
 
-    def test_one_root_preserves_all_candidates_ranking_requests_and_separate_usage(self):
+    def test_one_root_preserves_all_candidates_ranking_and_answer_usage(self):
         result = self.run_question(configuration={"dataset_version": "1.8.0", "git_head": "fixture"})
         self.assertEqual(result["trace_id"], "trace")
         self.assertTrue(result["ok"])
@@ -69,27 +64,26 @@ class EnhancedTracingTests(unittest.TestCase):
         self.assertEqual(config["configuration"]["document_tool"]["version"], "search_documents_v1")
         self.assertEqual(config["configuration"]["document_tool"]["selection"], "fixed_python")
         starts, ends = self.starts(), self.finishes()
-        self.assertEqual(list(starts), ["search_documents", "hybrid_retrieval", "rerank", "evidence_check", "sufficiency_check", "answer", "answer_citations"])
+        self.assertEqual(list(starts), ["search_documents", "hybrid_retrieval", "rerank", "document_gate", "answer", "answer_citations"])
         self.assertTrue(all(call.args[1] == "trace" for call in starts.values()))
         self.assertEqual(starts["search_documents"].args[2], "tool")
         self.assertEqual(starts["search_documents"].args[4]["arguments"], {"query": "Raw question?"})
         for name in ("hybrid_retrieval", "rerank"):
             self.assertEqual(starts[name].kwargs["parent_span_id"], "search_documents")
         self.assertEqual(ends["search_documents"]["outputs"]["chunks"], result["retrieved_chunks"])
-        self.assertEqual(starts["sufficiency_check"].kwargs["parent_span_id"], "evidence_check")
         self.assertEqual(len(ends["hybrid_retrieval"]["outputs"]["chunks"]), 20)
         self.assertEqual(len(ends["rerank"]["outputs"]["ranking"]), 20)
         self.assertEqual(ends["rerank"]["outputs"]["selected_chunk_ids"], [m["chunk_id"] for m in self.matches[:5]])
         self.assertEqual(self.scorer.call_count, 20)
-        for name, request in zip(("sufficiency_check", "answer"), self.client.responses.create.call_args_list):
-            inputs = starts[name].args[4]
-            self.assertEqual(inputs["prompt"], request.kwargs["input"])
-            self.assertEqual(inputs["instructions"], request.kwargs["instructions"])
-            self.assertEqual([s["text"] for s in json.loads(inputs["prompt"])["sources"]],
-                             [m["text"] for m in self.matches[:5]])
-        self.assertIsNone(ends["sufficiency_check"]["usage"])
+        self.client.responses.create.assert_called_once()
+        request = self.client.responses.create.call_args.kwargs
+        inputs = starts["answer"].args[4]
+        self.assertEqual(inputs["prompt"], request["input"])
+        self.assertEqual(inputs["instructions"], request["instructions"])
+        self.assertEqual([s["text"] for s in json.loads(inputs["prompt"])["sources"]],
+                         [m["text"] for m in self.matches[:5]])
         self.assertEqual(ends["answer"]["usage"], {"input_tokens": 30, "output_tokens": 10})
-        self.assertNotIn("usage", ends["evidence_check"])
+        self.assertNotIn("usage", ends["document_gate"])
         self.assertEqual(ends["answer_citations"]["outputs"], result["citation_validation"])
         self.assertNotIn("usage", ends["answer_citations"])
         self.assertTrue(all(not value.get("error") for value in ends.values()))
@@ -103,35 +97,11 @@ class EnhancedTracingTests(unittest.TestCase):
         self.generator, self.client = None, None
         result = self.run_question()
         self.assertEqual(result["outcome"], "abstained")
-        self.assertEqual(list(self.starts()), ["search_documents", "hybrid_retrieval", "rerank", "evidence_check"])
-        check = self.finishes()["evidence_check"]["outputs"]
+        self.assertEqual(list(self.starts()), ["search_documents", "hybrid_retrieval", "rerank", "document_gate"])
+        check = self.finishes()["document_gate"]["outputs"]
         self.assertEqual(check["decision"], "score_reject")
-        self.assertFalse(check["checker_called"])
         self.assertIsNone(self.finish.call_args.kwargs["error"])
         self.assertIsNone(result["citation_validation"])
-
-    def test_partial_and_insufficient_checks_finish_normally_without_answer_span(self):
-        for status in ("partial", "insufficient"):
-            with self.subTest(status=status):
-                self.assessment.update(status=status, missing_information=["Another requested fact is missing."])
-                self.checker.output_text = json.dumps(self.assessment)
-                self.client.responses.create.side_effect = [self.checker]
-                result = self.run_question()
-                self.assertEqual(result["outcome"], "abstained")
-                self.assertNotIn("answer", self.starts())
-                self.assertIsNone(self.finishes()["evidence_check"]["error"])
-                self.assertIsNone(self.finish.call_args.kwargs["error"])
-
-    def test_malformed_checker_output_is_validation_error_not_provider_or_evidence_rejection(self):
-        self.checker.output_text = "not JSON"
-        result = self.run_question()
-        self.assertEqual(result["outcome"], "error")
-        self.assertIsNone(result["answer"])
-        self.assertIsNone(self.finishes()["sufficiency_check"]["error"])
-        self.assertEqual(self.finishes()["evidence_check"]["error"]["type"], "EvidenceCheckError")
-        self.assertIsNotNone(self.finish.call_args.kwargs["error"])
-        self.assertNotIn("answer_citations", self.starts())
-        self.assertNotIn("answer", self.starts())
 
     def test_unknown_citation_marks_validation_and_root_error_without_changing_model_status(self):
         self.answer.output_text = "Raw answer [S8]."
@@ -141,7 +111,7 @@ class EnhancedTracingTests(unittest.TestCase):
         self.assertEqual(self.finishes()["answer"]["outputs"]["answer"], self.answer.output_text)
         self.assertEqual(self.finishes()["answer_citations"]["outputs"]["unknown_labels"], ["S8"])
         self.assertEqual(self.finish.call_args.kwargs["error"]["type"], "CitationValidationError")
-        self.assertEqual(self.client.responses.create.call_count, 2)
+        self.client.responses.create.assert_called_once()
 
     def test_incomplete_answer_keeps_raw_text_usage_and_marks_span_and_root_error(self):
         self.answer.status = "incomplete"
@@ -172,21 +142,21 @@ class EnhancedTracingTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.run_question()
         ends = self.finishes()
-        self.assertIsNotNone(ends["sufficiency_check"]["error"])
-        self.assertIsNotNone(ends["evidence_check"]["error"])
-        self.assertNotIn("answer", self.starts())
+        self.assertIsNotNone(ends["answer"]["error"])
+        self.assertIsNone(ends["document_gate"].get("error"))
+        self.assertNotIn("answer_citations", self.starts())
         self.client.responses.create.assert_called_once()
         self.assertNotIn("DO_NOT_LOG", str(self.finish.call_args_list) + str(self.finish_span.call_args_list))
 
     def test_llm_span_write_failure_stops_before_each_paid_call(self):
-        for stage, expected_calls in (("search_documents", 0), ("sufficiency_check", 0), ("answer", 1), ("answer_citations", 2)):
+        for stage, expected_calls in (("search_documents", 0), ("document_gate", 0), ("answer", 0), ("answer_citations", 1)):
             with self.subTest(stage=stage):
                 def start(writer, trace_id, kind, name, inputs, **kwargs):
                     if name == stage:
                         raise RuntimeError("Writer unavailable")
                     return name
                 self.span.side_effect = start
-                self.client.responses.create.side_effect = [self.checker, self.answer]
+                self.client.responses.create.side_effect = [self.answer]
                 self.client.responses.create.reset_mock()
                 with self.assertRaises(RuntimeError):
                     self.run_question()
@@ -194,13 +164,13 @@ class EnhancedTracingTests(unittest.TestCase):
                 self.assertIsNotNone(self.finish.call_args.kwargs["error"])
 
     def test_logging_failure_after_model_response_never_reports_success(self):
-        for stage, expected_calls in (("search_documents", 0), ("sufficiency_check", 1), ("answer", 2), ("answer_citations", 2)):
+        for stage, expected_calls in (("search_documents", 0), ("document_gate", 0), ("answer", 1), ("answer_citations", 1)):
             with self.subTest(stage=stage):
                 def finish(writer, span_id, **kwargs):
                     if span_id == stage:
                         raise RuntimeError("Writer unavailable")
                 self.finish_span.side_effect = finish
-                self.client.responses.create.side_effect = [self.checker, self.answer]
+                self.client.responses.create.side_effect = [self.answer]
                 self.client.responses.create.reset_mock()
                 with self.assertRaises(RuntimeError):
                     self.run_question()

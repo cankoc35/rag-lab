@@ -1,6 +1,6 @@
 # Project context
 
-**Updated:** 2026-12-02. This file records purpose and lasting decisions.
+**Updated:** 2026-12-03. This file records purpose and lasting decisions.
 Use [STATUS](STATUS.md) for progress, [ROADMAP](ROADMAP.md) for sequence,
 [HANDOFF](HANDOFF.md) for code/artifacts and [history](STATUS_HISTORY.md) for
 dated implementation details. Repository: `/Users/cankoc/Desktop/rag-workflow-lab`.
@@ -140,6 +140,13 @@ This is not the MOTIF-RAG evaluation library.
   V1 permits one call per distinct selected tool, up to three, in selection
   order. Concurrency and dependent-call planning remain later work. Eight planned
   tools remain unimplemented. These rules are confirmed, not open proposals.
+
+- **2026-12-03, Enhanced answer path:** remove the dedicated sufficiency call
+  from Enhanced runtime. Keep the 0.95 document gate. Generate directly from
+  accepted chunks and tool results, followed by citation-label validation.
+  Empty sources return the fixed abstention. The answer prompt handles missing
+  facts when sources are present. Tool-enabled runs use `enhanced_tools_v2`.
+  Checker-based conditions remain in the saved-ranking experiment runner.
 
 The PostgreSQL expansion now has a separate
 [eight-source allowlist](../data/corpus/postgres_expanded_v1.json) and

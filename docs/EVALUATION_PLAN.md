@@ -210,6 +210,11 @@ Unavailable required tools are reported/excluded when testing enabled-only
 scope. Live selection/execution/answer quality and the all-tools-present selector
 comparison remain pending. These are development scores, not held-out evidence.
 
+**Current runtime, 2026-12-03:** `enhanced_tools_v2` keeps the 0.95 document gate
+and sends assembled sources directly to answer generation. Keep the v1 results
+below separate. A comparison of final answers with and without the checker
+remains pending.
+
 **Tool-enabled condition, 2026-12-02:** version `enhanced_tools_v1` preserves
 the old document-only controls and the unchanged 32-question all-card report.
 Document search runs once and is excluded before additional-tool SQL limits.
