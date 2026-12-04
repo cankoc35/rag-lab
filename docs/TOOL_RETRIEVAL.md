@@ -1,8 +1,8 @@
 # Tool retrieval
 
-**Updated:** 2026-12-02. Candidate discovery is implemented and development-tested.
-[Tool-enabled Enhanced](ENHANCED_TOOLS.md) now integrates bounded Luna selection,
-validated execution and joint sufficiency; one real Luna/replica-lag run is verified.
+**Updated:** 2026-12-04. [Tool-enabled Enhanced](ENHANCED_TOOLS.md) uses bounded
+selection and validated execution. Catalog v1.2.0 supports replica lag,
+schema inspection and table index listing after the fixed document search.
 
 ## Implemented path
 
@@ -24,7 +24,7 @@ candidates = retrieve_tools(connection, embedder, tool_index_id, question)
    output fields, card text, component ranks/scores and RRF score.
 
 The default filters `status='enabled'` **before ranking/limiting** in both SQL
-queries. With two currently enabled tools, runtime returns at most two.
+queries. Catalog v1.2.0 has four enabled cards including fixed document search.
 `include_planned=True` explicitly permits description-only diagnostics over all
 ten cards. It does not make planned tools callable. `rank_tools()` retains full
 component rankings for the diagnostic; `retrieve_tools()` is the capped API.
@@ -33,9 +33,9 @@ The shared RRF helper defaults to document `chunk_id`; tool search supplies
 `id_field="tool_name"`. Document retrieval behavior is preserved.
 
 `exclude_tools` defaults to an empty tuple, preserving the original diagnostic.
-Tool-enabled Enhanced supplies `("search_documents",)` because document search
-has already run once. Both SQL queries exclude it before ranking/limits; currently
-only `get_replica_lag` remains an enabled additional candidate.
+Tool-enabled Enhanced excludes the completed `search_documents` call and any
+capability whose state was omitted. Both SQL queries filter these names before
+ranking and limiting. The standalone discovery diagnostic preserves its own scope.
 
 No tool, Qwen reranker, Luna selector or answer model runs in this path. Out-of-scope
 questions can still produce candidates; the integrated selector supports zero calls.

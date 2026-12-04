@@ -1,0 +1,134 @@
+{
+  "case_schema_version": 1,
+  "dataset_id": "atlas-table-indexes-dev",
+  "dataset_version": "1.0.0",
+  "split": "dev",
+  "language": "en",
+  "status": "prepared",
+  "tool_version": "list_table_indexes_v1",
+  "document_state": "atlas-expanded-v1",
+  "fixture": {
+    "path": "data/sandbox/table_indexes_v1.json",
+    "sha256": "d4ad485e5f9c42d5d2c47191523e785b4dfaa913eec3c1a0eaf8ed045acac556",
+    "fixture_id": "atlas-table-indexes",
+    "fixture_version": "1.0.0"
+  },
+  "schema_fixture": {
+    "path": "data/sandbox/table_schema_v1.json",
+    "sha256": "3f55d3ccf2bd1735587eb00e3d7b44135379fa7abbc5bac9c2c2809fc4c33d11",
+    "fixture_id": "atlas-table-schema",
+    "fixture_version": "1.0.0"
+  },
+  "document_sources": [
+    {
+      "source_id": "LOCAL-QUERY-CATALOG",
+      "snapshot_id": "LOCAL-QUERY-CATALOG-5040c4097f291207",
+      "path": "data/corpus/synthetic/atlas-expanded-v1/atlas_query_catalog.md",
+      "sha256": "210140ae2b85c1594151aba74c3e592567d99ee105b78cc96432f3af3010469a",
+      "sections": ["Declared secondary indexes"]
+    }
+  ],
+  "model_input_policy": "Provide the question and normal workflow evidence only. Bind state in the application. Expected calls, evidence and answers are evaluation-only.",
+  "cases": [
+    {
+      "id": "IX01",
+      "case_type": "tool_only",
+      "question": "What is the access method and key column order of idx_atlas_orders_customer_created on atlas_app.orders in the selected sandbox?",
+      "runtime_context": {"state_id": "atlas-schema-v1-a"},
+      "expected_tool_calls": [{"name": "list_table_indexes", "arguments": {"table_name": "atlas_app.orders"}}],
+      "expected_index_result": {
+        "status": "available",
+        "indexes": [{"name": "idx_atlas_orders_customer_created", "method": "btree", "key_columns": ["customer_id", "created_at"]}]
+      },
+      "expected_answer": "The sandbox records a B-tree index with customer_id first and created_at second."
+    },
+    {
+      "id": "IX02",
+      "case_type": "document_plus_tool",
+      "discovery_question_id": "T17",
+      "question": "Is the partial index declared for the unbilled order queue present in the sandbox database?",
+      "runtime_context": {"state_id": "atlas-schema-v1-a"},
+      "expected_tool_calls": [{"name": "list_table_indexes", "arguments": {"table_name": "atlas_app.orders"}}],
+      "expected_index_result": {
+        "status": "available",
+        "indexes": [{"name": "idx_atlas_orders_billed_false_created", "key_columns": ["created_at"], "predicate": "billed = false", "valid": true}]
+      },
+      "expected_absent_index_names": ["idx_atlas_orders_unbilled_created"],
+      "expected_document_evidence": {
+        "source_id": "LOCAL-QUERY-CATALOG",
+        "section": "Declared secondary indexes",
+        "quote": "CREATE INDEX idx_atlas_orders_unbilled_created\nON atlas_app.orders USING btree (created_at)\nWHERE billed IS NOT TRUE;"
+      },
+      "expected_answer": "No. The documented index idx_atlas_orders_unbilled_created with predicate billed IS NOT TRUE is absent from the selected sandbox snapshot. The snapshot instead records idx_atlas_orders_billed_false_created with predicate billed = false."
+    },
+    {
+      "id": "IX03",
+      "case_type": "tool_only",
+      "question": "Is idx_atlas_orders_total_amount present on atlas_app.orders, and is it marked valid in the selected sandbox?",
+      "runtime_context": {"state_id": "atlas-schema-v1-a"},
+      "expected_tool_calls": [{"name": "list_table_indexes", "arguments": {"table_name": "atlas_app.orders"}}],
+      "expected_index_result": {
+        "status": "available",
+        "indexes": [{"name": "idx_atlas_orders_total_amount", "valid": false}]
+      },
+      "expected_answer": "The index is present in the selected state and is marked invalid."
+    },
+    {
+      "id": "IX04",
+      "case_type": "multi_tool",
+      "discovery_question_id": "T26",
+      "question": "List the columns, constraints and indexes of atlas_app.customers as deployed in the sandbox database.",
+      "runtime_context": {"state_id": "atlas-schema-v1-a"},
+      "expected_tool_calls": [
+        {"name": "inspect_table_schema", "arguments": {"table_name": "atlas_app.customers"}},
+        {"name": "list_table_indexes", "arguments": {"table_name": "atlas_app.customers"}}
+      ],
+      "expected_schema_result": {
+        "status": "available",
+        "columns": [
+          {"name": "customer_id", "data_type": "bigint", "nullable": false},
+          {"name": "external_code", "data_type": "text", "nullable": false}
+        ],
+        "constraints": [
+          {"name": "customers_external_code_key", "type": "unique"},
+          {"name": "customers_pkey", "type": "primary_key"}
+        ]
+      },
+      "expected_index_result": {
+        "status": "available",
+        "indexes": [
+          {"name": "customers_external_code_key", "method": "btree", "key_columns": ["external_code"], "unique": true},
+          {"name": "customers_pkey", "method": "btree", "key_columns": ["customer_id"], "unique": true}
+        ]
+      },
+      "expected_answer": "The columns are customer_id (bigint) and external_code (text), both NOT NULL. The primary key on customer_id and the unique constraint on external_code have unique B-tree backing indexes customers_pkey and customers_external_code_key, respectively."
+    },
+    {
+      "id": "IX05",
+      "case_type": "empty_index_list",
+      "question": "Which indexes are recorded for atlas_app.orders_staging in the selected sandbox state?",
+      "runtime_context": {"state_id": "atlas-schema-v1-a"},
+      "expected_tool_calls": [{"name": "list_table_indexes", "arguments": {"table_name": "atlas_app.orders_staging"}}],
+      "expected_index_result": {"status": "available", "indexes": []},
+      "expected_answer": "The selected state contains atlas_app.orders_staging with an empty index list."
+    },
+    {
+      "id": "IX06",
+      "case_type": "missing_table",
+      "question": "Which indexes exist on atlas_app.order_archive in the selected sandbox state?",
+      "runtime_context": {"state_id": "atlas-schema-v1-a"},
+      "expected_tool_calls": [{"name": "list_table_indexes", "arguments": {"table_name": "atlas_app.order_archive"}}],
+      "expected_index_result": {"status": "not_found", "indexes": []},
+      "expected_answer": "The selected sandbox state has no table entry for atlas_app.order_archive, so this state cannot establish its indexes."
+    },
+    {
+      "id": "IX07",
+      "case_type": "missing_input",
+      "question": "Which indexes exist on that table in the sandbox?",
+      "runtime_context": {"state_id": "atlas-schema-v1-a"},
+      "expected_tool_calls": [],
+      "expected_index_result": null,
+      "expected_answer": "Which schema-qualified table would you like me to inspect?"
+    }
+  ]
+}

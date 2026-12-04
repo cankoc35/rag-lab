@@ -8,11 +8,15 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from scripts.import_replica_lag import load_fixture
+from scripts.import_replica_lag import load_fixture as load_replica_fixture
+from scripts.import_table_indexes import load_fixture as load_index_fixture
+from scripts.import_table_schema import load_fixture as load_schema_fixture
 from rag_workflow_lab.config import load_database_settings, load_settings
 from rag_workflow_lab.embeddings import ADAPTER_VERSION, DOCUMENT_PREFIX, NORMALIZATION, QUERY_PREFIX, EmbeddingResult
-from rag_workflow_lab.store import save_replica_lag_fixture, save_tool_embeddings
-from rag_workflow_lab.tools import database, retrieval
+from rag_workflow_lab.store import (
+    save_replica_lag_fixture, save_table_indexes_fixture, save_table_schema_fixture, save_tool_embeddings,
+)
+from rag_workflow_lab.tools import database, retrieval, table_indexes, table_schema
 from rag_workflow_lab.workflows.enhanced import answer_question
 
 
@@ -38,13 +42,18 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         self.writer = psycopg.connect(**config, autocommit=True, options="-c statement_timeout=5000")
         self.addCleanup(self.reader.close)
         self.addCleanup(self.writer.close)
-        for revision in ("0003_create_replica_lag_tables", "0004_create_tool_embeddings"):
+        for revision in ("0003_create_replica_lag_tables", "0004_create_tool_embeddings",
+                         "0005_create_table_schema_states", "0006_create_table_index_states"):
             migration = import_module("migrations.versions." + revision)
             with patch.object(migration.op, "execute", side_effect=lambda statement:
                               self.reader.execute(statement.replace("CREATE TABLE", "CREATE TEMP TABLE"))):
                 migration.upgrade()
-        fixture, digest = load_fixture(ROOT / "data/sandbox/replica_lag_v1.json")
+        fixture, digest = load_replica_fixture(ROOT / "data/sandbox/replica_lag_v1.json")
         save_replica_lag_fixture(self.reader, fixture, digest)
+        fixture, self.schema_digest = load_schema_fixture(ROOT / "data/sandbox/table_schema_v1.json")
+        save_table_schema_fixture(self.reader, fixture, self.schema_digest)
+        self.index_fixture, self.index_digest = load_index_fixture(ROOT / "data/sandbox/table_indexes_v1.json")
+        save_table_indexes_fixture(self.reader, self.index_fixture, self.index_digest)
         settings = load_settings(ROOT / "configs/pilot.toml")
         model = {"model_id": settings.embedding.model_id, "revision": settings.embedding.revision,
                  "dimensions": 768, "device": "cpu", "dtype": "float32", "max_tokens": 1024,
@@ -58,7 +67,7 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
                 "token_count": 10, "embedding": [1.0] + [0.0] * 767}
         rows = [{**base, "tool_name": module.TOOL_DEFINITION["name"], "tool_version": module.TOOL_VERSION,
                  "card_text": module.TOOL_DEFINITION["description"], "input_schema": module.TOOL_DEFINITION["parameters"]}
-                for module in (retrieval, database)]
+                for module in (retrieval, database, table_schema, table_indexes)]
         save_tool_embeddings(self.reader, rows)
         self.reader.commit()
         self.reader.read_only = True
@@ -88,6 +97,56 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
                                "What replay lag is recorded for atlas-replica-01?", self.scorer,
                                mode="threshold", writer=self.writer, reranker_settings=self.reranker,
                                tool_index_id="fixture-tools", replica_state_id=self.state_id)
+
+    def test_index_cases_use_real_sql_and_preserve_evidence(self):
+        dataset = json.loads((ROOT / "data/evaluation/dev/table_indexes_questions_v1.json").read_text())
+        self.assertEqual(self.index_digest, dataset["fixture"]["sha256"])
+        indexes = {table["table_name"]: table["indexes"] for table in self.index_fixture["states"][0]["tables"]}
+        for case in dataset["cases"]:
+            with self.subTest(case=case["id"]):
+                self.client.reset_mock()
+                self.document_search.reset_mock()
+                document = case.get("expected_document_evidence")
+                if document:
+                    reference = dataset["document_sources"][0]
+                    self.assertIn(document["quote"], (ROOT / reference["path"]).read_text())
+                    self.documents[0].update(source_id=reference["source_id"], text=document["quote"])
+                self.scorer.return_value = .99 if document else .94
+                calls = case["expected_tool_calls"]
+                stub_calls = [{**call, "call_id": f"call-{i}", "arguments": json.dumps(call["arguments"])}
+                              for i, call in enumerate(calls)]
+                citations = "[S1] [S6]" if document else " ".join(f"[S{i}]" for i in range(1, len(calls) + 1))
+                self.client.responses.create.side_effect = ([response(calls=stub_calls), response(f"Stub {citations}.")]
+                                                            if calls else [response("Table name is missing.")])
+                state = case["runtime_context"]["state_id"]
+                result = answer_question(self.reader, self.embedder, self.client, self.generator, "fixture-documents",
+                                         case["question"], self.scorer, mode="threshold", writer=self.writer,
+                                         reranker_settings=self.reranker, tool_index_id="fixture-tools",
+                                         table_index_state_id=state, schema_state_id=state if len(calls) == 2 else None)
+                self.assertEqual(result["workflow_version"], "enhanced_tools_v4")
+                self.assertEqual(result["outcome"], "answered" if calls else "abstained")
+                self.assertEqual(result["document_gate"]["allowed"], bool(document))
+                self.document_search.assert_called_once()
+                self.assertEqual([row["tool_name"] for row in result["tool_results"]], [call["name"] for call in calls])
+                self.assertEqual(self.client.responses.create.call_count, 2 if calls else 1)
+                if not calls:
+                    self.assertEqual(result["tool_selection"]["decision"], "no_calls")
+                    continue
+                call = next(row for row in result["tool_results"] if row["tool_name"] == "list_table_indexes")
+                table = call["arguments"]["table_name"]
+                expected = {"state_id": state, "table_name": table, "status": case["expected_index_result"]["status"],
+                            "indexes": sorted(indexes.get(table, []), key=lambda row: row["name"])}
+                self.assertEqual(call["result"], expected)
+                self.assertEqual(result["generation"]["prompt_version"], "answer_tools_v3")
+                source = next(row for row in result["sources"] if row.get("tool_name") == "list_table_indexes")
+                self.assertEqual(json.loads(source["text"]), call)
+                self.assertIn(source["label"], result["citation_validation"]["cited_labels"])
+                inputs, outputs = self.writer.execute(
+                    "SELECT inputs, outputs FROM spans WHERE trace_id=%s AND name='list_table_indexes'",
+                    (result["trace_id"],),
+                ).fetchone()
+                self.assertEqual(inputs["provenance"]["fixture_sha256"], self.index_digest)
+                self.assertEqual(outputs, expected)
 
     def test_rejected_documents_still_use_real_tool_and_trace_all_new_stages(self):
         self.client.responses.create.side_effect = [response(calls=[self.call]), response("Recorded synthetic lag is 12 seconds [S1].")]
@@ -153,6 +212,71 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         self.assertNotIn("get_replica_lag", names)
         self.assertNotIn("combined_evidence_check", names)
         self.assertEqual(self.writer.execute("SELECT status FROM traces").fetchone()[0], "error")
+
+    def test_schema_candidate_runs_real_sql_and_becomes_a_cited_source(self):
+        call = {"call_id": "call-schema", "name": "inspect_table_schema", "arguments": '{"table_name":"atlas_app.orders"}'}
+        self.client.responses.create.side_effect = [response(calls=[call]),
+                                                   response("The type is timestamp without time zone [S1].")]
+        state_id = "atlas-schema-v1-a"
+        result = answer_question(self.reader, self.embedder, self.client, self.generator, "fixture-documents",
+                                 "What is the deployed type of the created_at column of atlas_app.orders?", self.scorer,
+                                 mode="threshold", writer=self.writer, reranker_settings=self.reranker,
+                                 tool_index_id="fixture-tools", schema_state_id=state_id)
+        self.assertEqual(result["workflow_version"], "enhanced_tools_v3")
+        self.assertFalse(result["document_gate"]["allowed"])
+        self.assertEqual([row["tool_name"] for row in result["tool_candidates"]], ["inspect_table_schema"])
+        selector, answer = [request.kwargs for request in self.client.responses.create.call_args_list]
+        self.assertEqual([tool["name"] for tool in selector["tools"]], ["inspect_table_schema"])
+        self.assertEqual(json.loads(selector["input"])["sources"], [])
+        source, = json.loads(answer["input"])["sources"]
+        self.assertEqual((source["label"], source["kind"], source["tool_name"]), ("S1", "tool", "inspect_table_schema"))
+        evidence = json.loads(source["text"])
+        self.assertEqual(evidence, result["tool_results"][0])
+        columns = {column["name"]: column for column in evidence["result"]["columns"]}
+        self.assertEqual(columns["created_at"]["data_type"], "timestamp without time zone")
+        self.assertEqual(result["outcome"], "answered")
+        self.assertTrue(result["citation_validation"]["valid"])
+        inputs, output = self.writer.execute("SELECT inputs, outputs FROM spans WHERE name = 'inspect_table_schema'").fetchone()
+        self.assertEqual(inputs["provenance"]["fixture_sha256"], self.schema_digest)
+        self.assertEqual(output, evidence["result"])
+
+    def test_deployed_schema_question_sends_precedence_rule_with_conflicting_sources(self):
+        dev = json.loads((ROOT / "data/evaluation/dev/table_schema_questions_v1.json").read_text())
+        question = dev["cases"][0]["question"]
+        source = dev["document_sources"][0]
+        catalog = (ROOT / source["path"]).read_text()
+        ddl = catalog[catalog.index("CREATE TABLE atlas_app.orders"):].split("```", 1)[0]
+        self.documents[0].update(source_id=source["source_id"], snapshot_id=source["snapshot_id"], text=ddl)
+        self.scorer.return_value = .99
+        call = {"call_id": "call-schema", "name": "inspect_table_schema", "arguments": '{"table_name":"atlas_app.orders"}'}
+        self.client.responses.create.side_effect = [response(calls=[call]),
+                                                   response("The sandbox type is timestamp without time zone [S6].")]
+
+        result = answer_question(self.reader, self.embedder, self.client, self.generator, "fixture-documents",
+                                 question, self.scorer, mode="threshold", writer=self.writer,
+                                 reranker_settings=self.reranker, tool_index_id="fixture-tools",
+                                 replica_state_id=self.state_id, schema_state_id="atlas-schema-v1-a")
+
+        selector, answer = [request.kwargs for request in self.client.responses.create.call_args_list]
+        self.assertEqual({tool["name"] for tool in selector["tools"]}, {"inspect_table_schema", "get_replica_lag"})
+        self.assertNotIn("For questions about the deployed schema", selector["instructions"])
+        self.assertIn("matching inspect_table_schema tool result and cite that tool", answer["instructions"])
+        self.assertIn("separately as the documented definition", answer["instructions"])
+        self.assertIn("say what is missing", answer["instructions"])
+        sources = {entry["label"]: entry for entry in json.loads(answer["input"])["sources"]}
+        self.assertIn("created_at timestamptz NOT NULL", sources["S1"]["text"])
+        self.assertEqual(sources["S6"]["kind"], "tool")
+        self.assertEqual(sources["S6"]["tool_name"], "inspect_table_schema")
+        columns = json.loads(sources["S6"]["text"])["result"]["columns"]
+        self.assertEqual(next(column["data_type"] for column in columns if column["name"] == "created_at"),
+                         "timestamp without time zone")
+        self.assertEqual(result["citation_validation"]["cited_labels"], ["S6"])
+        self.assertEqual(result["generation"]["prompt_version"], "answer_tools_v2")
+        trace_version, = self.writer.execute("SELECT configuration ->> 'answer_prompt_version' FROM traces").fetchone()
+        span_inputs, = self.writer.execute("SELECT inputs FROM spans WHERE name = 'answer'").fetchone()
+        self.assertEqual(trace_version, result["generation"]["prompt_version"])
+        self.assertEqual(span_inputs["instructions_sha256"], result["generation"]["instructions_sha256"])
+        self.assertEqual(span_inputs["instructions"], answer["instructions"])
 
 
 if __name__ == "__main__":

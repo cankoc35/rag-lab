@@ -25,10 +25,13 @@ import tomllib
 from rag_workflow_lab.config import load_database_settings, load_settings
 from rag_workflow_lab.embeddings import NomicEmbedder, file_sha256
 from rag_workflow_lab.evaluation.dataset import select_questions
-from rag_workflow_lab.store import get_embedding_index, get_replica_lag_state, get_tool_embedding_index
+from rag_workflow_lab.store import (
+    get_embedding_index, get_replica_lag_state, get_table_index_state, get_table_schema_state,
+    get_tool_embedding_index, tool_is_enabled,
+)
 from rag_workflow_lab.tool_retrieval import validate_tool_index
-from rag_workflow_lab.workflows.enhanced_tools import WORKFLOW_VERSION
 from rag_workflow_lab.workflows.enhanced import RUNTIME_MODES, answer_question
+from rag_workflow_lab.workflows.enhanced_tools import tool_workflow_version
 from scripts.check_document_questions import validate
 from scripts.check_retrieval import validate_index_scope
 from scripts.reranker_smoke import TOKENIZER_FILES, WEIGHT_FILES, score
@@ -56,7 +59,8 @@ def load_reranker(settings: dict, model_dir: Path):
 
 
 def run_questions(connection, writer, embedder, client, generator, index_id, questions, model, tokenizer,
-                  reranker, *, mode, run_id, configuration, tool_index_id=None, replica_state_id=None) -> list[dict]:
+                  reranker, *, mode, run_id, configuration, tool_index_id=None, replica_state_id=None,
+                  schema_state_id=None, table_index_state_id=None) -> list[dict]:
     """Reuse loaded resources; preserve completed records and stop on operational errors."""
     records = []
     for question in questions:
@@ -75,7 +79,8 @@ def run_questions(connection, writer, embedder, client, generator, index_id, que
             result = answer_question(connection, embedder, client, generator, index_id, question["question"],
                                      score_passage, mode=mode, writer=writer, reranker_settings=reranker,
                                      run_id=run_id, question_id=question_id, configuration=configuration,
-                                     tool_index_id=tool_index_id, replica_state_id=replica_state_id)
+                                     tool_index_id=tool_index_id, replica_state_id=replica_state_id,
+                                     schema_state_id=schema_state_id, table_index_state_id=table_index_state_id)
         except Exception as exc:
             result = {"ok": False, "outcome": "error", "trace_id": None, "answer": None,
                       "error": {"type": type(exc).__name__, "message": "Enhanced workflow failed; inspect traces by run/question ID."}}
@@ -98,11 +103,14 @@ def main(argv=None) -> int:
     selection.add_argument("--all", action="store_true", help="Run every question; tool-enabled mode can make two hosted calls per question.")
     parser.add_argument("--mode", choices=RUNTIME_MODES, default="threshold", help="Document policy; default: threshold.")
     parser.add_argument("--tool-index-id", help="Enable the mixed-evidence path using this tool collection.")
-    parser.add_argument("--replica-state-id", help="Frozen replica observation state; required with --tool-index-id.")
+    parser.add_argument("--replica-state-id", help="Frozen replica observation state for get_replica_lag.")
+    parser.add_argument("--schema-state-id", help="Frozen schema state for inspect_table_schema.")
+    parser.add_argument("--table-index-state-id", help="Frozen index metadata state for list_table_indexes.")
     parser.add_argument("--call-api", action="store_true", help="Allow hosted requests and DB trace writes.")
     args = parser.parse_args(argv)
-    if (args.tool_index_id is None) != (args.replica_state_id is None):
-        parser.error("Provide --tool-index-id and --replica-state-id together.")
+    has_tool_state = any(state is not None for state in (args.replica_state_id, args.schema_state_id, args.table_index_state_id))
+    if (args.tool_index_id is not None) != has_tool_state:
+        parser.error("Provide --tool-index-id with at least one of --replica-state-id, --schema-state-id or --table-index-state-id.")
     if args.tool_index_id is not None and args.mode != "threshold":
         parser.error("Tool-enabled Enhanced requires --mode threshold.")
     if args.question is not None and not args.question.strip():
@@ -160,8 +168,11 @@ def main(argv=None) -> int:
                 "src/rag_workflow_lab/workflows/enhanced.py", "src/rag_workflow_lab/prompts/answer_v1.md",
                 "src/rag_workflow_lab/workflows/enhanced_tools.py", "src/rag_workflow_lab/tool_selection.py",
                 "src/rag_workflow_lab/tool_retrieval.py", "src/rag_workflow_lab/tools/database.py",
+                "src/rag_workflow_lab/tools/table_schema.py", "src/rag_workflow_lab/tools/table_indexes.py",
                 "src/rag_workflow_lab/prompts/tool_selection_v1.md",
                 "src/rag_workflow_lab/prompts/answer_tools_v1.md",
+                "src/rag_workflow_lab/prompts/answer_tools_v2.md",
+                "src/rag_workflow_lab/prompts/answer_tools_v3.md",
             )},
         }
         print(f"Selected {len(questions)} question(s); run {run_id}. Checking index scope...", file=sys.stderr, flush=True)
@@ -173,8 +184,18 @@ def main(argv=None) -> int:
             if args.tool_index_id is not None:
                 tool_index = get_tool_embedding_index(connection, args.tool_index_id)
                 validate_tool_index(tool_index, settings.embedding)
-                state = get_replica_lag_state(connection, args.replica_state_id)
-                provenance.update(workflow_version=WORKFLOW_VERSION, tool_index=tool_index, tool_state=state)
+                provenance.update(workflow_version=tool_workflow_version(args.schema_state_id, args.table_index_state_id),
+                                  tool_index=tool_index)
+                if args.replica_state_id is not None:
+                    provenance["tool_state"] = get_replica_lag_state(connection, args.replica_state_id)
+                if args.schema_state_id is not None:
+                    if not tool_is_enabled(connection, args.tool_index_id, "inspect_table_schema"):
+                        parser.error("--schema-state-id requires a tool index with inspect_table_schema enabled.")
+                    provenance["schema_state"] = get_table_schema_state(connection, args.schema_state_id)
+                if args.table_index_state_id is not None:
+                    if not tool_is_enabled(connection, args.tool_index_id, "list_table_indexes"):
+                        parser.error("--table-index-state-id requires a tool index with list_table_indexes enabled.")
+                    provenance["table_index_state"] = get_table_index_state(connection, args.table_index_state_id)
             print("Hashing cached Qwen files...", file=sys.stderr, flush=True)
             provenance["reranker_files_sha256"] = {name: file_sha256(model_dir / name) for name in (
                 *reranker.get("tokenizer_files", TOKENIZER_FILES), *reranker.get("weight_files", WEIGHT_FILES),
@@ -194,7 +215,8 @@ def main(argv=None) -> int:
                 records = run_questions(connection, writer, embedder, client, settings.generator, args.index_id,
                                         questions, model, tokenizer, reranker, mode=args.mode, run_id=run_id,
                                         configuration={**provenance, "index": index},
-                                        tool_index_id=args.tool_index_id, replica_state_id=args.replica_state_id)
+                                        tool_index_id=args.tool_index_id, replica_state_id=args.replica_state_id,
+                                        schema_state_id=args.schema_state_id, table_index_state_id=args.table_index_state_id)
                 elapsed = perf_counter() - started
         failed = any(not record["ok"] for record in records)
         report = {"schema_version": 1, "report_type": "enhanced_tool_answers" if args.tool_index_id is not None else "enhanced_answers", "run_id": run_id,

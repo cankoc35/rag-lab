@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "fixture_id": "atlas-table-indexes",
+  "fixture_version": "1.0.0",
+  "data_classification": "synthetic",
+  "document_state": "atlas-expanded-v1",
+  "states": [
+    {
+      "state_id": "atlas-schema-v1-a",
+      "tables": [
+        {
+          "table_name": "atlas_app.customers",
+          "indexes": [
+            {"name": "customers_external_code_key", "method": "btree", "key_columns": ["external_code"], "predicate": null, "unique": true, "valid": true},
+            {"name": "customers_pkey", "method": "btree", "key_columns": ["customer_id"], "predicate": null, "unique": true, "valid": true}
+          ]
+        },
+        {
+          "table_name": "atlas_app.devices",
+          "indexes": [
+            {"name": "devices_pkey", "method": "btree", "key_columns": ["device_id"], "predicate": null, "unique": true, "valid": true}
+          ]
+        },
+        {
+          "table_name": "atlas_app.orders",
+          "indexes": [
+            {"name": "idx_atlas_orders_billed_false_created", "method": "btree", "key_columns": ["created_at"], "predicate": "billed = false", "unique": false, "valid": true},
+            {"name": "idx_atlas_orders_customer_created", "method": "btree", "key_columns": ["customer_id", "created_at"], "predicate": null, "unique": false, "valid": true},
+            {"name": "idx_atlas_orders_total_amount", "method": "btree", "key_columns": ["total_amount"], "predicate": null, "unique": false, "valid": false},
+            {"name": "orders_order_reference_key", "method": "btree", "key_columns": ["order_reference"], "predicate": null, "unique": true, "valid": true},
+            {"name": "orders_pkey", "method": "btree", "key_columns": ["order_id"], "predicate": null, "unique": true, "valid": true}
+          ]
+        },
+        {
+          "table_name": "atlas_app.orders_staging",
+          "indexes": []
+        }
+      ]
+    }
+  ]
+}

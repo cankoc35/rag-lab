@@ -15,10 +15,12 @@ from rag_workflow_lab.tracing import (
 )
 from rag_workflow_lab.validation import CITATION_VERSION, validate_citations
 from rag_workflow_lab.workflows.enhanced_tools import ANSWER_PROMPT_VERSION as TOOL_ANSWER_PROMPT_VERSION
-from rag_workflow_lab.workflows.enhanced_tools import WORKFLOW_VERSION, prepare_tool_context
+from rag_workflow_lab.workflows.enhanced_tools import excluded_tools, prepare_tool_context, tool_workflow_version
 
 
 PROMPT_VERSION = "answer_v1"
+SCHEMA_ANSWER_PROMPT_VERSION = "answer_tools_v2"
+INDEX_ANSWER_PROMPT_VERSION = "answer_tools_v3"
 RUNTIME_MODES = ("baseline", "threshold")
 
 
@@ -50,7 +52,8 @@ def prepare_context(connection, embedder, index_id: str, question: str, score_pa
 def answer_question(connection, embedder, client, generator, index_id: str, question: str,
                     score_passage, *, mode: str, writer=None, reranker_settings=None,
                     run_id=None, question_id=None, configuration=None,
-                    tool_index_id: str | None = None, replica_state_id: str | None = None) -> dict:
+                    tool_index_id: str | None = None, replica_state_id: str | None = None,
+                    schema_state_id: str | None = None, table_index_state_id: str | None = None) -> dict:
     """Optionally record the entire workflow using a separate autocommit writer.
 
     The caller supplies the loaded scorer's settings; no model identity is inferred.
@@ -58,23 +61,31 @@ def answer_question(connection, embedder, client, generator, index_id: str, ques
     """
     if mode not in RUNTIME_MODES:
         raise ValueError(f"Enhanced runtime mode must be one of {RUNTIME_MODES}.")
-    if (tool_index_id is None) != (replica_state_id is None):
-        raise ValueError("Tool-enabled Enhanced requires both a tool index and a replica observation state.")
+    has_tool_state = any(state is not None for state in (replica_state_id, schema_state_id, table_index_state_id))
+    if (tool_index_id is not None) != has_tool_state:
+        raise ValueError("Tool-enabled Enhanced requires a tool index and at least one sandbox state.")
     if tool_index_id is not None and mode != "threshold":
         raise ValueError("Tool-enabled Enhanced requires the document threshold.")
-    tool_options = {"tool_index_id": tool_index_id, "replica_state_id": replica_state_id}
+    tools_enabled = tool_index_id is not None
+    prompt_version = PROMPT_VERSION
+    if tools_enabled:
+        prompt_version = SCHEMA_ANSWER_PROMPT_VERSION if schema_state_id is not None else TOOL_ANSWER_PROMPT_VERSION
+    if table_index_state_id is not None:
+        prompt_version = INDEX_ANSWER_PROMPT_VERSION
+    tool_options = {"tool_index_id": tool_index_id, "replica_state_id": replica_state_id,
+                    "schema_state_id": schema_state_id, "table_index_state_id": table_index_state_id}
     if writer is None:
         return _answer_question(connection, embedder, client, generator, index_id, question, score_passage,
-                                mode=mode, **tool_options)
+                                mode=mode, prompt_version=prompt_version, **tool_options)
     if writer is connection or not writer.autocommit:
         raise ValueError("Tracing requires a separate autocommit writer connection.")
     if reranker_settings is None:
         raise ValueError("Traced Enhanced answers require the loaded scorer's reranker settings.")
     reranker = {key: reranker_settings[key] for key in ("model_id", "revision", "device", "dtype", "max_tokens", "instruction")}
     settings = embedder.settings
-    tools_enabled = tool_index_id is not None
-    tool_configuration = ({"workflow_version": WORKFLOW_VERSION,
-                           "tool_path": {**tool_options, "candidate_limit": 3, "exclude_tools": ["search_documents"],
+    tool_configuration = ({"workflow_version": tool_workflow_version(schema_state_id, table_index_state_id),
+                           "tool_path": {**tool_options, "candidate_limit": 3,
+                                         "exclude_tools": list(excluded_tools(replica_state_id, schema_state_id, table_index_state_id)),
                                          "selection": "one_luna_pass", "selector_prompt_version": SELECTOR_PROMPT_VERSION,
                                          "document_gate_only": True,
                                          "execution": "one_call_per_tool_in_selection_order"}} if tools_enabled else {})
@@ -86,12 +97,13 @@ def answer_question(connection, embedder, client, generator, index_id: str, ques
                       "rrf_k": RRF_K, "rerank_candidates": RERANK_CANDIDATES, "context_limit": 5},
         "reranker": {**reranker, "batch_size": 1}, "evidence_mode": mode, "threshold": THRESHOLD,
         "document_tool": {"version": TOOL_VERSION, "definition": TOOL_DEFINITION, "selection": "fixed_python"},
-        "answer_prompt_version": TOOL_ANSWER_PROMPT_VERSION if tools_enabled else PROMPT_VERSION,
+        "answer_prompt_version": prompt_version,
         "citation_validation": CITATION_VERSION,
     })
     try:
         result = _answer_question(connection, embedder, client, generator, index_id, question, score_passage,
-                                  mode=mode, writer=writer, trace_id=trace_id, reranker_settings=reranker, **tool_options)
+                                  mode=mode, prompt_version=prompt_version, writer=writer, trace_id=trace_id,
+                                  reranker_settings=reranker, **tool_options)
     except Exception as exc:
         finish_trace(writer, trace_id, error={"type": type(exc).__name__, "message": "Enhanced workflow failed."})
         raise
@@ -105,15 +117,17 @@ def answer_question(connection, embedder, client, generator, index_id: str, ques
 
 
 def _answer_question(connection, embedder, client, generator, index_id, question, score_passage,
-                     *, mode, writer=None, trace_id=None, reranker_settings=None,
-                     tool_index_id=None, replica_state_id=None) -> dict:
+                     *, mode, prompt_version, writer=None, trace_id=None, reranker_settings=None,
+                     tool_index_id=None, replica_state_id=None, schema_state_id=None, table_index_state_id=None) -> dict:
     """Generate from accepted context; normal evidence rejection returns a fixed abstention."""
     tools_enabled = tool_index_id is not None
     prepared = prepare_context(connection, embedder, index_id, question, score_passage,
                                mode=mode, writer=writer, trace_id=trace_id, reranker_settings=reranker_settings)
     if tools_enabled:
         prepared = prepare_tool_context(connection, embedder, client, generator, question, prepared,
-                                        tool_index_id, replica_state_id, writer=writer, trace_id=trace_id)
+                                        tool_index_id, replica_state_id, schema_state_id=schema_state_id,
+                                        table_index_state_id=table_index_state_id,
+                                        writer=writer, trace_id=trace_id)
         if not prepared["tool_selection"]["ok"]:
             return {**prepared, "ok": False, "outcome": "error", "answer": None,
                     "sources": [], "generation": None, "citation_validation": None}
@@ -125,7 +139,6 @@ def _answer_question(connection, embedder, client, generator, index_id, question
                 "answer": "The supplied evidence is insufficient to answer this question.",
                 "sources": [], "generation": None, "citation_validation": None}
 
-    prompt_version = TOOL_ANSWER_PROMPT_VERSION if tools_enabled else PROMPT_VERSION
     instructions = files("rag_workflow_lab").joinpath(f"prompts/{prompt_version}.md").read_text(encoding="utf-8")
     if writer is None:
         response = generate_text(client, generator, instructions=instructions, prompt=prompt)

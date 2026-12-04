@@ -3,10 +3,10 @@
 import json
 from pathlib import Path
 
-from rag_workflow_lab.tools import database, retrieval
+from rag_workflow_lab.tools import database, retrieval, table_indexes, table_schema
 
 
-IMPLEMENTED = {module.TOOL_DEFINITION["name"]: module for module in (retrieval, database)}
+IMPLEMENTED = {module.TOOL_DEFINITION["name"]: module for module in (retrieval, database, table_schema, table_indexes)}
 TOOL_FIELDS = {"name", "version", "stage", "status", "card", "input_schema", "output_fields"}
 CARD_FIELDS = {"purpose", "use_when", "examples"}
 
@@ -41,12 +41,11 @@ def validate_catalog(catalog: dict) -> None:
                 or sorted(schema.get("required", [])) != sorted(properties)
                 or not all(argument.get("description") for argument in properties.values())):
             raise ValueError(f"{name}: input schema must be strict, with every argument described.")
-        implemented = IMPLEMENTED.get(name)
-        if (tool["status"] == "enabled") != (implemented is not None):
-            raise ValueError(f"{name}: status must be enabled exactly when the tool is implemented.")
-        if implemented and (tool["version"] != implemented.TOOL_VERSION
-                            or schema != implemented.TOOL_DEFINITION["parameters"]):
-            raise ValueError(f"{name}: enabled card differs from its implementation.")
+        if tool["status"] == "enabled":
+            implemented = IMPLEMENTED.get(name)
+            if implemented is None or (tool["version"] != implemented.TOOL_VERSION
+                                       or schema != implemented.TOOL_DEFINITION["parameters"]):
+                raise ValueError(f"{name}: enabled card differs from its implementation.")
 
 
 def card_text(tool: dict) -> str:

@@ -150,8 +150,9 @@ PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python
 | `--all` | Use every question in dataset order, instead of `--question-id`; the default dataset has 120 questions. |
 | `--dataset PATH` | Optional; defaults to expanded development v1.8. |
 | `--mode MODE` | Defaults to `threshold` (0.95). Use `baseline` for document-only generation without the gate. |
-| `--tool-index-id ID` | Enable additional-tool discovery together with `--replica-state-id`; requires `threshold`. |
-| `--replica-state-id ID` | Bind a frozen synthetic state for tool execution; requires `--tool-index-id`. |
+| `--tool-index-id ID` | Enable additional-tool discovery with at least one state flag. Requires `threshold`. |
+| `--replica-state-id ID` | Bind the frozen observation state for `get_replica_lag`. Requires `--tool-index-id`. |
+| `--schema-state-id ID` | Bind the frozen metadata state for `inspect_table_schema`. Requires a tool index with that card enabled. |
 | `--call-api` | Required for execution; allows hosted requests and DB trace writes. |
 | `--help` | Print usage without DB, model or API access. |
 
@@ -192,12 +193,15 @@ read-back. See [STATUS](STATUS.md#enhanced-runner-and-live-check--2026-11-26).
 
 ### Tool-enabled Enhanced RAG
 
-Both resource flags enable `enhanced_tools_v2`. Document search runs once;
-0.95 applies only to its context. Rejected documents do not prevent tool calls.
-Additional-tool discovery excludes `search_documents` before SQL limits. One
+Use `--tool-index-id` with at least one sandbox state flag. Replica-only runs
+use `enhanced_tools_v2`. Supplying `--schema-state-id` uses `enhanced_tools_v3`.
+Document search runs once and 0.95 applies only to its context. Rejected
+documents do not prevent tool calls. Discovery excludes completed document
+search and tools without a bound state before SQL limits. One
 Luna selection pass chooses validated calls. Accepted documents and actual tool
 results go directly to answer generation. Empty sources return a fixed message.
-Currently only `get_replica_lag` is available additionally. [Flow and verification](ENHANCED_TOOLS.md).
+The bound states determine whether `get_replica_lag`, `inspect_table_schema`,
+or both are eligible. [Flow and verification](ENHANCED_TOOLS.md)
 
 ```sh
 PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python 3.11 scripts/run_enhanced_rag.py \
@@ -219,7 +223,8 @@ Reports use `outputs/answers/enhanced-tools-<timestamp>.json` and preserve the
 workflow version, document gate, candidates, native selector request/response,
 actual tool results/provenance, mixed sources and generation.
 Calls execute once per selected tool in selection order; concurrency and dependent
-planning remain future work. Omit both tool/state flags for the document-only path.
+planning remain future work. Omit the tool index and all state flags for the
+document-only path.
 
 For the verified tool-only scenario, keep the same state/indexes and replace
 the command's `--question` value with:
@@ -241,6 +246,46 @@ results reach the answer prompt, which instructs the model to report insufficien
 evidence when necessary. Details of the earlier runs are in the
 [NULL/no-row checks](ENHANCED_TOOLS.md#live-nullno-row-checks--2026-12-02).
 These calls are already complete; rerun only for an explicit new paid check.
+
+#### Schema inspection via Enhanced
+
+Ask the deployed-column-type question using the local catalog v1.1.0 tool index:
+
+```sh
+PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python 3.11 scripts/run_enhanced_rag.py \
+  --index-id nomic-b2793fdf4ef7869c0589851fb5ee19da961118e251066311e0219f79d534c3d1 \
+  --tool-index-id tools-3470f8c9b505d0a46f359a3d780f24c307662c6a10c7e27de3fe80f0d31962c9 \
+  --schema-state-id atlas-schema-v1-a \
+  --question "Which data type is declared for the created_at column of atlas_app.orders in the sandbox schema?" \
+  --call-api
+```
+
+Add `--replica-state-id atlas-lag-v1-b` to offer both additional tools. The
+example makes up to two paid requests and writes DB traces. On a fresh DB, use
+the [schema fixture](#table-schema-inspection) and [tool index](#import-the-schema-enabled-catalog)
+setup. Use the collection ID returned by the importer if it differs locally.
+The CLI checks that the selected index enables `inspect_table_schema` before
+loading the models. The v1.0.0 index from the replica example has it planned.
+
+#### Table index listing via Enhanced
+
+Ask IX04 as a raw question with both table tools available. This command makes
+up to two paid requests and writes DB traces.
+
+```sh
+PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python 3.11 scripts/run_enhanced_rag.py \
+  --index-id nomic-b2793fdf4ef7869c0589851fb5ee19da961118e251066311e0219f79d534c3d1 \
+  --tool-index-id tools-ae5ede788daec56d23ce1449c6f2363f763fa995bdb8d1ebb2d82bdacd1017ce \
+  --schema-state-id atlas-schema-v1-a \
+  --table-index-state-id atlas-schema-v1-a \
+  --question "List the columns, constraints and indexes of atlas_app.customers as deployed in the sandbox database." \
+  --call-api
+```
+
+For only index metadata, pass the index state and omit `--schema-state-id`.
+On a fresh DB, first load the [schema fixture](#table-schema-inspection),
+[index fixture](#table-index-listing) and [v1.2.0 collection](#import-the-index-enabled-catalog).
+Use the `index_id` returned by the importer.
 
 ## Changed-evidence control
 
@@ -718,8 +763,8 @@ PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/
 ```
 
 Append `--sql` to `upgrade head` to print the upgrade SQL without applying it.
-Repository head and the application DB are both `0004`, confirmed on 2026-12-01.
-The separate tool table contains ten saved vectors; its hybrid retrieval diagnostic is complete.
+Repository head and the local application DB are both `0006`. The separate
+tool table holds both ten-card collections; the v1.0.0 diagnostic remains available.
 See [migration notes](../migrations/README.md).
 
 ### Tool-embedding schema
@@ -774,6 +819,34 @@ is implemented below. Test storage/import/retrieval using only temporary tables:
 ```sh
 PYTHONPATH=src:. RAG_LAB_TEST_DB=1 uv run --offline --no-project --env-file .env --python .venv/bin/python python -m unittest discover -s tests/integration -p 'test_tool*.py' -v
 ```
+
+#### Import the schema-enabled catalog
+
+Generate and import the v1.1.0 collection for a fresh DB. Use a new output
+directory if the example directory already exists.
+
+```sh
+PYTHONPATH=src uv run --offline --locked --no-project --python 3.11 scripts/embed_tool_catalog.py \
+  --catalog data/tools/catalog_v1_1.json --output-dir outputs/tool_embeddings/schema-enabled
+PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python python scripts/import_tool_embeddings.py \
+  --catalog data/tools/catalog_v1_1.json --artifact outputs/tool_embeddings/schema-enabled/tool_embeddings.json
+```
+
+Use the returned `index_id` for `--schema-state-id` runs.
+
+#### Import the index-enabled catalog
+
+The v1.2.0 collection is already deployed locally. For a fresh setup, generate
+and import it with a fresh output directory:
+
+```sh
+PYTHONPATH=src uv run --offline --locked --no-project --python 3.11 scripts/embed_tool_catalog.py \
+  --catalog data/tools/catalog_v1_2.json --output-dir outputs/tool_embeddings/index-enabled
+PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python python scripts/import_tool_embeddings.py \
+  --catalog data/tools/catalog_v1_2.json --artifact outputs/tool_embeddings/index-enabled/tool_embeddings.json
+```
+
+Use the returned `index_id` with `--table-index-state-id` runs.
 
 ### Check tool retrieval
 
@@ -837,6 +910,49 @@ PYTHONPATH=src:. RAG_LAB_TEST_DB=1 uv run --offline --no-project --env-file .env
 The [tool factory](REPLICA_LAG_TOOL.md#input-and-application-bound-scope) is a
 Python API; the [tool-enabled Enhanced runner](#tool-enabled-enhanced-rag)
 can now select and invoke it with a bound state.
+
+## Table schema inspection
+
+Preview revision `0005` without changing the DB:
+
+```sh
+PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python alembic upgrade 0004:0005 --sql
+```
+
+Apply revision `0005`, then import the frozen fixture. These commands create the
+storage table and commit metadata for three tables in one Atlas state:
+
+```sh
+PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python alembic upgrade 0005
+PYTHONPATH=src:. uv run --offline --no-project --env-file .env --python .venv/bin/python python scripts/import_table_schema.py
+```
+
+Revision `0005` and the fixture are verified on the local DB. The commands above
+are still needed for fresh setups. Use `--fixture PATH` for a different versioned
+fixture. An identical reimport is accepted. The [Enhanced example](#schema-inspection-via-enhanced)
+binds that state with the v1.1.0 tool index. Run the PostgreSQL checks on temporary tables:
+
+```sh
+PYTHONPATH=src:. RAG_LAB_TEST_DB=1 uv run --offline --no-project --env-file .env --python .venv/bin/python python -m unittest discover -s tests/integration -p test_table_schema_store.py -v
+```
+
+## Table index listing
+
+Preview revision `0006` or test the lookup with session-local temporary tables:
+
+```sh
+PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python alembic upgrade 0005:0006 --sql
+PYTHONPATH=src:. RAG_LAB_TEST_DB=1 uv run --offline --no-project --env-file .env --python .venv/bin/python python -m unittest discover -s tests/integration -p test_table_indexes_store.py -v
+```
+
+Revision `0006` and the frozen Atlas fixture are applied and verified locally.
+For a fresh setup, these commands create `table_index_states` and import the
+fixture. The Enhanced example uses an enabled card from catalog v1.2.0.
+
+```sh
+PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python alembic upgrade 0006
+PYTHONPATH=src:. uv run --offline --no-project --env-file .env --python .venv/bin/python python scripts/import_table_indexes.py
+```
 
 ## Luna connectivity check
 

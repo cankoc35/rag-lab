@@ -1,6 +1,6 @@
 # Project context
 
-**Updated:** 2026-12-03. This file records purpose and lasting decisions.
+**Updated:** 2026-12-04. This file records purpose and lasting decisions.
 Use [STATUS](STATUS.md) for progress, [ROADMAP](ROADMAP.md) for sequence,
 [HANDOFF](HANDOFF.md) for code/artifacts and [history](STATUS_HISTORY.md) for
 dated implementation details. Repository: `/Users/cankoc/Desktop/rag-workflow-lab`.
@@ -148,6 +148,13 @@ This is not the MOTIF-RAG evaluation library.
   facts when sources are present. Tool-enabled runs use `enhanced_tools_v2`.
   Checker-based conditions remain in the saved-ranking experiment runner.
 
+- **2026-12-04, table-index listing:** enable `list_table_indexes` in a new
+  immutable tool collection (catalog v1.2.0). Enhanced binds the index fixture
+  state independently of the schema fixture. When a question asks for both
+  types of metadata, use the same deployment ID with both tools. The v4 answer
+  prompt prioritizes deployed index evidence for sandbox questions and labels
+  documented definitions separately. See [tool contract](TABLE_INDEXES_TOOL.md).
+
 The PostgreSQL expansion now has a separate
 [eight-source allowlist](../data/corpus/postgres_expanded_v1.json) and
 [acquisition config](../configs/corpus_expansion.toml). Four new HTML pages
@@ -274,7 +281,8 @@ comparisons; record prompt versions and actual context budgets explicitly.
 Both fixed document paths cite evidence and may abstain. The initial definitions
 above were extended on 29 November and 2 December: tool-enabled Enhanced now uses
 one native function-selection pass and source-aware prompts. It is implemented
-for replica lag; the remaining capabilities and Agentic graph remain open.
+for replica lag and table schema inspection, with application-bound states.
+The remaining capabilities and Agentic graph remain open.
 
 Use dense-only → hybrid-only → hybrid + reranking as development ablations,
 not extra main workflows. Build the Simple baseline before orchestration or UI.

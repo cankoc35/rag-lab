@@ -1,6 +1,6 @@
 # Current status
 
-**Last updated:** 2026-12-03. This is the current implementation boundary.
+**Last updated:** 2026-12-04. This is the current implementation boundary.
 Detailed dated records are in [STATUS_HISTORY.md](STATUS_HISTORY.md);
 plans are in [ROADMAP](ROADMAP.md), decisions in [PROJECT_CONTEXT](PROJECT_CONTEXT.md),
 and code/artifact paths in [HANDOFF](HANDOFF.md).
@@ -12,6 +12,189 @@ artifact caveats and next live-retrieval increment. Its report/runtime-code hash
 checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
+
+## Enhanced table index listing — 2026-12-04
+
+Enhanced v4 binds the frozen index fixture through `--table-index-state-id`.
+[Catalog v1.2.0](../data/tools/catalog_v1_2.json) enables `list_table_indexes`
+as the fourth capability, including fixed document search. The ten-card
+collection was imported and verified, including exact vectors and input hashes.
+Older collections remain available. The answer uses `answer_tools_v3` to
+distinguish deployed index metadata from documented definitions.
+
+Local tool discovery ranked the index tool first on all seven IX cases. With a
+stub selector and answer, six cases executed their expected calls and placed
+real SQL results in evidence and temporary traces. IX04 executed schema and
+index tools. IX07 made no tool call and returned the fixed abstention because
+it had no sources. IX02 used its stored reference chunk as controlled document
+input. 395 unit and 73 DB integration tests passed. A hosted selector and answer
+run is pending. See [Enhanced verification](TABLE_INDEXES_TOOL.md#enhanced-verification).
+
+## Table-index fixture deployment — 2026-12-04
+
+Applied Alembic `0006` and imported Atlas index fixture `1.0.0` into
+`public.table_index_states`. A fresh read-only connection verified one state
+(`atlas-schema-v1-a`), the pinned SHA-256, and all eight index records across
+four table entries. The tool returned `available` with an empty list for
+`atlas_app.orders_staging` and `not_found` for `atlas_app.order_archive`.
+The schema fixture still matches its pinned hash in the shared state. The two
+catalogs available at this checkpoint had the card `planned`. See the
+[deployment notes](TABLE_INDEXES_TOOL.md#storage-and-local-verification).
+
+## Table-index storage and lookup — 2026-12-04
+
+Prepared Alembic `0006`, the fixture importer, and the read-only
+`list_table_indexes` callable. `table_index_states` stores the versioned index
+fixture separately from column and constraint metadata. Both use the same Atlas
+state ID. A known table with zero indexes returns `available` and an empty list.
+A table absent from the fixture returns `not_found` and an empty list.
+
+All seven development cases passed against temporary PostgreSQL tables using
+the migration SQL. The full suites passed (392 unit and 72 integration tests).
+These checks preceded the local deployment above.
+
+## Table-index contract and development data — 2026-12-04
+
+Prepared the [read-only `list_table_indexes` contract](TABLE_INDEXES_TOOL.md),
+one frozen state with eight indexes across four table entries, and seven
+separate development cases. The fixture shares `atlas-schema-v1-a` with schema
+inspection. The deployed partial index uses `billed = false`, while the Atlas
+reference uses `billed IS NOT TRUE`. IX02 reuses T17 to compare the two. IX04
+reuses T26 to exercise the schema and index tools on the same table.
+
+Offline checks verified the fixture and document hashes, ordered keys, backing
+indexes, argument grounding and expected evidence for all seven cases. The 390
+offline unit tests passed. The tool remains planned in the catalog.
+The SQL implementation and temporary-table checks are recorded above.
+
+## Live SC04 document and schema comparison — 2026-12-04
+
+Ran one owner-authorized SC04 question with `gpt-6-luna` and `answer_tools_v2`
+using the same document/tool indexes, model files, and two sandbox states as
+the SC01 follow-up. The model selected only `inspect_table_schema` for
+`atlas_app.orders`. It correctly answered that the definitions differ, citing
+the deployed `timestamp without time zone` from SQL `[S6]` and the documented
+`timestamptz` from the Atlas query catalog `[S1]`.
+
+PostgreSQL read-back verified both citations, the exact schema result, and all
+ten spans. Two hosted calls used 5,317 tokens. This is a targeted development
+case. See the [run and trace](TABLE_SCHEMA_TOOL.md#live-sc04-document-and-schema-comparison).
+The subsequent `list_table_indexes` preparation is recorded above.
+
+## Live SC01 prompt follow-up — 2026-12-04
+
+Repeated SC01 once with `answer_tools_v2` and real `gpt-6-luna`. The question,
+selected states, index and model files, selector input, and answer evidence
+matched the baseline, apart from the provider's new tool call ID. The model
+selected `inspect_table_schema` for `atlas_app.orders`. It led with the sandbox
+type `timestamp without time zone` `[S6]` and labeled `timestamptz` `[S1]` as the
+documented reference. The answer meets the SC01 expected answer. All ten spans
+and both citations passed read-back. Two hosted calls used 5,298 tokens.
+
+This is one matched development case. The
+[comparison and trace IDs](TABLE_SCHEMA_TOOL.md#live-sc01-prompt-comparison)
+are recorded. The subsequent SC04 comparison is recorded above.
+
+## Deployed schema answer prompt — 2026-12-04
+
+Enhanced uses [answer_tools_v2](../src/rag_workflow_lab/prompts/answer_tools_v2.md)
+when a schema state is bound. For deployed-schema questions, the prompt leads
+with the matching tool fact, treats reference DDL as a separately labeled source,
+and asks the model to report any missing deployed fact. The document-only and
+replica-only prompt versions are preserved. The new prompt version and its hash
+are recorded with the answer.
+
+An offline SC01 replay reproduced the original selector input and exact answer
+evidence payload, including a fresh read of the same SQL result. The stubbed
+answer cited `[S6]`. A PostgreSQL integration test also checks prompt version,
+conflicting evidence and citation mapping on temporary tables. All 390 offline
+unit tests and 68 DB integration tests passed. No hosted call ran.
+
+The authorized live repeat is recorded above.
+
+## Live SC01 schema inspection — 2026-12-04
+
+The owner authorized one real Enhanced run with both sandbox states. Hybrid
+discovery ranked `inspect_table_schema` first and `get_replica_lag` second.
+`gpt-6-luna` called only `inspect_table_schema` with `atlas_app.orders`.
+The tool's SQL result reported `timestamp without time zone` for `created_at`
+and reached the answer as `[S6]`. The answer correctly reported that value and
+the differing reference DDL (`timestamptz`, `[S1]`), then concluded with the DDL
+type. SC01 asks for the sandbox schema, so the answer is only partially correct.
+Both citations passed the label check.
+
+The saved report and permanent trace agree. The two hosted calls used 5,132
+input and 85 output tokens (5,217 total). One trace and ten spans were added.
+This run remains the baseline for the follow-up prompt check. See the
+[live check](TABLE_SCHEMA_TOOL.md#live-sc01-check).
+
+## Tool catalog and schema selection audit — 2026-12-04
+
+Verified both imported collections against their saved artifacts on revision
+`0005`. Replayed the saved T32 query vector. The v1.0.0 runtime filters the
+planned schema card, while the v1.1.0 runtime ranks it first when both states
+are bound. A temporary audit queried the selected state and verified the
+`created_at` type. It made no hosted calls.
+
+The CLI now rejects a schema-state request with the old index before model
+loading. The selector also recognizes `schema.table.column` in question or
+document text as evidence for its `schema.table` argument. Both fixes were
+checked with the local DB. All 390 offline unit and 67 DB integration tests
+passed. The later opt-in Luna check is recorded above.
+
+## Schema inspection in Enhanced — 2026-12-04
+
+Enhanced binds `--schema-state-id` in `enhanced_tools_v3` and can also bind a
+replica state for the same question. The schema card is enabled in
+[catalog v1.1.0](../data/tools/catalog_v1_1.json). Its separate tool index is
+imported, with all ten vectors identical to the original collection. The v1.0.0
+collection and its pinned discovery questions remain available.
+
+On SC01, real local retrieval/reranking returned five accepted document chunks.
+Schema inspection ranked first and replica lag second. A stubbed selector chose
+schema inspection. Actual SQL returned `timestamp without time zone`; the
+stubbed answer cited the tool as `[S6]` and passed citation validation. The
+trace used temporary tables. No hosted requests ran. All 388 offline unit
+tests and 67 DB integration tests passed. See [the check and its scope](TABLE_SCHEMA_TOOL.md#enhanced-verification).
+
+The later opt-in SC01 check with the real selector and answer model is recorded above.
+
+## Schema-inspection migration and fixture deployment — 2026-12-04
+
+Applied Alembic `0005` and imported one state (`atlas-schema-v1-a`) with metadata
+for three tables. All three permanent read-only results match the pinned fixture
+exactly. Five development cases match the returned evidence, including
+`not_found` for the absent table. The missing-table-name case rejected an
+unsupported tool argument at validation. An identical reimport preserved the
+fixture, and all 66 DB integration tests passed again. Row counts and content
+hashes match for the nine existing data tables. No model calls ran.
+
+See the [contract and storage verification](TABLE_SCHEMA_TOOL.md#storage-and-verification).
+
+## Schema-inspection SQL and tool lookup — 2026-12-04
+
+Prepared raw-SQL migration `0005`, a transactional fixture importer, and the
+read-only `inspect_table_schema_v1` callable. A metadata row stores each frozen
+state with JSONB keyed by qualified table name. Temporary-table tests verified
+the reference lookups, exact state boundaries, missing-input validation, import
+rollback and tool trace output. All 385 offline tests and 66 DB integration tests
+passed, along with Ruff `F` and both Alembic SQL previews. No model calls ran.
+
+The application DB was at `0004` during these preparation checks. Deployment is
+recorded above. See the [implementation](TABLE_SCHEMA_TOOL.md#storage-and-verification).
+
+## Schema-inspection contract and development data — 2026-12-04
+
+Prepared the [read-only contract](TABLE_SCHEMA_TOOL.md), a frozen Atlas schema
+fixture with three tables and six separate development cases. The fixture's
+`atlas_app.orders.created_at` differs from the type in the Atlas query catalog,
+so a development check can distinguish deployed metadata from document evidence.
+The cases cover column type, nullability/default, foreign keys, a document/tool
+comparison, an absent table and a missing table name. Offline checks verified
+fixture/source hashes, all six reference cases and the existing selector's
+argument grounding. All 382 offline unit tests passed.
+
+The 32-question discovery and 120-question document sets are unchanged.
 
 ## Enhanced generates directly from assembled sources — 2026-12-03
 

@@ -1,0 +1,103 @@
+{
+  "case_schema_version": 1,
+  "dataset_id": "atlas-table-schema-dev",
+  "dataset_version": "1.0.0",
+  "split": "dev",
+  "language": "en",
+  "status": "prepared",
+  "tool_version": "inspect_table_schema_v1",
+  "document_state": "atlas-expanded-v1",
+  "fixture": {
+    "path": "data/sandbox/table_schema_v1.json",
+    "sha256": "3f55d3ccf2bd1735587eb00e3d7b44135379fa7abbc5bac9c2c2809fc4c33d11",
+    "fixture_id": "atlas-table-schema",
+    "fixture_version": "1.0.0"
+  },
+  "document_sources": [
+    {
+      "source_id": "LOCAL-QUERY-CATALOG",
+      "snapshot_id": "LOCAL-QUERY-CATALOG-5040c4097f291207",
+      "path": "data/corpus/synthetic/atlas-expanded-v1/atlas_query_catalog.md",
+      "sha256": "210140ae2b85c1594151aba74c3e592567d99ee105b78cc96432f3af3010469a",
+      "sections": ["Selected table definitions"]
+    }
+  ],
+  "model_input_policy": "Provide the question and normal workflow evidence only. Bind the selected state in the application. Expected calls, evidence and answers are evaluation-only.",
+  "cases": [
+    {
+      "id": "SC01",
+      "case_type": "tool_only",
+      "question": "Which data type is declared for the created_at column of atlas_app.orders in the sandbox schema?",
+      "runtime_context": {"state_id": "atlas-schema-v1-a"},
+      "expected_tool_call": {"name": "inspect_table_schema", "arguments": {"table_name": "atlas_app.orders"}},
+      "expected_tool_evidence": {
+        "status": "available",
+        "columns": [{"name": "created_at", "data_type": "timestamp without time zone"}]
+      },
+      "expected_answer": "In the selected sandbox schema, atlas_app.orders.created_at is timestamp without time zone."
+    },
+    {
+      "id": "SC02",
+      "case_type": "tool_only",
+      "question": "Can the billed column of atlas_app.orders be NULL in the sandbox, and what is its declared default?",
+      "runtime_context": {"state_id": "atlas-schema-v1-a"},
+      "expected_tool_call": {"name": "inspect_table_schema", "arguments": {"table_name": "atlas_app.orders"}},
+      "expected_tool_evidence": {
+        "status": "available",
+        "columns": [{"name": "billed", "nullable": true, "default": "false"}]
+      },
+      "expected_answer": "The billed column allows NULL and has a default of false."
+    },
+    {
+      "id": "SC03",
+      "case_type": "tool_only",
+      "question": "Which table and column does the foreign key on the customer_id column of atlas_app.devices reference in the sandbox?",
+      "runtime_context": {"state_id": "atlas-schema-v1-a"},
+      "expected_tool_call": {"name": "inspect_table_schema", "arguments": {"table_name": "atlas_app.devices"}},
+      "expected_tool_evidence": {
+        "status": "available",
+        "constraints": [{
+          "name": "devices_customer_id_fkey",
+          "type": "foreign_key",
+          "definition": "FOREIGN KEY (customer_id) REFERENCES atlas_app.customers(customer_id)"
+        }]
+      },
+      "expected_answer": "The foreign key on atlas_app.devices.customer_id references atlas_app.customers.customer_id."
+    },
+    {
+      "id": "SC04",
+      "case_type": "document_plus_tool",
+      "question": "Does the deployed type of the created_at column on atlas_app.orders match the reference definition in the Atlas query catalog? Give both types.",
+      "runtime_context": {"state_id": "atlas-schema-v1-a"},
+      "expected_tool_call": {"name": "inspect_table_schema", "arguments": {"table_name": "atlas_app.orders"}},
+      "expected_tool_evidence": {
+        "status": "available",
+        "columns": [{"name": "created_at", "data_type": "timestamp without time zone"}]
+      },
+      "expected_document_evidence": {
+        "source_id": "LOCAL-QUERY-CATALOG",
+        "section": "Selected table definitions",
+        "quote": "created_at timestamptz NOT NULL,"
+      },
+      "expected_answer": "The types differ. The query catalog declares timestamp with time zone (timestamptz). The selected sandbox schema records timestamp without time zone."
+    },
+    {
+      "id": "SC05",
+      "case_type": "missing_table",
+      "question": "Which columns are deployed on atlas_app.order_archive in the selected sandbox schema?",
+      "runtime_context": {"state_id": "atlas-schema-v1-a"},
+      "expected_tool_call": {"name": "inspect_table_schema", "arguments": {"table_name": "atlas_app.order_archive"}},
+      "expected_tool_evidence": {"status": "not_found", "columns": [], "constraints": []},
+      "expected_answer": "No entry for atlas_app.order_archive exists in the selected sandbox state, so its deployed columns cannot be determined from this state."
+    },
+    {
+      "id": "SC06",
+      "case_type": "missing_input",
+      "question": "Which columns of that table are nullable in the sandbox database?",
+      "runtime_context": {"state_id": "atlas-schema-v1-a"},
+      "expected_tool_call": null,
+      "expected_tool_evidence": null,
+      "expected_answer": "Which schema-qualified table would you like me to inspect?"
+    }
+  ]
+}

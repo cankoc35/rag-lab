@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-12-03. Use [STATUS](STATUS.md) for the current boundary and
+**Updated:** 2026-12-04. Use [STATUS](STATUS.md) for the current boundary and
 [STATUS_HISTORY](STATUS_HISTORY.md) for dated evidence. Scaffolds are not features.
 
 ## Read first
@@ -17,13 +17,65 @@ The 2 December tool-enabled Enhanced increment is complete below; earlier dated
 records describe their original checkpoints, not current missing features.
 Refreshed on 1 December after producing and verifying local tool-card embeddings.
 The tool-reference set was then extended to 32 questions (v1.1.0); see below.
-The owner applied migration `0004`; the saved ten tool vectors are now imported
-and verified in the separate table. The application DB remains at `0004`.
+The owner applied migration `0004`; the saved ten tool vectors are imported and
+verified in the separate table. The application DB is now at `0006`.
 The longer preparation records below are historical; use this snapshot and
 the current owner decisions in PROJECT_CONTEXT when their older next-step
 wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
+
+- **Enhanced table index listing, 2026-12-04:** `enhanced_tools_v4` binds
+  `--table-index-state-id` and uses `answer_tools_v3`. The separate
+  [v1.2.0 tool collection](TABLE_INDEXES_TOOL.md#enhanced-verification) is
+  imported and verified. IX01–IX07 exercised real local tool discovery and
+  SQL with selector/answer stubs and temporary traces. The hosted check is
+  pending. 395 unit and 73 DB integration tests passed.
+
+- **Table-index deployment, 2026-12-04:** [migration `0006`](../migrations/versions/0006_create_table_index_states.py)
+  is applied. The [importer](../scripts/import_table_indexes.py) committed eight
+  index records across four table entries in `atlas-schema-v1-a`. A read-only
+  connection verified the exact records and fixture hash. All [seven development cases](../data/evaluation/dev/table_indexes_questions_v1.json)
+  passed earlier against temporary tables. The v1.2.0 registration is recorded above.
+
+- **Live SC04, 2026-12-04:** `answer_tools_v2` correctly compared the deployed
+  and documented column types using separate citations. Read-back matched the
+  exact SQL result and pinned Atlas DDL chunk. Two requests used 5,317 tokens.
+  See [the run and trace](TABLE_SCHEMA_TOOL.md#live-sc04-document-and-schema-comparison).
+
+- **Live SC01 prompt follow-up, 2026-12-04:** `answer_tools_v2` answered the
+  sandbox question correctly from `[S6]` and labeled the reference DDL `[S1]`
+  separately. The selector input and answer evidence matched the baseline
+  apart from the new tool call ID. See [paired runs and trace IDs](TABLE_SCHEMA_TOOL.md#live-sc01-prompt-comparison).
+
+- **Schema answer prompt, 2026-12-04:** a bound schema state selects
+  [answer_tools_v2](../src/rag_workflow_lab/prompts/answer_tools_v2.md). The
+  exact SC01 evidence payload and selector input matched the pinned live run
+  in an offline replay. An integration test checked the new rule, citations and
+  trace provenance with model stubs. 390 unit and 68 DB integration tests passed.
+
+- **Live SC01, 2026-12-04:** real `gpt-6-luna` chose only schema inspection and
+  used the actual SQL result. It cited both the sandbox and the conflicting
+  reference DDL, then concluded with the reference type. Treat the answer as
+  partial even though citation validation and all ten spans passed. See the
+  [live result and trace ID](TABLE_SCHEMA_TOOL.md#live-sc01-check).
+
+- **Enhanced schema inspection, 2026-12-04:** `enhanced_tools_v3` binds an
+  optional schema state and discovers the enabled card from
+  [catalog v1.1.0](../data/tools/catalog_v1_1.json). The original collection is
+  preserved. SC01 verified real local retrieval, reranking and SQL through a
+  temporary trace with stubbed selection and answer. The follow-up audit checked
+  both index versions, early CLI rejection of a planned schema card and table
+  grounding from a qualified column name. All 390 unit and 67 DB integration
+  tests passed. See [details](TABLE_SCHEMA_TOOL.md#enhanced-verification).
+
+- **Schema-inspection deployment, 2026-12-04:** the
+  [contract](TABLE_SCHEMA_TOOL.md), [fixture](../data/sandbox/table_schema_v1.json)
+  and [six dev cases](../data/evaluation/dev/table_schema_questions_v1.json)
+  cover one state with three tables. Migration `0005` and the permanent import
+  are verified. All three exact tool results match, as do the missing-table and
+  missing-argument checks. The 66 DB integration tests passed after deployment.
+  The later v1.1.0 registration is recorded above.
 
 - **Enhanced runtime, 2026-12-03:** the default is `threshold`. Tool-enabled
   `enhanced_tools_v2` proceeds directly from assembled sources to answer
@@ -400,19 +452,21 @@ package historical.
 
 Mixed-evidence, naturally rejected-document/tool-only and NULL/no-row live Luna
 checks and independent DB read-back are complete. Do not repeat paid checks merely
-to resume. Next proposed small increment: define `inspect_table_schema`'s contract,
-frozen synthetic fixture and separate dev cases. Keep the card planned; SQL/tool
-implementation, migrations/import and enabling/re-indexing follow separately.
+to resume. The matched SC01 repeat and the SC04 document-plus-tool check are
+complete. The index tool is deployed and passes model-stub checks in Enhanced.
+The next live increment is an owner-authorized IX04 run checking Luna's
+two-tool selection and answer. See the [command](COMMANDS.md#table-index-listing-via-enhanced).
 Broader live answer quality is not established. The owner resolved document-search overlap and gate placement:
 do not reopen these as unanswered design questions. Keep the old 32-question
 diagnostic and document-only controls unchanged. Do not re-embed/re-import or
 repeat the 120-question Qwen benchmark merely to resume. Concurrency, dependent
-planning, remaining eight tools and the all-tools-present selector comparison
+planning, remaining six tools and the all-tools-present selector comparison
 remain later work. The chosen development cutoff does not freeze a thesis policy.
 
 `answer_question(connection, embedder, client, generator, index_id, question,
 score_passage, *, mode, writer=None, reranker_settings=None, run_id=None,
-question_id=None, configuration=None, tool_index_id=None, replica_state_id=None)`
+question_id=None, configuration=None, tool_index_id=None, replica_state_id=None,
+schema_state_id=None, table_index_state_id=None)`
 is a Python API, not a CLI. In document-only combined mode it makes
 zero hosted calls on gate rejection, one checker call on evidence rejection,
 and two calls on sufficient evidence. `generation=None` means no answer call.

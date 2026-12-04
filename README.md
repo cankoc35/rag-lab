@@ -57,12 +57,13 @@ count and broader DB-tool contracts remain open.
 The implemented extension uses **hybrid tool retrieval with at most three
 additional candidates**, followed by one Luna selection/argument pass and Python execution.
 Document context remains five chunks. Tool retrieval will be evaluated separately.
-A [ten-card catalog](data/tools/catalog_v1.json) (two enabled, eight planned) and
-32 tool-retrieval references are prepared (dataset v1.1.0). The
+A [ten-card runtime catalog](data/tools/catalog_v1_2.json) has four enabled
+capabilities, including the fixed document search. The original catalog is
+pinned by the 32 tool-retrieval references. The
 [local embedding script](scripts/embed_tool_catalog.py) has produced ten pinned
-Nomic 768-dimensional vectors. Migration
-[0004](migrations/versions/0004_create_tool_embeddings.py) is applied and the
-separate `tool_embeddings` table contains all ten saved vectors. The
+Nomic 768-dimensional vectors per catalog version. Migration
+[0004](migrations/versions/0004_create_tool_embeddings.py) stores versioned
+collections in `tool_embeddings`. The
 [importer](scripts/import_tool_embeddings.py) validates catalog/input/model
 provenance and commits atomically; identical repeats preserve content.
 [Import commands](docs/COMMANDS.md#import-tool-embeddings) are available.
@@ -71,7 +72,7 @@ enabled candidates. The all-ten-card 32-question diagnostic finds the full
 required set in the top three for 28/30 tool-required questions with RRF,
 versus 27/30 dense and 26/30 full-text; two no-tool cases are separate.
 These are development discovery scores. Bounded selection/execution is now
-integrated with the executable replica-lag tool; eight planned capabilities,
+integrated with replica lag, schema inspection and table index listing. Six planned capabilities,
 concurrency, broader answer evaluation and Agentic remain pending.
 
 The [replica-lag tool](docs/REPLICA_LAG_TOOL.md), raw-SQL importer and migration
@@ -79,6 +80,14 @@ The [replica-lag tool](docs/REPLICA_LAG_TOOL.md), raw-SQL importer and migration
 five read-only tool checks match their references. Corpus/tracing fingerprints
 are unchanged. Enhanced integration now passes model-stub/real-SQL tests;
 the document dataset is preserved.
+
+Migration `0005` is applied locally. The [table-schema inspection tool](docs/TABLE_SCHEMA_TOOL.md)
+reads verified metadata for three synthetic Atlas tables. Enhanced accepts a
+schema state through `--schema-state-id`. [Example command](docs/COMMANDS.md#schema-inspection-via-enhanced)
+
+Migration `0006` is applied locally. The [table-index fixture](docs/TABLE_INDEXES_TOOL.md)
+is loaded and verified. Enhanced binds it with `--table-index-state-id`.
+[Example command](docs/COMMANDS.md#table-index-listing-via-enhanced)
 
 The first dense diagnostic found annotated evidence in the top five for five
 of six questions. P05 showed wording sensitivity; these are development

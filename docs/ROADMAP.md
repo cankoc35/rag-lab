@@ -42,9 +42,9 @@ pass. One real Luna/replica-lag run now also passes independent DB read-back:
 naturally rejects documents at max Qwen 0.665411 and answers solely from tool
 source S1. NULL/no-row live checks now also pass: partial/insufficient decisions
 skip final generation without inventing a numeric value. All four runs pass
-independent read-back. Next proposed increment prepares the `inspect_table_schema`
-contract/fixture/dev cases. Eight tools, concurrency and dependent-call
-planning remain unimplemented.
+independent read-back. The `inspect_table_schema` contract/fixture/dev cases
+were subsequently [prepared on 4 December](TABLE_SCHEMA_TOOL.md). Eight tools,
+concurrency and dependent-call planning remain unimplemented.
 Read the latest [handoff snapshot](HANDOFF.md#resume-snapshot--2026-11-26)
 before the dated records.
 
@@ -242,9 +242,17 @@ the selected replica state in Python, validates up to three distinct calls in
 one pass, executes in selection order and checks mixed evidence afterward.
 The 0.95 gate applies only to documents and cannot stop the tool path.
 Mixed-evidence, tool-only and NULL/no-row live checks now pass. Broader answer
-evaluation remains open, with explicit paid-call opt-in. Next proposed tool
-increment prepares `inspect_table_schema`'s contract/fixture/dev cases before
-implementation. Concurrency and dependent planning remain later work.
+evaluation remains open, with explicit paid-call opt-in. The
+[schema-inspection tool](TABLE_SCHEMA_TOOL.md) is registered in Enhanced v3.
+The [live SC01 run](TABLE_SCHEMA_TOOL.md#live-sc01-check) selected the right
+tool and cited its result, then emphasized the conflicting reference DDL.
+The [matched SC01 repeat](TABLE_SCHEMA_TOOL.md#live-sc01-prompt-comparison)
+with `answer_tools_v2` answered the sandbox question correctly and labeled the
+reference separately. [SC04](TABLE_SCHEMA_TOOL.md#live-sc04-document-and-schema-comparison)
+verified a question that requests both definitions. The
+[`list_table_indexes` contract, fixture and development cases](TABLE_INDEXES_TOOL.md)
+are deployed and verified in Enhanced v4 with model stubs. A targeted hosted
+IX04 check remains pending. Concurrency and dependent planning remain later work.
 Build the [remaining proposed tools](TOOL_CATALOG.md) in tested increments.
 Exact conditions, final catalog size, budgets and grounding/retry policy remain open.
 

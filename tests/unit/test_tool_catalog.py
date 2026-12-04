@@ -30,8 +30,8 @@ class ToolCatalogTests(unittest.TestCase):
         edits = (
             lambda tools: tools[0]["input_schema"]["properties"]["query"].update(description="Changed."),
             lambda tools: tools[1].update(version="get_replica_lag_v2"),
-            lambda tools: tools[0].update(status="planned"),
-            lambda tools: tools[2].update(status="enabled"),
+            lambda tools: tools[2].update(status="enabled", version="inspect_table_schema_v2"),
+            lambda tools: tools[4].update(status="enabled"),
         )
         for number, edit in enumerate(edits):
             with self.subTest(number):
@@ -39,6 +39,23 @@ class ToolCatalogTests(unittest.TestCase):
                 edit(catalog["tools"])
                 with self.assertRaisesRegex(ValueError, "implement"):
                     validate_catalog(catalog)
+
+    def test_runtime_catalog_enables_schema_inspection_and_preserves_card_text(self):
+        active = load_catalog(ROOT / "data/tools/catalog_v1_1.json")
+        self.assertEqual(active["catalog_version"], "1.1.0")
+        self.assertEqual({tool["name"] for tool in active["tools"] if tool["status"] == "enabled"},
+                         {"search_documents", "get_replica_lag", "inspect_table_schema"})
+        self.assertEqual([card_text(tool) for tool in active["tools"]],
+                         [card_text(tool) for tool in self.catalog["tools"]])
+
+    def test_v1_2_enables_only_the_index_card_relative_to_v1_1(self):
+        previous = load_catalog(ROOT / "data/tools/catalog_v1_1.json")
+        active = load_catalog(ROOT / "data/tools/catalog_v1_2.json")
+        self.assertEqual(active["catalog_version"], "1.2.0")
+        activated = next(tool for tool in previous["tools"] if tool["name"] == "list_table_indexes")
+        self.assertEqual(activated["status"], "planned")
+        activated["status"] = "enabled"
+        self.assertEqual(active["tools"], previous["tools"])
 
     def test_rejects_loose_schemas_duplicates_and_incomplete_cards(self):
         edits = (

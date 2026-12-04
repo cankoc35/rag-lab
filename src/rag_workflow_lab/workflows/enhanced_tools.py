@@ -1,29 +1,65 @@
 """Execute bounded additional tools and assemble the answer sources."""
 
 from rag_workflow_lab.llm import build_mixed_answer_input
-from rag_workflow_lab.store import get_replica_lag_state
+from rag_workflow_lab.store import get_replica_lag_state, get_table_index_state, get_table_schema_state
 from rag_workflow_lab.tool_retrieval import TOOL_LIMIT, rank_tools
 from rag_workflow_lab.tool_selection import execute_selected_tools, select_tools
-from rag_workflow_lab.tools.database import TOOL_DEFINITION, TOOL_VERSION, make_get_replica_lag
+from rag_workflow_lab.tools import database, table_indexes, table_schema
 from rag_workflow_lab.tracing import finish_span, start_span
 
 
-WORKFLOW_VERSION = "enhanced_tools_v2"
 ANSWER_PROMPT_VERSION = "answer_tools_v1"
 
 
+def tool_workflow_version(schema_state_id: str | None, table_index_state_id: str | None = None) -> str:
+    if table_index_state_id is not None:
+        return "enhanced_tools_v4"
+    return "enhanced_tools_v2" if schema_state_id is None else "enhanced_tools_v3"
+
+
+def excluded_tools(replica_state_id: str | None, schema_state_id: str | None,
+                   table_index_state_id: str | None = None) -> tuple[str, ...]:
+    excluded = ["search_documents"]
+    if replica_state_id is None:
+        excluded.append("get_replica_lag")
+    if schema_state_id is None:
+        excluded.append("inspect_table_schema")
+    if table_index_state_id is None:
+        excluded.append("list_table_indexes")
+    return tuple(excluded)
+
+
 def prepare_tool_context(connection, embedder, client, generator, question: str, documents: dict,
-                         tool_index_id: str, replica_state_id: str, *, writer=None, trace_id=None) -> dict:
+                         tool_index_id: str, replica_state_id: str | None, *, schema_state_id: str | None = None,
+                         table_index_state_id: str | None = None, writer=None, trace_id=None) -> dict:
     """A rejected document gate empties documents only; additional tools still run."""
-    state = get_replica_lag_state(connection, replica_state_id)
-    registry = {"get_replica_lag": {"definition": TOOL_DEFINITION, "version": TOOL_VERSION,
-                                   "function": make_get_replica_lag(connection, replica_state_id),
-                                   "provenance": {"data_classification": "synthetic", **state}}}
+    registry = {}
+    if replica_state_id is not None:
+        state = get_replica_lag_state(connection, replica_state_id)
+        registry["get_replica_lag"] = {"definition": database.TOOL_DEFINITION, "version": database.TOOL_VERSION,
+                                       "function": database.make_get_replica_lag(connection, replica_state_id),
+                                       "provenance": {"data_classification": "synthetic", **state}}
+    if schema_state_id is not None:
+        state = get_table_schema_state(connection, schema_state_id)
+        registry["inspect_table_schema"] = {"definition": table_schema.TOOL_DEFINITION, "version": table_schema.TOOL_VERSION,
+                                            "function": table_schema.make_inspect_table_schema(connection, schema_state_id),
+                                            "provenance": {"data_classification": "synthetic", **state}}
+    if table_index_state_id is not None:
+        state = get_table_index_state(connection, table_index_state_id)
+        registry["list_table_indexes"] = {"definition": table_indexes.TOOL_DEFINITION, "version": table_indexes.TOOL_VERSION,
+                                          "function": table_indexes.make_list_table_indexes(connection, table_index_state_id),
+                                          "provenance": {"data_classification": "synthetic", **state}}
+    exclude = excluded_tools(replica_state_id, schema_state_id, table_index_state_id)
     inputs = {"question": question, "index_id": tool_index_id, "limit": TOOL_LIMIT,
-              "exclude_tools": ["search_documents"], "include_planned": False}
+              "exclude_tools": list(exclude), "include_planned": False}
     span_id = start_span(writer, trace_id, "retrieval", "tool_discovery", inputs) if writer is not None else None
     try:
-        ranked = rank_tools(connection, embedder, tool_index_id, question, exclude_tools=("search_documents",))
+        ranked = rank_tools(connection, embedder, tool_index_id, question, exclude_tools=exclude)
+        available = {item["tool_name"] for item in ranked["dense"]}
+        if schema_state_id is not None and "inspect_table_schema" not in available:
+            raise ValueError("The tool index has no enabled schema inspection card.")
+        if table_index_state_id is not None and "list_table_indexes" not in available:
+            raise ValueError("The tool index has no enabled table index listing card.")
         query = ranked.pop("query")
         candidates = ranked["hybrid"][:TOOL_LIMIT]
     except Exception as exc:
@@ -35,7 +71,7 @@ def prepare_tool_context(connection, embedder, client, generator, question: str,
                                             "query_input_sha256": query.input_sha256, "token_count": query.token_count})
     selection = select_tools(client, generator, question, documents["context"], candidates, registry,
                              documents["evidence_check"], writer=writer, trace_id=trace_id)
-    prepared = {**documents, "workflow_version": WORKFLOW_VERSION,
+    prepared = {**documents, "workflow_version": tool_workflow_version(schema_state_id, table_index_state_id),
                 "document_gate": documents["evidence_check"], "tool_candidates": candidates,
                 "tool_selection": selection, "tool_results": []}
     if not selection["ok"]:
