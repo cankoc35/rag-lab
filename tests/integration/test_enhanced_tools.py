@@ -86,18 +86,11 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
     def run_question(self):
         return answer_question(self.reader, self.embedder, self.client, self.generator, "fixture-documents",
                                "What replay lag is recorded for atlas-replica-01?", self.scorer,
-                               mode="threshold_sufficiency", writer=self.writer, reranker_settings=self.reranker,
+                               mode="threshold", writer=self.writer, reranker_settings=self.reranker,
                                tool_index_id="fixture-tools", replica_state_id=self.state_id)
 
-    def assessment(self, label="S1", *, unavailable=False):
-        data = {"status": "insufficient" if unavailable else "sufficient", "reason": "Recorded source check.",
-                "evidence": [] if unavailable else [{"source_label": label, "quote": '"replay_lag_seconds": 12'}],
-                "missing_information": ["A numeric replay lag is unavailable."] if unavailable else []}
-        return response(json.dumps(data))
-
     def test_rejected_documents_still_use_real_tool_and_trace_all_new_stages(self):
-        self.client.responses.create.side_effect = [response(calls=[self.call]), self.assessment(),
-                                                   response("Recorded synthetic lag is 12 seconds [S1].")]
+        self.client.responses.create.side_effect = [response(calls=[self.call]), response("Recorded synthetic lag is 12 seconds [S1].")]
         result = self.run_question()
         self.assertEqual(result["outcome"], "answered")
         self.assertEqual(result["tool_results"][0]["result"]["replay_lag_seconds"], 12)
@@ -108,10 +101,13 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         spans = {name: (status, inputs, outputs) for name, status, inputs, outputs in rows}
         self.assertEqual(sum(name == "search_documents" for name, *_ in rows), 1)
         for name in ("document_gate", "tool_discovery", "tool_selection", "tool_arguments", "get_replica_lag",
-                     "combined_evidence_check", "sufficiency_check", "answer", "answer_citations"):
+                     "answer", "answer_citations"):
             self.assertEqual(spans[name][0], "ok")
         names = [name for name, *_ in rows]
-        self.assertLess(names.index("get_replica_lag"), names.index("sufficiency_check"))
+        self.assertLess(names.index("get_replica_lag"), names.index("answer"))
+        self.assertNotIn("sufficiency_check", names)
+        self.assertNotIn("combined_evidence_check", names)
+        self.assertEqual(self.client.responses.create.call_count, 2)
         self.assertFalse(spans["document_gate"][2]["allowed"])
         self.assertEqual(spans["get_replica_lag"][1]["call_id"], "call-lag")
         self.assertEqual(spans["get_replica_lag"][2]["state_id"], self.state_id)
@@ -121,30 +117,32 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         trace = self.writer.execute("SELECT status, configuration FROM traces WHERE trace_id=%s", (result["trace_id"],)).fetchone()
         self.assertEqual(trace[0], "ok")
         self.assertTrue(trace[1]["tool_path"]["document_gate_only"])
-        self.assertEqual(trace[1]["workflow_version"], "enhanced_tools_v1")
+        self.assertEqual(trace[1]["workflow_version"], "enhanced_tools_v2")
 
     def test_passing_document_gate_combines_five_documents_with_real_tool_result(self):
         self.scorer.return_value = .95
-        self.client.responses.create.side_effect = [response(calls=[self.call]), self.assessment("S6"), response("12 seconds [S6].")]
+        self.client.responses.create.side_effect = [response(calls=[self.call]), response("12 seconds [S6].")]
         result = self.run_question()
         self.assertEqual(result["outcome"], "answered")
         self.assertEqual(len(result["context"]), 5)
         self.assertEqual([source["kind"] for source in result["sources"]], ["document"] * 5 + ["tool"])
-        checker = json.loads(self.client.responses.create.call_args_list[1].kwargs["input"])
-        self.assertEqual(checker["sources"], result["sources"])
+        answer_input = json.loads(self.client.responses.create.call_args_list[1].kwargs["input"])
+        self.assertEqual(answer_input["sources"], result["sources"])
 
-    def test_null_measurement_is_not_zero_and_abstention_is_traced_as_success(self):
+    def test_null_measurement_reaches_answer_model_with_null_preserved(self):
         self.state_id = "atlas-lag-v1-d"
-        self.client.responses.create.side_effect = [response(calls=[self.call]), self.assessment(unavailable=True)]
+        self.client.responses.create.side_effect = [response(calls=[self.call]),
+                                                   response("A numeric replay lag is unavailable [S1].")]
         result = self.run_question()
-        self.assertEqual(result["outcome"], "abstained")
+        self.assertEqual(result["answer"], "A numeric replay lag is unavailable [S1].")
         self.assertEqual(result["tool_results"][0]["result"]["status"], "unavailable")
-        self.assertIsNone(result["tool_results"][0]["result"]["replay_lag_seconds"])
+        answer_input = json.loads(self.client.responses.create.call_args.kwargs["input"])
+        tool_source = json.loads(answer_input["sources"][0]["text"])
+        self.assertIsNone(tool_source["result"]["replay_lag_seconds"])
         self.assertEqual(self.client.responses.create.call_count, 2)
-        self.assertIsNone(result["generation"])
         self.assertEqual(self.writer.execute("SELECT status FROM traces").fetchone()[0], "ok")
 
-    def test_invalid_repeat_document_call_fails_before_execution_or_joint_checker(self):
+    def test_invalid_repeat_document_call_fails_before_execution_or_answer(self):
         self.client.responses.create.return_value = response(calls=[{**self.call, "name": "search_documents"}])
         result = self.run_question()
         self.assertEqual(result["outcome"], "error")

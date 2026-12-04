@@ -25,6 +25,12 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
+- **Enhanced runtime, 2026-12-03:** the default is `threshold`. Tool-enabled
+  `enhanced_tools_v2` proceeds directly from assembled sources to answer
+  generation and citation validation. Empty sources return a fixed abstention.
+  The saved-ranking checker remains an experiment. Treat earlier v1 live runs
+  and their demo as historical. See [current flow](ENHANCED_TOOLS.md).
+
 - **Resume check (2026-12-01):** clean checkout at `e022393`. Catalog/reference
   validation passed for ten cards (two enabled/eight planned), 31 questions and
   the pinned catalog hash. A read-only DB check confirms `0003`, 175 chunks/

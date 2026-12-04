@@ -149,18 +149,19 @@ PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python
 | `--question TEXT` | Ask one raw question instead of `--question-id`/`--all`; the dataset still pins document scope, not an expected answer. |
 | `--all` | Use every question in dataset order, instead of `--question-id`; the default dataset has 120 questions. |
 | `--dataset PATH` | Optional; defaults to expanded development v1.8. |
-| `--mode MODE` | Defaults to `threshold_sufficiency`; independent `baseline`, `threshold` and `sufficiency` controls remain available. |
-| `--tool-index-id ID` | Enable additional-tool discovery together with `--replica-state-id`; requires `threshold_sufficiency`. |
+| `--mode MODE` | Defaults to `threshold` (0.95). Use `baseline` for document-only generation without the gate. |
+| `--tool-index-id ID` | Enable additional-tool discovery together with `--replica-state-id`; requires `threshold`. |
 | `--replica-state-id ID` | Bind a frozen synthetic state for tool execution; requires `--tool-index-id`. |
 | `--call-api` | Required for execution; allows hosted requests and DB trace writes. |
 | `--help` | Print usage without DB, model or API access. |
 
 Without the paired tool/state flags, the document-only path is dense/full-text
 → RRF top 20 → Qwen4B top five → maximum
-score gate at 0.95 → Luna sufficiency/source-quote checks → `answer_v1`.
-A gate rejection makes zero hosted requests; a checker rejection makes one;
-accepted context followed by generation makes two. `--all` can therefore make
-up to **240 hosted requests**, plus local reranking. `--offline` blocks dependency
+score gate at 0.95 → `answer_v1` and citation validation.
+An empty accepted context returns a fixed message. Generation makes one hosted
+request, so `--all` can make up to **120 hosted requests**, plus local reranking.
+The earlier sufficiency modes are available in the [saved-ranking experiments](#compare-evidence-policies-on-saved-rankings).
+`--offline` blocks dependency
 downloads, not the API; all model loading uses cached files only.
 
 Nomic/Qwen, reader, writer and API client are reused for the batch. The terminal
@@ -172,7 +173,7 @@ and a sanitized failure record. An exception may have `trace_id=null`; inspect
 DB traces using the report's `run_id` and question ID.
 
 JSON goes to `outputs/answers/enhanced-<timestamp>.json`, with question outcomes,
-context/sources, checker/answer responses and usage, separate model-load times,
+context/sources, answer responses and usage, separate model-load times,
 dataset/index/source pins, model-file/config/code/lock hashes and package versions.
 The stdout summary separates `answered`, `abstained` and `error`; these describe
 execution, not correctness. Completed answers now run `citation_labels_v1`:
@@ -191,12 +192,12 @@ read-back. See [STATUS](STATUS.md#enhanced-runner-and-live-check--2026-11-26).
 
 ### Tool-enabled Enhanced RAG
 
-Both resource flags enable `enhanced_tools_v1`. Document search runs once;
+Both resource flags enable `enhanced_tools_v2`. Document search runs once;
 0.95 applies only to its context. Rejected documents do not prevent tool calls.
 Additional-tool discovery excludes `search_documents` before SQL limits. One
-Luna selection pass chooses validated calls; joint sufficiency then checks
-accepted documents plus actual tool results. Currently only `get_replica_lag`
-is available additionally. [Flow and verification](ENHANCED_TOOLS.md).
+Luna selection pass chooses validated calls. Accepted documents and actual tool
+results go directly to answer generation. Empty sources return a fixed message.
+Currently only `get_replica_lag` is available additionally. [Flow and verification](ENHANCED_TOOLS.md).
 
 ```sh
 PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python 3.11 scripts/run_enhanced_rag.py \
@@ -208,18 +209,17 @@ PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python
 ```
 
 State `atlas-lag-v1-b` is frozen synthetic data recording 12 seconds, not a live
-production measurement. This command completed once with real Luna on 2 December;
+production measurement. On 2 December, the previous workflow version ran this question with real Luna;
 selection, actual SQL, sufficient assessment, cited answer and DB traces passed
 [independent read-back](ENHANCED_TOOLS.md#first-live-check--2026-12-02). Rerunning can make
-up to **three paid requests per question** and writes public DB traces.
+up to **two paid requests per question** in the current version and writes DB traces.
 `--offline` prevents dependency downloads, not hosted requests.
 
 Reports use `outputs/answers/enhanced-tools-<timestamp>.json` and preserve the
 workflow version, document gate, candidates, native selector request/response,
-actual tool results/provenance, mixed sources, joint assessment and generation.
+actual tool results/provenance, mixed sources and generation.
 Calls execute once per selected tool in selection order; concurrency and dependent
-planning remain future work. The historical document-only controls stay available
-by omitting both tool/state flags.
+planning remain future work. Omit both tool/state flags for the document-only path.
 
 For the verified tool-only scenario, keep the same state/indexes and replace
 the command's `--question` value with:
@@ -236,8 +236,9 @@ Rerunning still makes paid requests and writes new traces.
 
 The same field-lookup question was also verified with
 `--replica-state-id atlas-lag-v1-d` (NULL lag) and `atlas-lag-v1-e` (no row).
-Each uses selection/checker calls, then abstains without generation. The normal
-abstention is an `ok` execution outcome. Details/reports are in the
+Those v1 runs abstained after the checker. In v2, returned NULL or missing-record
+results reach the answer prompt, which instructs the model to report insufficient
+evidence when necessary. Details of the earlier runs are in the
 [NULL/no-row checks](ENHANCED_TOOLS.md#live-nullno-row-checks--2026-12-02).
 These calls are already complete; rerun only for an explicit new paid check.
 

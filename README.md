@@ -25,26 +25,19 @@ The [November materials](docs/presentations/2026-11-23/README.md) remain histori
 | Corpus | Fourteen expanded sources/151 chunks imported and embedded; earlier Atlas controls preserved | Sandbox fixtures |
 | Embeddings / DB | 18 snapshots, 175 chunks; four document indexes/224 vectors, plus ten tool vectors in a separate collection | Remaining sandbox fixtures |
 | Retrieval | Dense/full-text/RRF and selected Qwen4B checked on 120 development questions; traced Enhanced runner checked end-to-end on P07/P30/P19 | Broader answer evaluation and fixed tools |
-| Evidence checks | Document-only controls preserved; tool-enabled path uses document-only 0.95 gate and joint document/tool sufficiency | Broader live evaluation |
+| Evidence checks | 0.95 document gate, direct generation from assembled sources, and citation-label validation | Broader live evaluation |
 | Tracing | Applied `0002`; document/tool discovery, native selection, execution, evidence/LLM/validation spans | Router instrumentation and broader reporting |
 | Generation | Simple/Enhanced share versioned citation-label validation; prior live P07/P30/P19 results preserved | Semantic grounding, broader evaluation and fixed tools |
 | Evaluation | Version 1.8.0: same 100 answerable + 20 unanswerable; twelve annotation corrections and common offline rescoring | Further relevance review; held-out set and final protocol |
 
-The [tool-enabled Enhanced path](docs/ENHANCED_TOOLS.md), approved on 2 December,
-applies **0.95 only to documents**. Rejected documents do not block tools.
-Document search runs once, Luna selects additional enabled tools once, Python
-validates/executes calls, then sufficiency checks accepted documents and actual
-tool results together. Tool-only answers are supported. This is implemented with
-offline/temporary-table DB checks and one real Luna run: the replica-lag tool
-returned 12 seconds, joint sufficiency passed and the answer cited its S6 source.
-The subsequent [tool-only live check](docs/ENHANCED_TOOLS.md#live-tool-only-check--2026-12-02)
-naturally rejected documents at max Qwen 0.665411, then answered from actual
-tool source S1 alone. Two [NULL/no-row follow-ups](docs/ENHANCED_TOOLS.md#live-nullno-row-checks--2026-12-02)
-also pass: partial/insufficient assessments produce normal abstentions, skipping
-generation without inventing a numeric value. The cutoff/settings are unchanged.
-Broader evaluation remains pending.
-Historical document-only `threshold_sufficiency` and independent controls remain
-available. Their earlier P07/P30/P19 live check and reports are preserved.
+The [tool-enabled Enhanced path](docs/ENHANCED_TOOLS.md) applies **0.95 only to
+documents**. Document search runs once and tool discovery continues even when
+the document gate rejects all chunks. One Luna call selects tools and Python
+validates and executes them. The answer model then receives accepted chunks and
+actual tool results. Empty sources return a fixed reply. The separate sufficiency
+call was removed from the runtime. Earlier live results and the [saved-ranking
+evidence experiments](docs/COMMANDS.md#compare-evidence-policies-on-saved-rankings)
+remain available.
 
 Simple and Enhanced now check completed answers with
 [`citation_labels_v1`](src/rag_workflow_lab/validation.py). Unknown source labels
@@ -54,7 +47,7 @@ factual support and citation completeness remain separate evaluation tasks.
 
 Enhanced now calls [`search_documents`](src/rag_workflow_lab/tools/retrieval.py)
 through a query-only interface, with the index and models bound by the application.
-Its hybrid/RRF/Qwen top-five retrieval is unchanged; the gate/checker stay outside
+Its hybrid/RRF/Qwen top-five retrieval is unchanged; the document gate stays outside
 the tool. Python selects this document call; Luna can select additional enabled
 tools in the bounded Enhanced extension. Agentic registration remains pending.
 The owner requests **six to ten shared tools**. The
@@ -440,18 +433,18 @@ PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python
   --question-id P07 --call-api
 ```
 
-Without tool/state flags, this is the document-only 0.95 gate → Luna sufficiency → answer path on
+Without tool/state flags, this is the document-only 0.95 gate → answer path on
 expanded development v1.8. Repeat `--question-id` for a small batch; `--all`
-selects all 120 questions and can make up to 240 hosted requests. Models load
+selects all 120 questions and can make up to 120 hosted requests. Models load
 once and all stages are traced. Progress appears during loading/reranking;
 normal abstentions continue, while operational errors stop with a partial
 report under `outputs/answers/`. Dataset/index compatibility is checked before
 models or clients are loaded. See [options](docs/COMMANDS.md#enhanced-rag).
 Use paired `--tool-index-id`/`--replica-state-id` for the implemented
 [tool-enabled path](docs/COMMANDS.md#tool-enabled-enhanced-rag), including raw
-`--question` input. Its document gate never stops tools; joint sufficiency follows
-actual results. Mixed-evidence/tool-only live runs and independent trace read-back now pass;
-broader answer evaluation remains pending.
+`--question` input. The tool-enabled path makes up to two hosted requests per
+question, one for tool selection and one for the answer. Broader answer
+evaluation remains pending.
 
 ## Run Simple RAG
 

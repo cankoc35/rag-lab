@@ -1,6 +1,5 @@
-"""Bounded additional tools followed by one joint document/tool sufficiency check."""
+"""Execute bounded additional tools and assemble the answer sources."""
 
-from rag_workflow_lab.evidence import MIXED_PROMPT_VERSION, QUOTE_CHECK_VERSION, assess_mixed_evidence
 from rag_workflow_lab.llm import build_mixed_answer_input
 from rag_workflow_lab.store import get_replica_lag_state
 from rag_workflow_lab.tool_retrieval import TOOL_LIMIT, rank_tools
@@ -9,7 +8,7 @@ from rag_workflow_lab.tools.database import TOOL_DEFINITION, TOOL_VERSION, make_
 from rag_workflow_lab.tracing import finish_span, start_span
 
 
-WORKFLOW_VERSION = "enhanced_tools_v1"
+WORKFLOW_VERSION = "enhanced_tools_v2"
 ANSWER_PROMPT_VERSION = "answer_tools_v1"
 
 
@@ -40,23 +39,7 @@ def prepare_tool_context(connection, embedder, client, generator, question: str,
                 "document_gate": documents["evidence_check"], "tool_candidates": candidates,
                 "tool_selection": selection, "tool_results": []}
     if not selection["ok"]:
-        return {**prepared, "context": [], "evidence_check": {"allowed": False, "decision": "error",
-                                                              "error": selection["error"]}}
+        return prepared
     results = execute_selected_tools(selection, registry, writer=writer, trace_id=trace_id)
     prompt, sources = build_mixed_answer_input(question, documents["context"], results)
-    inputs = {"question": question, "source_labels": [source["label"] for source in sources],
-              "document_gate": prepared["document_gate"], "prompt_version": MIXED_PROMPT_VERSION,
-              "quote_validation": QUOTE_CHECK_VERSION}
-    span_id = start_span(writer, trace_id, "validation", "combined_evidence_check", inputs) if writer is not None else None
-    try:
-        check = assess_mixed_evidence(question, sources, client=client, generator=generator,
-                                      writer=writer, trace_id=trace_id, parent_span_id=span_id)
-    except Exception as exc:
-        if writer is not None:
-            finish_span(writer, span_id, error={"type": type(exc).__name__, "message": "Joint evidence check failed."})
-        raise
-    if writer is not None:
-        error = {"type": "EvidenceCheckError", "message": "Joint evidence check failed validation."} if check["decision"] == "error" else None
-        finish_span(writer, span_id, outputs=check, error=error)
-    return {**prepared, "context": documents["context"] if check["allowed"] else [],
-            "tool_results": results, "evidence_sources": sources, "answer_prompt": prompt, "evidence_check": check}
+    return {**prepared, "tool_results": results, "evidence_sources": sources, "answer_prompt": prompt}

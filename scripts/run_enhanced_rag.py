@@ -25,11 +25,10 @@ import tomllib
 from rag_workflow_lab.config import load_database_settings, load_settings
 from rag_workflow_lab.embeddings import NomicEmbedder, file_sha256
 from rag_workflow_lab.evaluation.dataset import select_questions
-from rag_workflow_lab.evidence import MODES
 from rag_workflow_lab.store import get_embedding_index, get_replica_lag_state, get_tool_embedding_index
 from rag_workflow_lab.tool_retrieval import validate_tool_index
 from rag_workflow_lab.workflows.enhanced_tools import WORKFLOW_VERSION
-from rag_workflow_lab.workflows.enhanced import answer_question
+from rag_workflow_lab.workflows.enhanced import RUNTIME_MODES, answer_question
 from scripts.check_document_questions import validate
 from scripts.check_retrieval import validate_index_scope
 from scripts.reranker_smoke import TOKENIZER_FILES, WEIGHT_FILES, score
@@ -96,16 +95,16 @@ def main(argv=None) -> int:
     selection = parser.add_mutually_exclusive_group(required=True)
     selection.add_argument("--question-id", action="append", help="Run a question, for example P07; repeat for a small batch.")
     selection.add_argument("--question", help="Ask one raw question; the dataset still pins document/index scope.")
-    selection.add_argument("--all", action="store_true", help="Run every question; tool-enabled mode can make three hosted calls per question.")
-    parser.add_argument("--mode", choices=MODES, default="threshold_sufficiency", help="Evidence policy; default: threshold_sufficiency.")
+    selection.add_argument("--all", action="store_true", help="Run every question; tool-enabled mode can make two hosted calls per question.")
+    parser.add_argument("--mode", choices=RUNTIME_MODES, default="threshold", help="Document policy; default: threshold.")
     parser.add_argument("--tool-index-id", help="Enable the mixed-evidence path using this tool collection.")
     parser.add_argument("--replica-state-id", help="Frozen replica observation state; required with --tool-index-id.")
     parser.add_argument("--call-api", action="store_true", help="Allow hosted requests and DB trace writes.")
     args = parser.parse_args(argv)
     if (args.tool_index_id is None) != (args.replica_state_id is None):
         parser.error("Provide --tool-index-id and --replica-state-id together.")
-    if args.tool_index_id is not None and args.mode != "threshold_sufficiency":
-        parser.error("Tool-enabled Enhanced requires --mode threshold_sufficiency.")
+    if args.tool_index_id is not None and args.mode != "threshold":
+        parser.error("Tool-enabled Enhanced requires --mode threshold.")
     if args.question is not None and not args.question.strip():
         parser.error("--question must be nonempty.")
     if not args.call_api:
@@ -159,11 +158,9 @@ def main(argv=None) -> int:
                 "src/rag_workflow_lab/validation.py",
                 "src/rag_workflow_lab/tools/retrieval.py",
                 "src/rag_workflow_lab/workflows/enhanced.py", "src/rag_workflow_lab/prompts/answer_v1.md",
-                "src/rag_workflow_lab/prompts/sufficiency_v1.md",
                 "src/rag_workflow_lab/workflows/enhanced_tools.py", "src/rag_workflow_lab/tool_selection.py",
                 "src/rag_workflow_lab/tool_retrieval.py", "src/rag_workflow_lab/tools/database.py",
                 "src/rag_workflow_lab/prompts/tool_selection_v1.md",
-                "src/rag_workflow_lab/prompts/sufficiency_tools_v1.md",
                 "src/rag_workflow_lab/prompts/answer_tools_v1.md",
             )},
         }

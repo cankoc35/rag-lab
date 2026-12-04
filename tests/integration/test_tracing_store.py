@@ -110,15 +110,8 @@ class TracingStoreTests(unittest.TestCase):
                     "token_count": 20, "text": f"Whole block {n}. The limit is 5 seconds.",
                     "metadata": {"heading_path": ["Policy"]}, "rrf_score": .03,
                     "dense_rank": n, "full_text_rank": n, "text_score": .1} for n in range(1, 7)]
-        for case in ("sufficient", "insufficient", "invalid", "incomplete_answer", "invalid_citation", "gate_reject"):
+        for case in ("answered", "incomplete_answer", "invalid_citation", "gate_reject"):
             with self.subTest(case=case):
-                status = "insufficient" if case == "insufficient" else "sufficient"
-                assessment = {"status": status, "reason": "Fixture judgment.",
-                              "evidence": [{"source_label": "S1", "quote": "The limit is 5 seconds."}],
-                              "missing_information": ["Another fact is missing."] if status == "insufficient" else []}
-                checker = SimpleNamespace(id="check", model="fixture", status="completed", usage=None,
-                                           output_text="not JSON" if case == "invalid" else json.dumps(assessment),
-                                           incomplete_details=None)
                 usage = Mock()
                 usage.model_dump.return_value = {"input_tokens": 30, "output_tokens": 10}
                 answer = SimpleNamespace(id="answer", model="fixture", usage=usage,
@@ -126,11 +119,11 @@ class TracingStoreTests(unittest.TestCase):
                                           status="incomplete" if case == "incomplete_answer" else "completed",
                                           incomplete_details=None)
                 client = Mock()
-                client.responses.create.side_effect = [checker, answer]
+                client.responses.create.side_effect = [answer]
                 with patch("rag_workflow_lab.tracing.retrieve_hybrid", return_value=matches):
                     result = answer_enhanced(object(), embedder, client, GeneratorSettings("fixture"), "index",
                                              "Raw question?", Mock(return_value=.94 if case == "gate_reject" else .99),
-                                             mode="threshold_sufficiency", writer=self.writer,
+                                             mode="threshold", writer=self.writer,
                                              reranker_settings=reranker, run_id="batch", question_id="P01")
                 with self.writer.cursor() as cursor:
                     cursor.execute("SELECT workflow, status, final_answer, configuration FROM traces WHERE trace_id=%s",
@@ -151,28 +144,21 @@ class TracingStoreTests(unittest.TestCase):
                 self.assertEqual(len(spans["hybrid_retrieval"][5]["chunks"]), 6)
                 self.assertEqual(len(spans["rerank"][5]["ranking"]), 6)
                 self.assertTrue(all(row[8] and row[7] is None for row in spans.values()))
+                self.assertNotIn("sufficiency_check", spans)
                 if case == "gate_reject":
                     self.assertEqual(len(spans), 4)
-                    self.assertFalse(spans["evidence_check"][5]["checker_called"])
+                    self.assertEqual(spans["document_gate"][5]["decision"], "score_reject")
                     client.responses.create.assert_not_called()
                     continue
-                check = spans["sufficiency_check"]
-                self.assertEqual(check[1], spans["evidence_check"][0])
-                self.assertEqual(check[5]["answer"], checker.output_text)
-                self.assertEqual(len(json.loads(check[4]["prompt"])["sources"]), 5)
-                if case in ("sufficient", "incomplete_answer", "invalid_citation"):
-                    self.assertEqual(len(spans), 6 if case == "incomplete_answer" else 7)
-                    self.assertEqual(spans["answer"][6], usage.model_dump.return_value)
-                    self.assertEqual(spans["answer"][3], "error" if case == "incomplete_answer" else "ok")
-                    self.assertEqual(client.responses.create.call_count, 2)
-                    if case != "incomplete_answer":
-                        self.assertEqual(spans["answer_citations"][5], result["citation_validation"])
-                        self.assertEqual(spans["answer_citations"][3], "error" if case == "invalid_citation" else "ok")
-                        self.assertIsNone(spans["answer_citations"][6])
-                else:
-                    self.assertEqual(len(spans), 5)
-                    self.assertEqual(spans["evidence_check"][3], "error" if case == "invalid" else "ok")
-                    client.responses.create.assert_called_once()
+                self.assertEqual(len(spans), 5 if case == "incomplete_answer" else 6)
+                self.assertEqual(len(json.loads(spans["answer"][4]["prompt"])["sources"]), 5)
+                self.assertEqual(spans["answer"][6], usage.model_dump.return_value)
+                self.assertEqual(spans["answer"][3], "error" if case == "incomplete_answer" else "ok")
+                client.responses.create.assert_called_once()
+                if case != "incomplete_answer":
+                    self.assertEqual(spans["answer_citations"][5], result["citation_validation"])
+                    self.assertEqual(spans["answer_citations"][3], "error" if case == "invalid_citation" else "ok")
+                    self.assertIsNone(spans["answer_citations"][6])
 
     def test_llm_only_persists_one_llm_span_with_no_source_context(self):
         for status in ("completed", "incomplete"):

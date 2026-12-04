@@ -7,7 +7,12 @@ The owner rejected MLflow on 2026-11-16. Project-owned PostgreSQL tracing is
 the new direction. Its [code and migration](TRACING_PLAN.md) were subsequently
 applied on the owner's instruction and verified with one real P04 query.
 
-**Current position, 2026-12-02:** the 120-question Qwen4B evaluation is verified
+**Runtime update, 2026-12-03:** Enhanced generates directly from assembled
+sources and keeps the 0.95 document gate. The separate sufficiency call was
+removed from runtime. Compare answer quality and abstention on identical
+evidence before freezing the thesis protocol.
+
+**Previous checkpoint, 2026-12-02:** the 120-question Qwen4B evaluation is verified
 and the owner selected 4B with its latency accepted. The live RRF top-20 →
 Qwen4B → initial top-5 path passed a real P05 check with exact saved-order/score
 parity. Three explicit evidence policies and an Enhanced context hook are now

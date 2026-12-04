@@ -13,7 +13,6 @@ from rag_workflow_lab.tracing import generate_with_trace
 MODES = ("baseline", "threshold", "sufficiency", "threshold_sufficiency")
 THRESHOLD = 0.95
 PROMPT_VERSION = "sufficiency_v1"
-MIXED_PROMPT_VERSION = "sufficiency_tools_v1"
 QUOTE_CHECK_VERSION = "source_span_v2"
 SCHEMA = {
     "type": "object", "additionalProperties": False,
@@ -127,21 +126,9 @@ def assess_evidence(question: str, matches: list[dict], *, mode: str,
                            writer, trace_id, parent_span_id)
 
 
-def assess_mixed_evidence(question: str, sources: list[dict], *, client, generator,
-                          writer=None, trace_id=None, parent_span_id=None) -> dict:
-    """Check accepted documents and returned tool evidence together; no score gate here."""
-    result = {"mode": "mixed_sufficiency", "allowed": False, "decision": "no_evidence", "checker_called": False}
-    if not sources:
-        return result
-    if client is None or generator is None:
-        raise ValueError("Sufficiency mode requires a caller-owned client and generator settings.")
-    return _assess_sources(question, sources, result, client, generator, MIXED_PROMPT_VERSION,
-                           writer, trace_id, parent_span_id)
-
-
 def _assess_sources(question, sources, result, client, generator, prompt_version, writer,
                     trace_id, parent_span_id) -> dict:
-    """Share model-call and literal-quote validation across document/mixed evidence."""
+    """Call the checker and validate quotes for the saved-ranking experiment."""
     instructions = files("rag_workflow_lab").joinpath(f"prompts/{prompt_version}.md").read_text(encoding="utf-8")
     prompt = json.dumps({"question": question, "sources": sources}, ensure_ascii=False, indent=2)
     if "checker_called" in result:

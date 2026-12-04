@@ -13,6 +13,22 @@ checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
 
+## Enhanced generates directly from assembled sources — 2026-12-03
+
+The owner removed E9 from Enhanced runtime. The 0.95 gate still controls
+document context. Tool-enabled `enhanced_tools_v2` assembles accepted chunks
+and tool results, then calls `gpt-6-luna` directly. Empty sources return a fixed
+abstention. When sources are incomplete or a tool result is unavailable, the
+answer prompt handles missing facts. Citation validation follows completed
+answers. The live runner defaults to `threshold`. Document-only `baseline` and
+the saved-ranking checker experiments remain available.
+
+The diagram shows E8 feeding generation and labels the response as an output.
+The supervisor briefing and notes reflect v2. The recorded v1 demo remains
+historical. Offline unit tests (382) and DB integration tests (62) passed.
+Broader live answer-quality comparison is pending. The next tool increment
+remains the schema-inspection contract and fixture.
+
 ## Enhanced terminal answer output — 2026-12-03
 
 The P07 run completed and saved a cited answer, but the terminal showed only

@@ -71,7 +71,7 @@ class EnhancedRunnerTests(unittest.TestCase):
         summary, report = self.read_report()
         self.assertEqual((summary["processed"], summary["answered"], summary["abstained"], summary["error"]), (3, 3, 0, 0))
         self.assertEqual(report["report_type"], "enhanced_answers")
-        self.assertEqual(report["mode"], "threshold_sufficiency")
+        self.assertEqual(report["mode"], "threshold")
         self.assertEqual(report["requested_questions"], 3)
         self.assertFalse(report["batch_stopped_on_error"])
         self.assertEqual([q["question_id"] for q in report["questions"]], ["P07", "P19", "P05"])
@@ -96,12 +96,12 @@ class EnhancedRunnerTests(unittest.TestCase):
         self.assertNotIn("fixture-secret", self.stdout.getvalue() + self.stderr.getvalue())
 
     def test_single_selection_and_independent_mode_are_forwarded(self):
-        self.assertEqual(self.run_cli("--question-id", "P19", "--mode", "sufficiency"), 0)
+        self.assertEqual(self.run_cli("--question-id", "P19", "--mode", "baseline"), 0)
         _, report = self.read_report()
         self.assertIn(f"P19: {report['questions'][0]['answer']}", self.stderr.getvalue())
         self.answer.assert_called_once()
         self.assertEqual(self.answer.call_args.args[5], "Raw P19?")
-        self.assertEqual(self.answer.call_args.kwargs["mode"], "sufficiency")
+        self.assertEqual(self.answer.call_args.kwargs["mode"], "baseline")
         self.scope.assert_called_once_with(self.reader, "index", json.loads(self.dataset.read_text()))
 
     def test_small_batch_reuses_models_and_preserves_explicit_question_order(self):
@@ -201,7 +201,7 @@ class EnhancedRunnerTests(unittest.TestCase):
         self.assertEqual(code, 0)
         _, report = self.read_report()
         self.assertEqual(report["report_type"], "enhanced_tool_answers")
-        self.assertEqual(report["workflow_version"], "enhanced_tools_v1")
+        self.assertEqual(report["workflow_version"], "enhanced_tools_v2")
         self.assertIn("dataset provides document scope only", report["question_source"])
         self.assertEqual(report["questions"][0]["question_id"], "custom")
         self.assertEqual(self.answer.call_args.kwargs["tool_index_id"], "tools-index")
