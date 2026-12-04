@@ -233,6 +233,16 @@ def get_tool_embedding_index(connection, index_id: str) -> dict:
     return rows[0]
 
 
+def tool_is_enabled(connection, index_id: str, tool_name: str) -> bool:
+    """Check runtime eligibility in the selected collection without model inference."""
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT EXISTS (SELECT 1 FROM tool_embeddings
+                           WHERE index_id = %s AND tool_name = %s AND status = 'enabled')
+        """, (index_id, tool_name))
+        return cursor.fetchone()[0]
+
+
 def search_tools_dense(connection, index_id: str, query_vector: tuple[float, ...],
                        limit: int = 10, *, include_planned: bool = False, exclude_tools: tuple[str, ...] = ()) -> list[dict]:
     """Read cosine-ranked tool cards; planned descriptions require explicit opt-in."""
@@ -414,3 +424,117 @@ def get_replica_lag_observation(connection, state_id: str, replica_id: str) -> d
     return {"state_id": state_id, "replica_id": replica_id, "status": status,
             "observation_id": observation_id, "replay_lag_seconds": value,
             "observed_at": observed_at.astimezone(timezone.utc).isoformat().replace("+00:00", "Z") if observed_at else None}
+
+
+def save_table_schema_fixture(connection, fixture: dict, fixture_sha256: str) -> None:
+    """Save complete states immutably in the caller's transaction."""
+    from psycopg.types.json import Jsonb
+
+    with connection.cursor() as cursor:
+        for state in fixture["states"]:
+            tables = {
+                table["table_name"]: {
+                    "columns": table["columns"],
+                    "constraints": sorted(table["constraints"], key=lambda constraint: constraint["name"]),
+                }
+                for table in state["tables"]
+            }
+            cursor.execute("""
+                INSERT INTO table_schema_states
+                    (state_id, fixture_id, fixture_version, fixture_sha256, document_state, tables)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                ON CONFLICT (state_id) DO UPDATE SET state_id = EXCLUDED.state_id
+                WHERE (table_schema_states.fixture_id, table_schema_states.fixture_version,
+                       table_schema_states.fixture_sha256, table_schema_states.document_state,
+                       table_schema_states.tables)
+                    = (EXCLUDED.fixture_id, EXCLUDED.fixture_version, EXCLUDED.fixture_sha256,
+                       EXCLUDED.document_state, EXCLUDED.tables)
+            """, (state["state_id"], fixture["fixture_id"], fixture["fixture_version"],
+                  fixture_sha256, fixture["document_state"], Jsonb(tables)))
+            if cursor.rowcount != 1:
+                raise ValueError(f"Stored table schema state differs: {state['state_id']}")
+
+
+def get_table_schema_state(connection, state_id: str) -> dict:
+    """Return provenance for the application-selected schema state."""
+    from psycopg.rows import dict_row
+
+    with connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute("""
+            SELECT state_id, fixture_id, fixture_version, fixture_sha256, document_state
+            FROM table_schema_states WHERE state_id = %s
+        """, (state_id,))
+        state = cursor.fetchone()
+    if state is None:
+        raise ValueError("Unknown table schema state.")
+    return state
+
+
+def get_table_schema(connection, state_id: str, table_name: str) -> dict:
+    """Return the one table's metadata from the selected frozen state."""
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT tables -> %s::text FROM table_schema_states WHERE state_id = %s
+        """, (table_name, state_id))
+        row = cursor.fetchone()
+    if row is None:
+        raise ValueError("Unknown table schema state.")
+    table = row[0]
+    result = {"state_id": state_id, "table_name": table_name}
+    if table is None:
+        return {**result, "status": "not_found", "columns": [], "constraints": []}
+    return {**result, "status": "available", **table}
+
+
+def save_table_indexes_fixture(connection, fixture: dict, fixture_sha256: str) -> None:
+    """Save each frozen index state atomically in the caller's transaction."""
+    from psycopg.types.json import Jsonb
+
+    with connection.cursor() as cursor:
+        for state in fixture["states"]:
+            tables = {table["table_name"]: sorted(table["indexes"], key=lambda index: index["name"])
+                      for table in state["tables"]}
+            cursor.execute("""
+                INSERT INTO table_index_states
+                    (state_id, fixture_id, fixture_version, fixture_sha256, document_state, tables)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                ON CONFLICT (state_id) DO UPDATE SET state_id = EXCLUDED.state_id
+                WHERE (table_index_states.fixture_id, table_index_states.fixture_version,
+                       table_index_states.fixture_sha256, table_index_states.document_state,
+                       table_index_states.tables)
+                    = (EXCLUDED.fixture_id, EXCLUDED.fixture_version, EXCLUDED.fixture_sha256,
+                       EXCLUDED.document_state, EXCLUDED.tables)
+            """, (state["state_id"], fixture["fixture_id"], fixture["fixture_version"],
+                  fixture_sha256, fixture["document_state"], Jsonb(tables)))
+            if cursor.rowcount != 1:
+                raise ValueError(f"Stored table index state differs: {state['state_id']}")
+
+
+def get_table_index_state(connection, state_id: str) -> dict:
+    """Read provenance for an application-selected index state."""
+    from psycopg.rows import dict_row
+
+    with connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute("""
+            SELECT state_id, fixture_id, fixture_version, fixture_sha256, document_state
+            FROM table_index_states WHERE state_id = %s
+        """, (state_id,))
+        state = cursor.fetchone()
+    if state is None:
+        raise ValueError("Unknown table index state.")
+    return state
+
+
+def get_table_indexes(connection, state_id: str, table_name: str) -> dict:
+    """Distinguish an explicit empty index list from a missing table entry."""
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT tables -> %s::text FROM table_index_states WHERE state_id = %s
+        """, (table_name, state_id))
+        row = cursor.fetchone()
+    if row is None:
+        raise ValueError("Unknown table index state.")
+    indexes = row[0]
+    return {"state_id": state_id, "table_name": table_name,
+            "status": "not_found" if indexes is None else "available",
+            "indexes": [] if indexes is None else indexes}

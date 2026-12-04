@@ -211,9 +211,67 @@ class EnhancedRunnerTests(unittest.TestCase):
         validate_profile.assert_called_once()
         self.scope.assert_called_once()
 
+    def test_schema_state_cli_binds_the_fixture_without_a_replica_state(self):
+        schema_state = {"state_id": "atlas-schema-v1-a", "fixture_sha256": "fixture-schema-hash"}
+        with patch.object(runner, "get_tool_embedding_index", return_value={}), \
+                patch.object(runner, "validate_tool_index"), \
+                patch.object(runner, "tool_is_enabled", return_value=True) as enabled, \
+                patch.object(runner, "get_replica_lag_state") as get_replica_state, \
+                patch.object(runner, "get_table_schema_state", return_value=schema_state) as get_schema_state:
+            self.assertEqual(self.run_cli("--question", "What type does atlas_app.orders use for created_at?",
+                                          "--tool-index-id", "new-index", "--schema-state-id", schema_state["state_id"]), 0)
+        _, report = self.read_report()
+        self.assertEqual(report["workflow_version"], "enhanced_tools_v3")
+        self.assertEqual(report["schema_state"], schema_state)
+        self.assertIsNone(self.answer.call_args.kwargs["replica_state_id"])
+        self.assertEqual(self.answer.call_args.kwargs["schema_state_id"], schema_state["state_id"])
+        enabled.assert_called_once_with(self.reader, "new-index", "inspect_table_schema")
+        get_schema_state.assert_called_once_with(self.reader, schema_state["state_id"])
+        get_replica_state.assert_not_called()
+
+    def test_schema_state_with_a_planned_card_fails_before_loading_models(self):
+        with patch.object(runner, "get_tool_embedding_index", return_value={}), \
+                patch.object(runner, "validate_tool_index"), \
+                patch.object(runner, "tool_is_enabled", return_value=False), \
+                self.assertRaises(SystemExit):
+            self.run_cli("--all", "--tool-index-id", "old-index", "--schema-state-id", "atlas-schema-v1-a")
+        self.reranker_loader.assert_not_called()
+        self.embedding_loader.assert_not_called()
+        self.openai.assert_not_called()
+        self.assertIn("requires a tool index with inspect_table_schema enabled", self.stderr.getvalue())
+
+    def test_index_state_cli_forwards_the_state_and_records_provenance(self):
+        state = {"state_id": "atlas-schema-v1-a", "fixture_sha256": "fixture-index-hash"}
+        with patch.object(runner, "get_tool_embedding_index", return_value={}), \
+                patch.object(runner, "validate_tool_index"), \
+                patch.object(runner, "tool_is_enabled", return_value=True) as enabled, \
+                patch.object(runner, "get_table_index_state", return_value=state) as read_state:
+            self.assertEqual(self.run_cli("--question", "Which indexes belong to atlas_app.orders?",
+                                          "--tool-index-id", "new-index", "--table-index-state-id", state["state_id"]), 0)
+        _, report = self.read_report()
+        self.assertEqual(report["workflow_version"], "enhanced_tools_v4")
+        self.assertEqual(report["table_index_state"], state)
+        self.assertEqual(self.answer.call_args.kwargs["table_index_state_id"], state["state_id"])
+        self.assertIsNone(self.answer.call_args.kwargs["schema_state_id"])
+        enabled.assert_called_once_with(self.reader, "new-index", "list_table_indexes")
+        read_state.assert_called_once_with(self.reader, state["state_id"])
+
+    def test_planned_index_card_fails_before_loading_models(self):
+        with patch.object(runner, "get_tool_embedding_index", return_value={}), \
+                patch.object(runner, "validate_tool_index"), \
+                patch.object(runner, "tool_is_enabled", return_value=False), \
+                self.assertRaises(SystemExit):
+            self.run_cli("--all", "--tool-index-id", "old-index", "--table-index-state-id", "atlas-schema-v1-a")
+        self.reranker_loader.assert_not_called()
+        self.embedding_loader.assert_not_called()
+        self.openai.assert_not_called()
+        self.assertIn("requires a tool index with list_table_indexes enabled", self.stderr.getvalue())
+
     def test_missing_tool_pair_wrong_mode_or_empty_raw_question_fail_before_setup(self):
         cases = (("--all", "--tool-index-id", "tools-index"),
                  ("--all", "--replica-state-id", "state-b"),
+                 ("--all", "--schema-state-id", "atlas-schema-v1-a"),
+                 ("--all", "--table-index-state-id", "atlas-schema-v1-a"),
                  ("--all", "--tool-index-id", "tools-index", "--replica-state-id", "state-b", "--mode", "baseline"),
                  ("--question", " "))
         for arguments in cases:

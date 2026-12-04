@@ -42,7 +42,7 @@ class EnhancedToolAnswerTests(unittest.TestCase):
         self.tool_result = {"state_id": "recorded-state", "replica_id": "atlas-replica-01", "status": "available",
                             "observation_id": "observation", "replay_lag_seconds": 12, "observed_at": "2026-11-29T09:00:00Z"}
         self.tool = Mock(return_value=self.tool_result)
-        self.enterContext(patch("rag_workflow_lab.workflows.enhanced_tools.make_get_replica_lag", return_value=self.tool))
+        self.enterContext(patch("rag_workflow_lab.workflows.enhanced_tools.database.make_get_replica_lag", return_value=self.tool))
         self.call = {"call_id": "call-1", "name": "get_replica_lag", "arguments": '{"replica_id":"atlas-replica-01"}'}
 
     def rank(self, *args, **kwargs):
@@ -72,7 +72,7 @@ class EnhancedToolAnswerTests(unittest.TestCase):
         self.assertEqual(result["evidence_check"]["decision"], "score_reject")
         self.documents.assert_called_once()
         self.discover.assert_called_once_with(self.connection, self.embedder, "tool-index", self.question,
-                                              exclude_tools=("search_documents",))
+                                              exclude_tools=("search_documents", "inspect_table_schema", "list_table_indexes"))
         self.tool.assert_called_once_with(replica_id="atlas-replica-01")
         requests = [call.kwargs for call in self.client.responses.create.call_args_list]
         self.assertEqual([tool["name"] for tool in requests[0]["tools"]], ["get_replica_lag"])
@@ -139,6 +139,8 @@ class EnhancedToolAnswerTests(unittest.TestCase):
 
     def test_tool_configuration_requires_both_identifiers_and_threshold_mode(self):
         for options in ({"tool_index_id": "index"}, {"replica_state_id": "state"},
+                        {"schema_state_id": "state"},
+                        {"table_index_state_id": "state"},
                         {"tool_index_id": "index", "replica_state_id": "state", "mode": "baseline"}):
             with self.subTest(options=options), self.assertRaises(ValueError):
                 answer_question(self.connection, self.embedder, self.client, self.generator, "index", self.question,

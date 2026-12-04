@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "fixture_id": "atlas-table-schema",
+  "fixture_version": "1.0.0",
+  "data_classification": "synthetic",
+  "document_state": "atlas-expanded-v1",
+  "states": [
+    {
+      "state_id": "atlas-schema-v1-a",
+      "tables": [
+        {
+          "table_name": "atlas_app.customers",
+          "columns": [
+            {"name": "customer_id", "data_type": "bigint", "nullable": false, "default": null},
+            {"name": "external_code", "data_type": "text", "nullable": false, "default": null}
+          ],
+          "constraints": [
+            {"name": "customers_external_code_key", "type": "unique", "definition": "UNIQUE (external_code)"},
+            {"name": "customers_pkey", "type": "primary_key", "definition": "PRIMARY KEY (customer_id)"}
+          ]
+        },
+        {
+          "table_name": "atlas_app.devices",
+          "columns": [
+            {"name": "device_id", "data_type": "bigint", "nullable": false, "default": null},
+            {"name": "customer_id", "data_type": "bigint", "nullable": false, "default": null}
+          ],
+          "constraints": [
+            {"name": "devices_customer_id_fkey", "type": "foreign_key", "definition": "FOREIGN KEY (customer_id) REFERENCES atlas_app.customers(customer_id)"},
+            {"name": "devices_pkey", "type": "primary_key", "definition": "PRIMARY KEY (device_id)"}
+          ]
+        },
+        {
+          "table_name": "atlas_app.orders",
+          "columns": [
+            {"name": "order_id", "data_type": "bigint", "nullable": false, "default": null},
+            {"name": "customer_id", "data_type": "bigint", "nullable": false, "default": null},
+            {"name": "created_at", "data_type": "timestamp without time zone", "nullable": false, "default": null},
+            {"name": "billed", "data_type": "boolean", "nullable": true, "default": "false"},
+            {"name": "order_reference", "data_type": "text", "nullable": true, "default": null},
+            {"name": "total_amount", "data_type": "numeric(12,2)", "nullable": true, "default": null}
+          ],
+          "constraints": [
+            {"name": "orders_customer_id_fkey", "type": "foreign_key", "definition": "FOREIGN KEY (customer_id) REFERENCES atlas_app.customers(customer_id)"},
+            {"name": "orders_order_reference_key", "type": "unique", "definition": "UNIQUE (order_reference)"},
+            {"name": "orders_pkey", "type": "primary_key", "definition": "PRIMARY KEY (order_id)"},
+            {"name": "orders_total_amount_check", "type": "check", "definition": "CHECK (total_amount >= 0)"}
+          ]
+        }
+      ]
+    }
+  ]
+}

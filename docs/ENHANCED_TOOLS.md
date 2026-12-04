@@ -1,8 +1,8 @@
 # Tool-enabled Enhanced RAG
 
-**Updated:** 2026-12-03. Version `enhanced_tools_v2` generates directly from
-assembled sources. The live runs below record `enhanced_tools_v1` and its
-separate sufficiency call. Current v2 verification uses model stubs and real SQL.
+**Updated:** 2026-12-04. `enhanced_tools_v4` includes a bound table index state.
+Versions v2–v4 generate directly from assembled sources. The historical v1
+runs below used a sufficiency call.
 
 ## Approved flow
 
@@ -11,7 +11,8 @@ separate sufficiency call. Current v2 verification uses model stubs and real SQL
    is at least 0.95, keep all five; otherwise accepted document context is empty.
    Rejected chunks remain in logs. Only accepted chunks enter selection and generation.
 3. Discover up to three additional enabled tools using hybrid retrieval.
-   Exclude `search_documents` in both SQL queries before ranking/limits.
+   Exclude completed document search and tools without a bound state before
+   ranking and limiting in both SQL queries.
 4. One Luna Responses API function-selection request receives the question,
    accepted documents and candidate contracts. It may choose zero to three calls.
 5. Python validates the whole batch before execution: candidate/contract identity,
@@ -30,8 +31,8 @@ An unavailable/not_found observation or null value is not zero. Sources share
 stable `S1`, `S2`, … labels with explicit `document`/`tool` kinds. Tool sources
 preserve call IDs, arguments, versions, state/fixture provenance and timestamps.
 
-Currently `get_replica_lag` is the executable additional capability. Document
-search is already completed; eight other cards remain planned. Concurrency and
+The additional capabilities are `get_replica_lag`, `inspect_table_schema` and
+`list_table_indexes`. Document search is fixed and six cards remain planned. Concurrency and
 dependent-call planning are not implemented. Arguments requiring another call's
 result cannot be selected in this one-pass workflow. Agentic remains separate.
 
@@ -45,18 +46,25 @@ result cannot be selected in this one-pass workflow. Agentic remains separate.
 | Discovery with completed-tool exclusions | [tool_retrieval.py](../src/rag_workflow_lab/tool_retrieval.py), [store.py](../src/rag_workflow_lab/store.py) |
 | Mixed-source labeling and Responses calls | [llm.py](../src/rag_workflow_lab/llm.py) |
 | Document gate | [evidence.py](../src/rag_workflow_lab/evidence.py) |
-| Prompts | `tool_selection_v1`, `answer_tools_v1` |
+| Prompts | `tool_selection_v1`, `answer_tools_v1` for replica-only, `answer_tools_v2` with a schema state, `answer_tools_v3` with a table index state |
 
-The Python API enables this path when both `tool_index_id` and `replica_state_id`
-are supplied to `enhanced.answer_question()`, using `mode="threshold"`.
-With neither flag, `threshold` and `baseline` run document-only. The runner
+Pass `tool_index_id` and at least one of `replica_state_id`, `schema_state_id`
+or `table_index_state_id` to `enhanced.answer_question()` using `mode="threshold"`.
+Use a v1.2.0 collection for table index listing. With no tool index or state,
+`threshold` and `baseline` run document-only. The runner
 validates resource IDs before model loads. [Commands](COMMANDS.md#tool-enabled-enhanced-rag).
+
+For a question about the deployed schema, [answer_tools_v2](../src/rag_workflow_lab/prompts/answer_tools_v2.md)
+asks the model to lead with the matching tool result and label reference DDL
+separately. The answer trace retains the instructions and their hash.
+[answer_tools_v3](../src/rag_workflow_lab/prompts/answer_tools_v3.md) extends
+that rule to indexes and distinguishes an empty index list from a missing
+table entry.
 
 Traces record `document_gate`, `tool_discovery`, `tool_selection`, `tool_arguments`,
 actual calls, generation and citations. Native
 function definitions/call outputs and separate usage are saved. The native API's
-`parallel_tool_calls` flag allows multiple proposals; Python execution is sequential
-in v2.
+`parallel_tool_calls` flag allows multiple proposals; Python execution is sequential.
 
 ## Historical v1 verification — 2026-12-02
 
@@ -175,7 +183,5 @@ Reports:
 - No row: `outputs/answers/enhanced-tools-20261202T202435216278Z.json`.
 - Read-only verifier/audit: `outputs/validation/enhanced-unavailable-live-20261202/`.
 
-Next proposed small increment: define the `inspect_table_schema` contract,
-frozen synthetic catalog fixture and separate development cases. Implementation,
-migration/import and enabling its tool card remain later steps. Do not rerun
-these successful paid checks merely to resume.
+The [live SC01 schema-inspection check](TABLE_SCHEMA_TOOL.md#live-sc01-check)
+documents the v3 tool and answer behavior separately from these paid v1 checks.

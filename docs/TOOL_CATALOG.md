@@ -29,9 +29,9 @@ outputs: columns/types/constraints versus index methods/keys/predicates.
 
 The first six are the proposed initial set; the last four extend diagnostics.
 Every database capability is read-only and restricted to the selected sandbox
-scope. New observations are synthetic fixtures with explicit version and time,
-not production telemetry. The replica-lag contract and fixture are prepared
-below; other detailed contracts and DB tables remain to be implemented.
+scope. Synthetic fixtures record their version and any relevant observation
+time. Replica lag and schema inspection are available in Enhanced. The remaining
+contracts and DB tables are later work.
 
 | Stage | Candidate | Evidence returned | Example question |
 | --- | --- | --- | --- |
@@ -52,7 +52,7 @@ only when the preceding evidence warrants it. Missing records must remain
 unknown. A replica-policy question normally needs documents plus one lag
 observation even when all ten tools are available.
 
-## Versioned catalog — catalog_v1
+## Versioned catalogs
 
 [catalog_v1.json](../data/tools/catalog_v1.json) (version 1.0.0, `tool_card_v1`)
 has one card per candidate above. Fields: `name`, `version`, `stage`
@@ -61,7 +61,9 @@ has one card per candidate above. Fields: `name`, `version`, `stage`
 enabled card must equal its implementation's `TOOL_VERSION` and
 `TOOL_DEFINITION["parameters"]`. Planned schemas and outputs are drafts until
 each tool, fixture and contract is implemented. Changing a card requires a
-new catalog version.
+new catalog version. [Catalog v1.1.0](../data/tools/catalog_v1_1.json) enables
+`inspect_table_schema` in a separate tool index. All ten card texts and stored
+vectors match v1.0.0, which remains pinned by the original diagnostic.
 
 [`card_text()`](../src/rag_workflow_lab/tools/catalog.py) produces the text to
 embed: name, purpose, use conditions, argument descriptions and examples. Status,
@@ -325,8 +327,18 @@ The integrated path passes 392 offline and 62 temporary-table DB tests with
 model stubs and actual SQL/traces. One real Luna tool-enabled run now also passes
 independent trace read-back. Tool-only and NULL/no-row live checks now also pass;
 see [results and limits](ENHANCED_TOOLS.md#live-nullno-row-checks--2026-12-02).
-Next proposed increment prepares the `inspect_table_schema` contract, frozen
-synthetic fixture and separate dev cases. Implementation/enabling follow later.
-Add the remaining capabilities in tested increments with supported use cases.
+The [schema-inspection tool](TABLE_SCHEMA_TOOL.md) reads verified fixture data
+from revision `0005` and is registered in Enhanced with a bound schema state.
+The [live SC01 check](TABLE_SCHEMA_TOOL.md#live-sc01-check) selected the right
+tool and exposed an answer-source precedence issue. The
+[updated prompt](TABLE_SCHEMA_TOOL.md#live-sc01-prompt-comparison) led with the
+sandbox value in the matched real Luna repeat and labeled the reference DDL
+separately. The [SC04 comparison](TABLE_SCHEMA_TOOL.md#live-sc04-document-and-schema-comparison)
+also cited the deployed and documented types separately. The
+[`list_table_indexes` contract, fixture and development cases](TABLE_INDEXES_TOOL.md)
+are deployed locally. [Catalog v1.2.0](../data/tools/catalog_v1_2.json) enables
+four capabilities including fixed document search. Its new collection is
+imported, and Enhanced can use the index tool with a bound state. The older
+collections remain available for their original checks.
 Concurrency, dependent planning and Agentic remain separate work. Historical
 document-only controls and discovery reports remain unchanged.

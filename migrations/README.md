@@ -78,3 +78,8 @@ without another migration. Import audit:
 `outputs/validation/tool-embedding-import-20261201/verification.json`.
 See the [storage map](../docs/TOOL_CATALOG.md#storage-migration--2026-12-01)
 and [commands](../docs/COMMANDS.md#tool-embedding-schema).
+
+Revision [0006](versions/0006_create_table_index_states.py) was applied locally
+on 2026-12-04. It adds `table_index_states` for versioned sandbox index metadata.
+Read-back verified the Atlas fixture after import. See the
+[deployment notes](../docs/TABLE_INDEXES_TOOL.md#storage-and-local-verification).

@@ -7,6 +7,7 @@ import re
 
 from rag_workflow_lab.llm import build_answer_input, generate_text
 from rag_workflow_lab.tool_retrieval import TOOL_LIMIT
+from rag_workflow_lab.tools.table_schema import is_table_name
 from rag_workflow_lab.tracing import finish_span, generate_with_trace, start_span
 
 
@@ -79,9 +80,13 @@ def validate_calls(raw_calls: list[dict], candidates: list[dict], question: str,
             raise ValueError("Tool arguments must exactly match the required contract.")
         for key, value in arguments.items():
             parameter = schema["properties"][key]
+            # A qualified column also identifies its table.
+            table_tool = name in ("inspect_table_schema", "list_table_indexes")
+            column_suffix = r"(?:\.[a-z_][a-z_0-9]*)?" if table_tool else ""
             if (parameter["type"] != "string" or not isinstance(value, str) or not value.strip()
                     or ("enum" in parameter and value not in parameter["enum"])
-                    or re.search(r"(?<![\w.-])" + re.escape(value) + r"(?![\w-]|\.\w)", known_text) is None):
+                    or (table_tool and not is_table_name(value))
+                    or re.search(r"(?<![\w.-])" + re.escape(value) + column_suffix + r"(?![\w-]|\.\w)", known_text) is None):
                 raise ValueError("Tool argument is invalid or unsupported by the question/documents.")
         calls.append({"call_id": call_id, "name": name, "arguments": arguments})
         names.add(name)
