@@ -31,7 +31,7 @@ class ToolCatalogTests(unittest.TestCase):
             lambda tools: tools[0]["input_schema"]["properties"]["query"].update(description="Changed."),
             lambda tools: tools[1].update(version="get_replica_lag_v2"),
             lambda tools: tools[2].update(status="enabled", version="inspect_table_schema_v2"),
-            lambda tools: tools[4].update(status="enabled"),
+            lambda tools: tools[6].update(status="enabled"),
         )
         for number, edit in enumerate(edits):
             with self.subTest(number):
@@ -55,6 +55,20 @@ class ToolCatalogTests(unittest.TestCase):
         activated = next(tool for tool in previous["tools"] if tool["name"] == "list_table_indexes")
         self.assertEqual(activated["status"], "planned")
         activated["status"] = "enabled"
+        self.assertEqual(active["tools"], previous["tools"])
+
+    def test_v1_3_enables_query_plans_and_preserves_the_previous_cards(self):
+        previous = load_catalog(ROOT / "data/tools/catalog_v1_2.json")
+        active = load_catalog(ROOT / "data/tools/catalog_v1_3.json")
+        self.assertEqual(active["catalog_version"], "1.3.0")
+        next(tool for tool in previous["tools"] if tool["name"] == "explain_query")["status"] = "enabled"
+        self.assertEqual(active["tools"], previous["tools"])
+
+    def test_v1_4_enables_backup_runs_and_preserves_previous_cards(self):
+        previous = load_catalog(ROOT / "data/tools/catalog_v1_3.json")
+        active = load_catalog(ROOT / "data/tools/catalog_v1_4.json")
+        self.assertEqual(active["catalog_version"], "1.4.0")
+        next(tool for tool in previous["tools"] if tool["name"] == "get_backup_run")["status"] = "enabled"
         self.assertEqual(active["tools"], previous["tools"])
 
     def test_rejects_loose_schemas_duplicates_and_incomplete_cards(self):

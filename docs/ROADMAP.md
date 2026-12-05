@@ -251,8 +251,17 @@ with `answer_tools_v2` answered the sandbox question correctly and labeled the
 reference separately. [SC04](TABLE_SCHEMA_TOOL.md#live-sc04-document-and-schema-comparison)
 verified a question that requests both definitions. The
 [`list_table_indexes` contract, fixture and development cases](TABLE_INDEXES_TOOL.md)
-are deployed and verified in Enhanced v4 with model stubs. A targeted hosted
-IX04 check remains pending. Concurrency and dependent planning remain later work.
+are deployed in Enhanced v4. The [live IX04 check](TABLE_INDEXES_TOOL.md#live-ix04-multi-tool-check--2026-12-05)
+verified both table tools for one question. The
+[live IX02 check](TABLE_INDEXES_TOOL.md#live-ix02-document-and-tool-comparison--2026-12-05)
+verified a document/sandbox index comparison. The
+[live IX03 check](TABLE_INDEXES_TOOL.md#live-ix03-invalid-index-check--2026-12-05)
+verified a tool-only invalid-index answer. The [recorded-plan tool](EXPLAIN_QUERY_TOOL.md)
+is now deployed in Enhanced v5 with live index/plan and cost-unit checks.
+The [backup-run tool](BACKUP_RUN_TOOL.md) is deployed in Enhanced v6. The
+next proposed capability is `get_table_statistics`. Backup job-identity
+coverage remains an open retrieval issue when the first five chunks omit it.
+Concurrency and dependent planning remain later work.
 Build the [remaining proposed tools](TOOL_CATALOG.md) in tested increments.
 Exact conditions, final catalog size, budgets and grounding/retry policy remain open.
 

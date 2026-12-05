@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-12-04. Use [STATUS](STATUS.md) for the current boundary and
+**Updated:** 2026-12-05. Use [STATUS](STATUS.md) for the current boundary and
 [STATUS_HISTORY](STATUS_HISTORY.md) for dated evidence. Scaffolds are not features.
 
 ## Read first
@@ -18,19 +18,51 @@ records describe their original checkpoints, not current missing features.
 Refreshed on 1 December after producing and verifying local tool-card embeddings.
 The tool-reference set was then extended to 32 questions (v1.1.0); see below.
 The owner applied migration `0004`; the saved ten tool vectors are imported and
-verified in the separate table. The application DB is now at `0006`.
+verified in the separate table. The application DB is now at `0008`.
 The longer preparation records below are historical; use this snapshot and
 the current owner decisions in PROJECT_CONTEXT when their older next-step
 wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
+- **Backup runs, 2026-12-05:** migration `0008` and the three-state/six-run
+  fixture are deployed. Catalog v1.4.0 enables six tools. Enhanced v6 binds
+  `--backup-state-id` and uses `answer_tools_v5`. 410 unit and 81 PostgreSQL
+  integration tests passed. See [tool details and live verification](BACKUP_RUN_TOOL.md).
+  Live explicit-job BK02 and BK03 passed. Original BK02 failed grounding
+  because the first five chunks omitted its job ID. Preserve that unresolved
+  context-coverage finding and the original report.
+
+- **Recorded query plans, 2026-12-05:** `explain_query_v1` is deployed and
+  registered in Enhanced v5 through `--plan-state-id`. Migration `0007`,
+  three fixture states/four authored plans and catalog v1.3.0 are verified.
+  402 unit and 77 integration tests passed. EQ04 and EQ08 passed with real
+  Luna and independent trace read-back. See the [tool map and live runs](EXPLAIN_QUERY_TOOL.md).
+
+- **Live IX03, 2026-12-05:** `gpt-6-luna` correctly reported a present index
+  as invalid from the `list_table_indexes` result `[S1]`. The document gate
+  rejected all chunks. Read-back confirmed zero document sources in both
+  model requests, the exact SQL result and all ten successful spans. Two calls
+  used 1,707 tokens. See [run and trace](TABLE_INDEXES_TOOL.md#live-ix03-invalid-index-check--2026-12-05).
+
+- **Live IX02, 2026-12-05:** `gpt-6-luna` chose only index listing for
+  `atlas_app.orders`. It correctly distinguished the documented index `[S1]`
+  from the different sandbox index `[S6]`. Read-back verified the cited chunk,
+  complete SQL result, provenance and all ten successful spans. Two hosted
+  calls used 6,868 tokens. See [run and trace](TABLE_INDEXES_TOOL.md#live-ix02-document-and-tool-comparison--2026-12-05).
+
+- **Live IX04, 2026-12-05:** `gpt-6-luna` chose both table tools for
+  `atlas_app.customers` in one selection request. The answer meets the
+  reference with `[S6]` for schema and `[S7]` for indexes. PostgreSQL read-back
+  matched both tool results and all eleven spans. Two calls used 5,688 tokens.
+  See [run and trace](TABLE_INDEXES_TOOL.md#live-ix04-multi-tool-check--2026-12-05).
+
 - **Enhanced table index listing, 2026-12-04:** `enhanced_tools_v4` binds
   `--table-index-state-id` and uses `answer_tools_v3`. The separate
   [v1.2.0 tool collection](TABLE_INDEXES_TOOL.md#enhanced-verification) is
   imported and verified. IX01–IX07 exercised real local tool discovery and
-  SQL with selector/answer stubs and temporary traces. The hosted check is
-  pending. 395 unit and 73 DB integration tests passed.
+  SQL with selector/answer stubs and temporary traces. The hosted IX04 check
+  is recorded above. 395 unit and 73 DB integration tests passed.
 
 - **Table-index deployment, 2026-12-04:** [migration `0006`](../migrations/versions/0006_create_table_index_states.py)
   is applied. The [importer](../scripts/import_table_indexes.py) committed eight
@@ -453,20 +485,23 @@ package historical.
 Mixed-evidence, naturally rejected-document/tool-only and NULL/no-row live Luna
 checks and independent DB read-back are complete. Do not repeat paid checks merely
 to resume. The matched SC01 repeat and the SC04 document-plus-tool check are
-complete. The index tool is deployed and passes model-stub checks in Enhanced.
-The next live increment is an owner-authorized IX04 run checking Luna's
-two-tool selection and answer. See the [command](COMMANDS.md#table-index-listing-via-enhanced).
+complete. Live IX04 verified two-tool selection, IX02 compared document and
+sandbox indexes, and IX03 verified a tool-only answer about an invalid index.
+`explain_query` and `get_backup_run` are deployed. The next proposed capability
+is `get_table_statistics`. Review the backup tool's recorded resource-identity
+retrieval miss before treating natural-language backup lookup as fully covered.
+The remaining index, plan and backup cases have offline/model-stub coverage.
 Broader live answer quality is not established. The owner resolved document-search overlap and gate placement:
 do not reopen these as unanswered design questions. Keep the old 32-question
 diagnostic and document-only controls unchanged. Do not re-embed/re-import or
 repeat the 120-question Qwen benchmark merely to resume. Concurrency, dependent
-planning, remaining six tools and the all-tools-present selector comparison
+planning, remaining four tools and the all-tools-present selector comparison
 remain later work. The chosen development cutoff does not freeze a thesis policy.
 
 `answer_question(connection, embedder, client, generator, index_id, question,
 score_passage, *, mode, writer=None, reranker_settings=None, run_id=None,
 question_id=None, configuration=None, tool_index_id=None, replica_state_id=None,
-schema_state_id=None, table_index_state_id=None)`
+schema_state_id=None, table_index_state_id=None, plan_state_id=None, backup_state_id=None)`
 is a Python API, not a CLI. In document-only combined mode it makes
 zero hosted calls on gate rejection, one checker call on evidence rejection,
 and two calls on sufficient evidence. `generation=None` means no answer call.

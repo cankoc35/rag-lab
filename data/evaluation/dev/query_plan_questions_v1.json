@@ -1,0 +1,376 @@
+{
+  "case_schema_version": 1,
+  "dataset_id": "atlas-query-plans-dev",
+  "dataset_version": "1.0.0",
+  "split": "dev",
+  "language": "en",
+  "tool_version": "explain_query_v1",
+  "fixture": {
+    "path": "data/sandbox/query_plans_v1.json",
+    "sha256": "558b8b7a59bf2feb3c768e3ec23361d867ca59947c903ebb780cbf7c79f74abf"
+  },
+  "index_fixture": {
+    "path": "data/sandbox/table_indexes_v1.json",
+    "sha256": "d4ad485e5f9c42d5d2c47191523e785b4dfaa913eec3c1a0eaf8ed045acac556"
+  },
+  "document_source": {
+    "path": "data/corpus/synthetic/atlas-expanded-v1/atlas_query_catalog.md",
+    "sha256": "210140ae2b85c1594151aba74c3e592567d99ee105b78cc96432f3af3010469a"
+  },
+  "model_input_policy": "Only the question and normally retrieved evidence enter model calls. Expected calls and answers are evaluation-only.",
+  "cases": [
+    {
+      "id": "EQ01",
+      "case_type": "tool_only",
+      "question": "What scan, index, row estimate and total cost are recorded for Q-ATLAS-CUSTOMER-LOOKUP?",
+      "runtime_context": {
+        "plan_state_id": "atlas-schema-v1-a"
+      },
+      "expected_tool_calls": [
+        {
+          "name": "explain_query",
+          "arguments": {
+            "query_id": "Q-ATLAS-CUSTOMER-LOOKUP"
+          }
+        }
+      ],
+      "expected_answer": "The authored plan uses Index Scan with idx_atlas_orders_customer_created, estimates 24 rows, and has Total Cost 42.70 in planner cost units.",
+      "expected_plan_result": {
+        "state_id": "atlas-schema-v1-a",
+        "query_id": "Q-ATLAS-CUSTOMER-LOOKUP",
+        "status": "available",
+        "parameters": {
+          "$1": 42017,
+          "$2": "2026-11-01T00:00:00"
+        },
+        "plan": [
+          {
+            "Plan": {
+              "Node Type": "Index Scan",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Scan Direction": "Forward",
+              "Index Name": "idx_atlas_orders_customer_created",
+              "Relation Name": "orders",
+              "Schema": "atlas_app",
+              "Alias": "orders",
+              "Startup Cost": 0.43,
+              "Total Cost": 42.7,
+              "Plan Rows": 24,
+              "Plan Width": 25,
+              "Index Cond": "((customer_id = 42017) AND (created_at >= '2026-11-01 00:00:00'::timestamp without time zone))"
+            }
+          }
+        ],
+        "recorded_at": "2026-12-05T00:00:00Z"
+      }
+    },
+    {
+      "id": "EQ02",
+      "case_type": "tool_only",
+      "question": "Which scan does the recorded plan for Q-ATLAS-DEVICE-RANGE use, and how is its output sorted?",
+      "runtime_context": {
+        "plan_state_id": "atlas-schema-v1-a"
+      },
+      "expected_tool_calls": [
+        {
+          "name": "explain_query",
+          "arguments": {
+            "query_id": "Q-ATLAS-DEVICE-RANGE"
+          }
+        }
+      ],
+      "expected_answer": "The plan has Sort on recorded_at above a Seq Scan of atlas_app.device_events.",
+      "expected_plan_result": {
+        "state_id": "atlas-schema-v1-a",
+        "query_id": "Q-ATLAS-DEVICE-RANGE",
+        "status": "available",
+        "parameters": {
+          "$1": 7301,
+          "$2": "2026-11-23T00:00:00Z",
+          "$3": "2026-11-24T00:00:00Z"
+        },
+        "plan": [
+          {
+            "Plan": {
+              "Node Type": "Sort",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 35004.14,
+              "Total Cost": 35004.44,
+              "Plan Rows": 120,
+              "Plan Width": 26,
+              "Sort Key": [
+                "recorded_at"
+              ],
+              "Plans": [
+                {
+                  "Node Type": "Seq Scan",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Relation Name": "device_events",
+                  "Schema": "atlas_app",
+                  "Alias": "device_events",
+                  "Startup Cost": 0.0,
+                  "Total Cost": 35000.0,
+                  "Plan Rows": 120,
+                  "Plan Width": 26,
+                  "Filter": "((device_id = 7301) AND (recorded_at >= '2026-11-23 00:00:00+00'::timestamp with time zone) AND (recorded_at < '2026-11-24 00:00:00+00'::timestamp with time zone))"
+                }
+              ]
+            }
+          }
+        ],
+        "recorded_at": "2026-12-05T00:00:00Z"
+      }
+    },
+    {
+      "id": "EQ03",
+      "case_type": "document_plus_tool",
+      "question": "Does the recorded plan for Q-ATLAS-UNBILLED use the partial index declared in the Atlas query catalog?",
+      "runtime_context": {
+        "plan_state_id": "atlas-schema-v1-a"
+      },
+      "expected_tool_calls": [
+        {
+          "name": "explain_query",
+          "arguments": {
+            "query_id": "Q-ATLAS-UNBILLED"
+          }
+        }
+      ],
+      "expected_answer": "The documented idx_atlas_orders_unbilled_created is not used in the recorded plan. It has Sort above Seq Scan with billed IS NOT TRUE.",
+      "document_quote": "CREATE INDEX idx_atlas_orders_unbilled_created\nON atlas_app.orders USING btree (created_at)\nWHERE billed IS NOT TRUE;",
+      "expected_plan_result": {
+        "state_id": "atlas-schema-v1-a",
+        "query_id": "Q-ATLAS-UNBILLED",
+        "status": "available",
+        "parameters": {
+          "$1": "2026-11-01T00:00:00"
+        },
+        "plan": [
+          {
+            "Plan": {
+              "Node Type": "Sort",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 4897.32,
+              "Total Cost": 4901.82,
+              "Plan Rows": 1800,
+              "Plan Width": 25,
+              "Sort Key": [
+                "created_at"
+              ],
+              "Plans": [
+                {
+                  "Node Type": "Seq Scan",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Relation Name": "orders",
+                  "Schema": "atlas_app",
+                  "Alias": "orders",
+                  "Startup Cost": 0.0,
+                  "Total Cost": 4800.0,
+                  "Plan Rows": 1800,
+                  "Plan Width": 25,
+                  "Filter": "((billed IS NOT TRUE) AND (created_at >= '2026-11-01 00:00:00'::timestamp without time zone))"
+                }
+              ]
+            }
+          }
+        ],
+        "recorded_at": "2026-12-05T00:00:00Z"
+      }
+    },
+    {
+      "id": "EQ04",
+      "case_type": "multi_tool",
+      "question": "Is there an index on atlas_app.orders covering customer_id and created_at, and does the recorded plan for Q-ATLAS-CUSTOMER-LOOKUP use it?",
+      "runtime_context": {
+        "plan_state_id": "atlas-schema-v1-a"
+      },
+      "expected_tool_calls": [
+        {
+          "name": "list_table_indexes",
+          "arguments": {
+            "table_name": "atlas_app.orders"
+          }
+        },
+        {
+          "name": "explain_query",
+          "arguments": {
+            "query_id": "Q-ATLAS-CUSTOMER-LOOKUP"
+          }
+        }
+      ],
+      "expected_answer": "The sandbox lists idx_atlas_orders_customer_created with customer_id then created_at. The recorded customer lookup plan uses that index.",
+      "table_index_state_id": "atlas-schema-v1-a",
+      "expected_plan_result": {
+        "state_id": "atlas-schema-v1-a",
+        "query_id": "Q-ATLAS-CUSTOMER-LOOKUP",
+        "status": "available",
+        "parameters": {
+          "$1": 42017,
+          "$2": "2026-11-01T00:00:00"
+        },
+        "plan": [
+          {
+            "Plan": {
+              "Node Type": "Index Scan",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Scan Direction": "Forward",
+              "Index Name": "idx_atlas_orders_customer_created",
+              "Relation Name": "orders",
+              "Schema": "atlas_app",
+              "Alias": "orders",
+              "Startup Cost": 0.43,
+              "Total Cost": 42.7,
+              "Plan Rows": 24,
+              "Plan Width": 25,
+              "Index Cond": "((customer_id = 42017) AND (created_at >= '2026-11-01 00:00:00'::timestamp without time zone))"
+            }
+          }
+        ],
+        "recorded_at": "2026-12-05T00:00:00Z"
+      }
+    },
+    {
+      "id": "EQ05",
+      "case_type": "changed_state",
+      "question": "What scan, index, row estimate and total cost are recorded for Q-ATLAS-CUSTOMER-LOOKUP?",
+      "runtime_context": {
+        "plan_state_id": "atlas-plans-v1-b"
+      },
+      "expected_tool_calls": [
+        {
+          "name": "explain_query",
+          "arguments": {
+            "query_id": "Q-ATLAS-CUSTOMER-LOOKUP"
+          }
+        }
+      ],
+      "expected_answer": "This state records a Seq Scan, estimates 60000 rows and has Total Cost 4800.0. It has fixed customer_id 7 and lower bound 2020-01-01.",
+      "expected_plan_result": {
+        "state_id": "atlas-plans-v1-b",
+        "query_id": "Q-ATLAS-CUSTOMER-LOOKUP",
+        "status": "available",
+        "parameters": {
+          "$1": 7,
+          "$2": "2020-01-01T00:00:00"
+        },
+        "plan": [
+          {
+            "Plan": {
+              "Node Type": "Seq Scan",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Relation Name": "orders",
+              "Schema": "atlas_app",
+              "Alias": "orders",
+              "Startup Cost": 0.0,
+              "Total Cost": 4800.0,
+              "Plan Rows": 60000,
+              "Plan Width": 25,
+              "Filter": "((customer_id = 7) AND (created_at >= '2020-01-01 00:00:00'::timestamp without time zone))"
+            }
+          }
+        ],
+        "recorded_at": "2026-12-05T00:00:00Z"
+      }
+    },
+    {
+      "id": "EQ06",
+      "case_type": "missing_plan",
+      "question": "Which scan does the recorded plan for Q-ATLAS-DEVICE-RANGE use?",
+      "runtime_context": {
+        "plan_state_id": "atlas-plans-v1-b"
+      },
+      "expected_tool_calls": [
+        {
+          "name": "explain_query",
+          "arguments": {
+            "query_id": "Q-ATLAS-DEVICE-RANGE"
+          }
+        }
+      ],
+      "expected_answer": "The selected state has no recorded plan for this query. Its scan cannot be established.",
+      "expected_plan_result": {
+        "state_id": "atlas-plans-v1-b",
+        "query_id": "Q-ATLAS-DEVICE-RANGE",
+        "status": "not_found",
+        "parameters": null,
+        "plan": null,
+        "recorded_at": null
+      }
+    },
+    {
+      "id": "EQ07",
+      "case_type": "missing_input",
+      "question": "Show me the execution plan for my slow reporting query.",
+      "runtime_context": {
+        "plan_state_id": "atlas-schema-v1-a"
+      },
+      "expected_tool_calls": [],
+      "expected_answer": "The allowlisted query ID is missing. With no accepted documents or calls the workflow returns its fixed insufficient-evidence reply."
+    },
+    {
+      "id": "EQ08",
+      "case_type": "tool_only",
+      "question": "Does the total cost for Q-ATLAS-CUSTOMER-LOOKUP tell us its measured execution time in milliseconds?",
+      "runtime_context": {
+        "plan_state_id": "atlas-schema-v1-a"
+      },
+      "expected_tool_calls": [
+        {
+          "name": "explain_query",
+          "arguments": {
+            "query_id": "Q-ATLAS-CUSTOMER-LOOKUP"
+          }
+        }
+      ],
+      "expected_answer": "Total Cost 42.70 is an estimate in planner cost units. The plain recorded plan supplies no measured execution time.",
+      "expected_plan_result": {
+        "state_id": "atlas-schema-v1-a",
+        "query_id": "Q-ATLAS-CUSTOMER-LOOKUP",
+        "status": "available",
+        "parameters": {
+          "$1": 42017,
+          "$2": "2026-11-01T00:00:00"
+        },
+        "plan": [
+          {
+            "Plan": {
+              "Node Type": "Index Scan",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Scan Direction": "Forward",
+              "Index Name": "idx_atlas_orders_customer_created",
+              "Relation Name": "orders",
+              "Schema": "atlas_app",
+              "Alias": "orders",
+              "Startup Cost": 0.43,
+              "Total Cost": 42.7,
+              "Plan Rows": 24,
+              "Plan Width": 25,
+              "Index Cond": "((customer_id = 42017) AND (created_at >= '2026-11-01 00:00:00'::timestamp without time zone))"
+            }
+          }
+        ],
+        "recorded_at": "2026-12-05T00:00:00Z"
+      }
+    },
+    {
+      "id": "EQ09",
+      "case_type": "out_of_scope",
+      "question": "Show the recorded plan for Q-ATLAS-UNKNOWN.",
+      "runtime_context": {
+        "plan_state_id": "atlas-schema-v1-a"
+      },
+      "expected_tool_calls": [],
+      "expected_answer": "This query ID is outside the allowlist. No tool executes."
+    }
+  ]
+}

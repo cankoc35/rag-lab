@@ -7,6 +7,7 @@ import re
 
 from rag_workflow_lab.llm import build_answer_input, generate_text
 from rag_workflow_lab.tool_retrieval import TOOL_LIMIT
+from rag_workflow_lab.tools.backup_run import is_job_id, is_run_date
 from rag_workflow_lab.tools.table_schema import is_table_name
 from rag_workflow_lab.tracing import finish_span, generate_with_trace, start_span
 
@@ -86,6 +87,8 @@ def validate_calls(raw_calls: list[dict], candidates: list[dict], question: str,
             if (parameter["type"] != "string" or not isinstance(value, str) or not value.strip()
                     or ("enum" in parameter and value not in parameter["enum"])
                     or (table_tool and not is_table_name(value))
+                    or (name == "get_backup_run" and key == "job_id" and not is_job_id(value))
+                    or (name == "get_backup_run" and key == "run_date" and not is_run_date(value))
                     or re.search(r"(?<![\w.-])" + re.escape(value) + column_suffix + r"(?![\w-]|\.\w)", known_text) is None):
                 raise ValueError("Tool argument is invalid or unsupported by the question/documents.")
         calls.append({"call_id": call_id, "name": name, "arguments": arguments})

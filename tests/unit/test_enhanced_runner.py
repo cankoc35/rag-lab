@@ -267,11 +267,63 @@ class EnhancedRunnerTests(unittest.TestCase):
         self.openai.assert_not_called()
         self.assertIn("requires a tool index with list_table_indexes enabled", self.stderr.getvalue())
 
+    def test_plan_state_is_forwarded_with_v5_provenance(self):
+        state = {"state_id": "atlas-schema-v1-a", "fixture_sha256": "plan-hash", "plan_origin": "authored"}
+        with patch.object(runner, "get_tool_embedding_index", return_value={}), \
+                patch.object(runner, "validate_tool_index"), \
+                patch.object(runner, "tool_is_enabled", return_value=True) as enabled, \
+                patch.object(runner, "get_query_plan_state", return_value=state) as read_state:
+            self.assertEqual(self.run_cli("--question", "Which scan is recorded for Q-ATLAS-CUSTOMER-LOOKUP?",
+                                          "--tool-index-id", "plan-index", "--plan-state-id", state["state_id"]), 0)
+        _, report = self.read_report()
+        self.assertEqual(report["workflow_version"], "enhanced_tools_v5")
+        self.assertEqual(report["plan_state"], state)
+        self.assertEqual(self.answer.call_args.kwargs["plan_state_id"], state["state_id"])
+        enabled.assert_called_once_with(self.reader, "plan-index", "explain_query")
+        read_state.assert_called_once_with(self.reader, state["state_id"])
+
+    def test_planned_query_card_fails_before_model_loading(self):
+        with patch.object(runner, "get_tool_embedding_index", return_value={}), \
+                patch.object(runner, "validate_tool_index"), \
+                patch.object(runner, "tool_is_enabled", return_value=False), self.assertRaises(SystemExit):
+            self.run_cli("--all", "--tool-index-id", "old-index", "--plan-state-id", "atlas-schema-v1-a")
+        self.embedding_loader.assert_not_called()
+        self.reranker_loader.assert_not_called()
+        self.openai.assert_not_called()
+        self.assertIn("explain_query enabled", self.stderr.getvalue())
+
+    def test_backup_state_cli_forwards_state_and_v6_provenance(self):
+        state = {"state_id": "atlas-backups-v1-a", "fixture_sha256": "backup-hash", "record_origin": "authored"}
+        with patch.object(runner, "get_tool_embedding_index", return_value={}), \
+                patch.object(runner, "validate_tool_index"), \
+                patch.object(runner, "tool_is_enabled", return_value=True) as enabled, \
+                patch.object(runner, "get_backup_run_state", return_value=state) as read_state:
+            self.assertEqual(self.run_cli("--question", "Did ATLAS-BACKUP-DAILY succeed on 2026-11-28?",
+                                          "--tool-index-id", "backup-index", "--backup-state-id", state["state_id"]), 0)
+        _, report = self.read_report()
+        self.assertEqual(report["workflow_version"], "enhanced_tools_v6")
+        self.assertEqual(report["backup_state"], state)
+        self.assertEqual(self.answer.call_args.kwargs["backup_state_id"], state["state_id"])
+        enabled.assert_called_once_with(self.reader, "backup-index", "get_backup_run")
+        read_state.assert_called_once_with(self.reader, state["state_id"])
+
+    def test_planned_backup_card_fails_before_model_loading(self):
+        with patch.object(runner, "get_tool_embedding_index", return_value={}), \
+                patch.object(runner, "validate_tool_index"), \
+                patch.object(runner, "tool_is_enabled", return_value=False), self.assertRaises(SystemExit):
+            self.run_cli("--all", "--tool-index-id", "old-index", "--backup-state-id", "atlas-backups-v1-a")
+        self.embedding_loader.assert_not_called()
+        self.reranker_loader.assert_not_called()
+        self.openai.assert_not_called()
+        self.assertIn("get_backup_run enabled", self.stderr.getvalue())
+
     def test_missing_tool_pair_wrong_mode_or_empty_raw_question_fail_before_setup(self):
         cases = (("--all", "--tool-index-id", "tools-index"),
                  ("--all", "--replica-state-id", "state-b"),
                  ("--all", "--schema-state-id", "atlas-schema-v1-a"),
                  ("--all", "--table-index-state-id", "atlas-schema-v1-a"),
+                 ("--all", "--plan-state-id", "atlas-schema-v1-a"),
+                 ("--all", "--backup-state-id", "atlas-backups-v1-a"),
                  ("--all", "--tool-index-id", "tools-index", "--replica-state-id", "state-b", "--mode", "baseline"),
                  ("--question", " "))
         for arguments in cases:

@@ -1,7 +1,9 @@
 # Table index listing — v1
 
-**Status (2026-12-04):** Migration `0006` and the fixture are deployed locally.
-Enhanced v4 can call the tool with catalog v1.2.0 and a bound index state.
+**Status (2026-12-05):** Live IX04 verified both table tools. Live IX02 verified
+the comparison of documented and sandbox index definitions. Live IX03 verified
+a tool-only answer about an invalid index. Migration `0006`, the fixture and
+catalog v1.2.0 are deployed locally.
 
 ## Input and scope
 
@@ -110,5 +112,81 @@ selection and answers exercised real evidence assembly, citation labels and
 temporary traces. IX02 used the stored reference chunk as controlled document
 input. IX04 executed both table tools. IX07 executed no tool and returned the
 fixed abstention with no accepted evidence. It did not return a clarification.
-These checks establish runtime wiring. Hosted selection and answer quality
-remain open. See the [example](COMMANDS.md#table-index-listing-via-enhanced).
+See the [run command](COMMANDS.md#table-index-listing-via-enhanced).
+
+## Live IX04 multi-tool check — 2026-12-05
+
+One owner-authorized run asked for the deployed columns, constraints and indexes
+of `atlas_app.customers` in `atlas-schema-v1-a`. The document gate accepted five
+chunks (maximum reranker score `0.9976403393179369`). Hybrid tool discovery ranked
+`list_table_indexes` first and `inspect_table_schema` second. `gpt-6-luna`
+selected both for `atlas_app.customers` in one request. Python executed schema
+inspection first, followed by index listing.
+
+The answer cited `[S6]` for `customer_id bigint NOT NULL`, `external_code text
+NOT NULL`, and the corresponding primary-key and unique constraints. It cited
+`[S7]` for the two valid, unique B-tree indexes, their columns and the absence
+of predicates. Read-back matched the answer sources and trace outputs to both
+committed SQL results and their fixture hashes. The answer meets the IX04
+reference. This is one development case.
+
+Run `enhanced-tools-20261205T155021892178Z`, trace
+`a69d3ff1-ed47-43bf-90c7-14d27cce8ebc`. All eleven spans completed. Two hosted
+requests used 5,495 input and 193 output tokens. The question took 33.70 seconds
+excluding model loading, including 28.23 seconds for reranking. Raw report
+`outputs/answers/enhanced-tools-20261205T155021892178Z.json`.
+
+## Live IX02 document and tool comparison — 2026-12-05
+
+One owner-authorized run asked whether the partial index declared for the
+unbilled order queue exists in the sandbox. It used the IX04 document/tool
+indexes, both table states and `answer_tools_v3`. The question was passed as
+raw text. Expected calls and answers remained in evaluation.
+
+The document gate accepted five chunks with maximum score `0.9924227587321393`.
+Discovery ranked `list_table_indexes` first and `inspect_table_schema` second.
+`gpt-6-luna` selected only `list_table_indexes(table_name="atlas_app.orders")`.
+The table name was grounded in the accepted document evidence.
+
+The answer correctly reported that the documented index
+`idx_atlas_orders_unbilled_created` with predicate `billed IS NOT TRUE` is absent
+from the sandbox state. It cited the documented definition with `[S1]` and the
+recorded `idx_atlas_orders_billed_false_created` with predicate `billed = false`
+with `[S6]`. The answer meets IX02's reference.
+
+Independent PostgreSQL read-back matched `[S1]` to the stored chunk
+`LOCAL-QUERY-CATALOG-8f7b5a276af3736db3d4caecdd3fcb59327c9a4bd8662b220c0a31c657b83e38`
+and `[S6]` to the complete five-index result for `atlas_app.orders`. Arguments,
+fixture provenance, prompts, tool outputs and citation validation matched the
+report. All ten spans completed. This is one development case.
+
+Run `enhanced-tools-20261205T155608648821Z`, trace
+`72dee18f-2151-4238-aab8-e9e7b02b669f`. Two hosted calls used 6,760 input and
+108 output tokens. The question took 33.33 seconds excluding model loading,
+including 28.25 seconds for reranking. Raw report
+`outputs/answers/enhanced-tools-20261205T155608648821Z.json`.
+
+## Live IX03 invalid-index check — 2026-12-05
+
+One owner-authorized run asked whether `idx_atlas_orders_total_amount` exists
+on `atlas_app.orders` and whether it is marked valid in the selected sandbox.
+It used the same indexes, table states and `answer_tools_v3` as IX02. The
+question was supplied as raw text.
+
+The document gate rejected all five retrieved chunks with maximum score
+`0.8984105540811842`. Both hosted requests received zero document sources.
+Discovery ranked `list_table_indexes` first and `inspect_table_schema` second.
+`gpt-6-luna` selected only `list_table_indexes(table_name="atlas_app.orders")`.
+The answer correctly reported that the index exists and is marked invalid
+(`valid: false`), citing the actual tool result as `[S1]`.
+
+PostgreSQL read-back matched the complete five-index tool result, fixture
+provenance, model inputs and output, citation source and all ten successful
+spans. The answer meets the IX03 reference. This is one development case that
+also verifies a tool-only answer after document-gate rejection.
+
+Run `enhanced-tools-20261205T160749974314Z`, trace
+`a76d7d6b-15ff-473b-9615-f23eddba0911`. Two hosted calls used 1,642 input and
+65 output tokens. The question took 28.79 seconds excluding model loading,
+including 23.74 seconds for reranking. Raw report
+`outputs/answers/enhanced-tools-20261205T160749974314Z.json`.

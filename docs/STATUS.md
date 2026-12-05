@@ -1,6 +1,6 @@
 # Current status
 
-**Last updated:** 2026-12-04. This is the current implementation boundary.
+**Last updated:** 2026-12-05. This is the current implementation boundary.
 Detailed dated records are in [STATUS_HISTORY.md](STATUS_HISTORY.md);
 plans are in [ROADMAP](ROADMAP.md), decisions in [PROJECT_CONTEXT](PROJECT_CONTEXT.md),
 and code/artifact paths in [HANDOFF](HANDOFF.md).
@@ -12,6 +12,75 @@ artifact caveats and next live-retrieval increment. Its report/runtime-code hash
 checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
+
+## Recorded backup run tool — 2026-12-05
+
+Completed `get_backup_run_v1`, raw-SQL migration `0008`, the immutable importer
+and Enhanced v6 integration. Three states and six authored synthetic run
+records are deployed. Catalog v1.4.0 enables six capabilities. Job/date values
+are validated and grounded before execution. 410 unit and 81 PostgreSQL
+integration tests passed. Ten cases passed with model stubs and real SQL.
+Local tool discovery covered all eight call-required cases at three.
+
+Two live answers passed independent SQL and trace verification. The explicit-job
+BK02 variant reported a 12-minute delay. BK03 distinguished zero exit status
+from failed integrity and missing restore evidence. The original BK02 wording
+failed argument grounding because the retrieved context omitted its job ID.
+That retrieval limitation remains open. All three attempts are preserved in
+the [live results](BACKUP_RUN_TOOL.md#live-verification--2026-12-05).
+Next proposed tool is `get_table_statistics`. Review the job-identity context
+coverage before treating natural-language backup lookup as fully covered.
+
+## Recorded query plan tool — 2026-12-05
+
+Completed `explain_query_v1`, raw-SQL migration `0007`, the immutable fixture
+importer and Enhanced v5 integration. The local DB holds three states and four
+authored synthetic plans. Catalog v1.3.0 and its ten vectors are imported with
+five enabled capabilities. The plan origin, fixture hash, fixed parameters and
+full nested JSON survive SQL lookup, tool execution, tracing and citations.
+
+402 unit tests and 77 PostgreSQL integration tests passed. All nine new cases
+passed model-stub/real-SQL checks. Real local hybrid tool discovery covered the
+required set at three for all seven tool-required cases. Two no-call cases are
+separate. The full original retrieval benchmark remains historical evidence.
+
+Two owner-authorized `gpt-6-luna` checks passed. EQ04 selected index listing and
+plan inspection, citing actual results separately. EQ08 correctly interpreted
+Total Cost 42.7 as planner cost units and reported missing measured runtime.
+PostgreSQL read-back matched all 21 spans, prompts, results and citations.
+See the [live runs](EXPLAIN_QUERY_TOOL.md#live-verification--2026-12-05).
+The subsequent backup-run increment is recorded above.
+
+## Live IX03 invalid-index check — 2026-12-05
+
+`gpt-6-luna` correctly reported that `idx_atlas_orders_total_amount` exists
+and is marked `valid: false` in the selected sandbox. The document gate
+rejected all chunks (maximum score `0.8984105540811842`). The model selected
+only `list_table_indexes` and cited its SQL result as `[S1]` in a tool-only
+answer. Read-back verified the result, source, provenance and ten successful
+spans. Two hosted calls used 1,707 tokens. See the
+[run and trace](TABLE_INDEXES_TOOL.md#live-ix03-invalid-index-check--2026-12-05).
+The subsequent recorded-plan tool increment is recorded above.
+
+## Live IX02 document and tool comparison — 2026-12-05
+
+`gpt-6-luna` selected only `list_table_indexes` for `atlas_app.orders` and
+correctly distinguished the documented `billed IS NOT TRUE` index `[S1]` from
+the recorded `billed = false` index `[S6]`. The answer meets the IX02 reference.
+PostgreSQL read-back matched both cited sources, the complete tool result and
+all ten successful spans. Two hosted calls used 6,868 tokens and the question
+took 33.33 seconds excluding model loading. See the
+[run and trace](TABLE_INDEXES_TOOL.md#live-ix02-document-and-tool-comparison--2026-12-05).
+The subsequent IX03 invalid-index check is recorded above.
+
+## Live IX04 multi-tool check — 2026-12-05
+
+`gpt-6-luna` selected both `inspect_table_schema` and `list_table_indexes` for
+`atlas_app.customers` in `atlas-schema-v1-a`. The answer correctly reported
+the two columns and constraints from SQL `[S6]` and the two backing indexes
+from SQL `[S7]`. Read-back matched both citation sources and all eleven spans.
+Two hosted requests used 5,688 tokens. See the [run and trace](TABLE_INDEXES_TOOL.md#live-ix04-multi-tool-check--2026-12-05).
+The subsequent IX02 comparison is recorded above.
 
 ## Enhanced table index listing — 2026-12-04
 
@@ -27,8 +96,8 @@ stub selector and answer, six cases executed their expected calls and placed
 real SQL results in evidence and temporary traces. IX04 executed schema and
 index tools. IX07 made no tool call and returned the fixed abstention because
 it had no sources. IX02 used its stored reference chunk as controlled document
-input. 395 unit and 73 DB integration tests passed. A hosted selector and answer
-run is pending. See [Enhanced verification](TABLE_INDEXES_TOOL.md#enhanced-verification).
+input. 395 unit and 73 DB integration tests passed. See
+[Enhanced verification](TABLE_INDEXES_TOOL.md#enhanced-verification).
 
 ## Table-index fixture deployment — 2026-12-04
 

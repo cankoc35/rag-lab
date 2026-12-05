@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "fixture_id": "atlas-backup-runs",
+  "fixture_version": "1.0.0",
+  "data_classification": "synthetic",
+  "document_state": "atlas-expanded-v1",
+  "record_origin": "authored",
+  "states": [
+    {
+      "state_id": "atlas-backups-v1-a",
+      "runs": [
+        {
+          "job_id": "ATLAS-BACKUP-DAILY",
+          "run_date": "2026-11-27",
+          "status": "failed",
+          "run_id": "backup-2026-11-27-a",
+          "started_at": "2026-11-27T01:00:00Z",
+          "completed_at": "2026-11-27T01:07:00Z",
+          "snapshot_reference_time": null,
+          "exit_status": 1,
+          "archive_bytes": null,
+          "archive_sha256": null,
+          "integrity_check": "not_checked"
+        },
+        {
+          "job_id": "ATLAS-BACKUP-DAILY",
+          "run_date": "2026-11-28",
+          "status": "succeeded",
+          "run_id": "backup-2026-11-28-a",
+          "started_at": "2026-11-28T01:00:00Z",
+          "completed_at": "2026-11-28T01:42:00Z",
+          "snapshot_reference_time": "2026-11-28T01:02:00Z",
+          "exit_status": 0,
+          "archive_bytes": 4294967296,
+          "archive_sha256": "a844f5fb08e42cf4ff3e73869dae53068388d5413e52cf35e7373ebd32556ece",
+          "integrity_check": "passed"
+        },
+        {
+          "job_id": "ATLAS-BACKUP-DAILY",
+          "run_date": "2026-11-29",
+          "status": "succeeded",
+          "run_id": "backup-2026-11-29-a",
+          "started_at": "2026-11-29T01:00:00Z",
+          "completed_at": "2026-11-29T02:12:00Z",
+          "snapshot_reference_time": "2026-11-29T01:03:00Z",
+          "exit_status": 0,
+          "archive_bytes": 4300000000,
+          "archive_sha256": "97b30e430579eb86890266ead097c20f28d5abdef115355124fe6f6284a49929",
+          "integrity_check": "passed"
+        },
+        {
+          "job_id": "ATLAS-BACKUP-DAILY",
+          "run_date": "2026-11-30",
+          "status": "succeeded",
+          "run_id": "backup-2026-11-30-a",
+          "started_at": "2026-11-30T01:00:00Z",
+          "completed_at": "2026-11-30T01:37:00Z",
+          "snapshot_reference_time": "2026-11-30T01:01:00Z",
+          "exit_status": 0,
+          "archive_bytes": 4280000000,
+          "archive_sha256": "403d0365817e6a83bb26efce02856f898b3639786748f9d7430aeca947b772b7",
+          "integrity_check": "failed"
+        },
+        {
+          "job_id": "ATLAS-BACKUP-DAILY",
+          "run_date": "2026-12-01",
+          "status": "running",
+          "run_id": "backup-2026-12-01-a",
+          "started_at": "2026-12-01T01:00:00Z",
+          "completed_at": null,
+          "snapshot_reference_time": null,
+          "exit_status": null,
+          "archive_bytes": null,
+          "archive_sha256": null,
+          "integrity_check": "not_checked"
+        }
+      ]
+    },
+    {
+      "state_id": "atlas-backups-v1-b",
+      "runs": [
+        {
+          "job_id": "ATLAS-BACKUP-DAILY",
+          "run_date": "2026-11-28",
+          "status": "failed",
+          "run_id": "backup-2026-11-28-b",
+          "started_at": "2026-11-28T01:00:00Z",
+          "completed_at": "2026-11-28T01:06:00Z",
+          "snapshot_reference_time": null,
+          "exit_status": 2,
+          "archive_bytes": null,
+          "archive_sha256": null,
+          "integrity_check": "not_checked"
+        }
+      ]
+    },
+    {
+      "state_id": "atlas-backups-v1-empty",
+      "runs": []
+    }
+  ]
+}

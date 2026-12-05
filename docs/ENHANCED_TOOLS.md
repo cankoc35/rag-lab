@@ -1,7 +1,7 @@
 # Tool-enabled Enhanced RAG
 
-**Updated:** 2026-12-04. `enhanced_tools_v4` includes a bound table index state.
-Versions v2–v4 generate directly from assembled sources. The historical v1
+**Updated:** 2026-12-05. `enhanced_tools_v6` includes a bound backup-run state.
+Versions v2–v6 generate directly from assembled sources. The historical v1
 runs below used a sufficiency call.
 
 ## Approved flow
@@ -31,8 +31,9 @@ An unavailable/not_found observation or null value is not zero. Sources share
 stable `S1`, `S2`, … labels with explicit `document`/`tool` kinds. Tool sources
 preserve call IDs, arguments, versions, state/fixture provenance and timestamps.
 
-The additional capabilities are `get_replica_lag`, `inspect_table_schema` and
-`list_table_indexes`. Document search is fixed and six cards remain planned. Concurrency and
+The additional capabilities are `get_replica_lag`, `inspect_table_schema`,
+`list_table_indexes`, `explain_query` and `get_backup_run`. Document search is fixed and four
+cards remain planned. Concurrency and
 dependent-call planning are not implemented. Arguments requiring another call's
 result cannot be selected in this one-pass workflow. Agentic remains separate.
 
@@ -46,11 +47,11 @@ result cannot be selected in this one-pass workflow. Agentic remains separate.
 | Discovery with completed-tool exclusions | [tool_retrieval.py](../src/rag_workflow_lab/tool_retrieval.py), [store.py](../src/rag_workflow_lab/store.py) |
 | Mixed-source labeling and Responses calls | [llm.py](../src/rag_workflow_lab/llm.py) |
 | Document gate | [evidence.py](../src/rag_workflow_lab/evidence.py) |
-| Prompts | `tool_selection_v1`, `answer_tools_v1` for replica-only, `answer_tools_v2` with a schema state, `answer_tools_v3` with a table index state |
+| Prompts | `tool_selection_v1`, `answer_tools_v1` for replica-only, `answer_tools_v2` with a schema state, `answer_tools_v3` with an index state, `answer_tools_v4` with a plan state, `answer_tools_v5` with a backup state |
 
-Pass `tool_index_id` and at least one of `replica_state_id`, `schema_state_id`
-or `table_index_state_id` to `enhanced.answer_question()` using `mode="threshold"`.
-Use a v1.2.0 collection for table index listing. With no tool index or state,
+Pass `tool_index_id` and at least one of `replica_state_id`, `schema_state_id`,
+`table_index_state_id`, `plan_state_id` or `backup_state_id` to `enhanced.answer_question()` using
+`mode="threshold"`. Use v1.4.0 for backup runs. With no tool index or state,
 `threshold` and `baseline` run document-only. The runner
 validates resource IDs before model loads. [Commands](COMMANDS.md#tool-enabled-enhanced-rag).
 
@@ -60,6 +61,10 @@ separately. The answer trace retains the instructions and their hash.
 [answer_tools_v3](../src/rag_workflow_lab/prompts/answer_tools_v3.md) extends
 that rule to indexes and distinguishes an empty index list from a missing
 table entry.
+[answer_tools_v4](../src/rag_workflow_lab/prompts/answer_tools_v4.md) adds
+authored-plan provenance, nested scan interpretation and planner cost units.
+[answer_tools_v5](../src/rag_workflow_lab/prompts/answer_tools_v5.md) adds
+backup outcomes, archive checks and the evidence required for recovery claims.
 
 Traces record `document_gate`, `tool_discovery`, `tool_selection`, `tool_arguments`,
 actual calls, generation and citations. Native
