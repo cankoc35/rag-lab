@@ -103,6 +103,17 @@ to the answer model in `enhanced_tools_v2`. An empty source list returns a fixed
 abstention. Final citation-label validation remains. The saved-ranking checker
 conditions below are available for comparison.
 
+**Recorded plans, 2026-12-05:** Enhanced v5 adds `explain_query` with authored
+synthetic EXPLAIN JSON, fixed parameters and a bound state. Catalog v1.3.0
+enables five capabilities. The same one-pass selector and execution budget
+apply. Live development checks verified index listing plus plan inspection
+and interpretation of cost units. See the [contract and limits](EXPLAIN_QUERY_TOOL.md).
+
+**Backup records, 2026-12-05:** Enhanced v6 adds `get_backup_run` with an
+application-bound state and exact job/date lookup. Catalog v1.4.0 enables six
+capabilities. Job outcome, completion target, integrity checks and restore
+evidence retain their separate meanings. See the [contract and limits](BACKUP_RUN_TOOL.md).
+
 **Earlier implementation, 2026-12-02:** `enhanced_tools_v1` runs
 document search once and excludes `search_documents` from additional-tool SQL
 rankings before limits. Maximum Qwen score >= 0.95 retains all up-to-five document

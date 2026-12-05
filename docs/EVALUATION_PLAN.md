@@ -210,6 +210,23 @@ Unavailable required tools are reported/excluded when testing enabled-only
 scope. Live selection/execution/answer quality and the all-tools-present selector
 comparison remain pending. These are development scores, not held-out evidence.
 
+**Recorded-plan development checks, 2026-12-05:** the separate
+[nine-case set](../data/evaluation/dev/query_plan_questions_v1.json) covers
+nested plans, fixed parameters, state changes, missing records, missing/unknown
+IDs, index-plus-plan evidence and cost-unit interpretation. All cases passed
+with model stubs and real SQL. Local discovery with catalog v1.3.0 found the
+required set at three for seven tool-required cases. No-call cases are separate.
+Live EQ04/EQ08 passed with independent trace read-back. The plans are authored
+synthetic examples. See [results](EXPLAIN_QUERY_TOOL.md#live-verification--2026-12-05).
+
+**Backup-run development checks, 2026-12-05:** a separate
+[ten-case set](../data/evaluation/dev/backup_run_questions_v1.json) covers job
+outcomes, lateness, integrity, running/missing records, changed state and
+missing arguments. The full set passed with model stubs and real SQL. Local
+hybrid discovery found the required tool at three for all eight call-required
+cases. No-call cases are separate. Keep live wording variants and the observed
+job-identity retrieval miss explicit. See [results](BACKUP_RUN_TOOL.md).
+
 **Current runtime, 2026-12-03:** `enhanced_tools_v2` keeps the 0.95 document gate
 and sends assembled sources directly to answer generation. Keep the v1 results
 below separate. A comparison of final answers with and without the checker

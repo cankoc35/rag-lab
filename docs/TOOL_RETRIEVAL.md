@@ -1,8 +1,9 @@
 # Tool retrieval
 
 **Updated:** 2026-12-04. [Tool-enabled Enhanced](ENHANCED_TOOLS.md) uses bounded
-selection and validated execution. Catalog v1.2.0 supports replica lag,
-schema inspection and table index listing after the fixed document search.
+selection and validated execution. Catalog v1.4.0 supports replica lag,
+schema inspection, index listing, recorded plans and backup runs after fixed
+document search.
 
 ## Implemented path
 
@@ -24,7 +25,7 @@ candidates = retrieve_tools(connection, embedder, tool_index_id, question)
    output fields, card text, component ranks/scores and RRF score.
 
 The default filters `status='enabled'` **before ranking/limiting** in both SQL
-queries. Catalog v1.2.0 has four enabled cards including fixed document search.
+queries. Catalog v1.4.0 has six enabled cards including fixed document search.
 `include_planned=True` explicitly permits description-only diagnostics over all
 ten cards. It does not make planned tools callable. `rank_tools()` retains full
 component rankings for the diagnostic; `retrieve_tools()` is the capped API.

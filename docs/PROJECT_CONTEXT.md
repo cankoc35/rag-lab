@@ -155,6 +155,20 @@ This is not the MOTIF-RAG evaluation library.
   prompt prioritizes deployed index evidence for sandbox questions and labels
   documented definitions separately. See [tool contract](TABLE_INDEXES_TOOL.md).
 
+- **2026-12-05, recorded query plans:** the owner requested end-to-end
+  completion of `explain_query`. Keep the catalog's allowlisted query IDs and
+  fixed-parameter recorded-plan interface. Version 1 uses authored synthetic
+  EXPLAIN JSON fixtures with explicit origin, independent state binding,
+  immutable raw-SQL storage and Enhanced integration. Estimated costs and
+  rows keep their planner meaning. See [contract and verification](EXPLAIN_QUERY_TOOL.md).
+
+- **2026-12-05, backup runs:** complete `get_backup_run` with exact job/date
+  lookup in authored synthetic states. Preserve job exit, archive integrity
+  and restore verification as separate evidence. Bind the state in Python and
+  validate real calendar dates and argument grounding before execution.
+  Enhanced v6 uses catalog v1.4.0 and `answer_tools_v5`. See
+  [tool contract and verification](BACKUP_RUN_TOOL.md).
+
 The PostgreSQL expansion now has a separate
 [eight-source allowlist](../data/corpus/postgres_expanded_v1.json) and
 [acquisition config](../configs/corpus_expansion.toml). Four new HTML pages

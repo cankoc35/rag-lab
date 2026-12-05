@@ -72,7 +72,7 @@ class EnhancedToolAnswerTests(unittest.TestCase):
         self.assertEqual(result["evidence_check"]["decision"], "score_reject")
         self.documents.assert_called_once()
         self.discover.assert_called_once_with(self.connection, self.embedder, "tool-index", self.question,
-                                              exclude_tools=("search_documents", "inspect_table_schema", "list_table_indexes"))
+                                              exclude_tools=("search_documents", "inspect_table_schema", "list_table_indexes", "explain_query", "get_backup_run"))
         self.tool.assert_called_once_with(replica_id="atlas-replica-01")
         requests = [call.kwargs for call in self.client.responses.create.call_args_list]
         self.assertEqual([tool["name"] for tool in requests[0]["tools"]], ["get_replica_lag"])
@@ -141,6 +141,8 @@ class EnhancedToolAnswerTests(unittest.TestCase):
         for options in ({"tool_index_id": "index"}, {"replica_state_id": "state"},
                         {"schema_state_id": "state"},
                         {"table_index_state_id": "state"},
+                        {"plan_state_id": "state"},
+                        {"backup_state_id": "state"},
                         {"tool_index_id": "index", "replica_state_id": "state", "mode": "baseline"}):
             with self.subTest(options=options), self.assertRaises(ValueError):
                 answer_question(self.connection, self.embedder, self.client, self.generator, "index", self.question,

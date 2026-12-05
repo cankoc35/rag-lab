@@ -287,6 +287,43 @@ On a fresh DB, first load the [schema fixture](#table-schema-inspection),
 [index fixture](#table-index-listing) and [v1.2.0 collection](#import-the-index-enabled-catalog).
 Use the `index_id` returned by the importer.
 
+#### Recorded query plans via Enhanced
+
+Ask EQ04 with the deployed v1.3.0 tool collection. This makes up to two paid
+requests and records the selection, tool results, answer and citations.
+
+```sh
+PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python 3.11 scripts/run_enhanced_rag.py \
+  --index-id nomic-b2793fdf4ef7869c0589851fb5ee19da961118e251066311e0219f79d534c3d1 \
+  --tool-index-id tools-382b89e459031fa4081c29a23c8678e8a248cd6a3799907e8e0a62cd4f38d906 \
+  --table-index-state-id atlas-schema-v1-a \
+  --plan-state-id atlas-schema-v1-a \
+  --question "Is there an index on atlas_app.orders covering customer_id and created_at, and does the recorded plan for Q-ATLAS-CUSTOMER-LOOKUP use it?" \
+  --call-api
+```
+
+`--plan-state-id` binds authored synthetic plans and their fixed parameters.
+For plan-only capability, omit `--table-index-state-id`. The other CLI options
+remain available. Missing query IDs are handled by the existing selection rules.
+
+#### Recorded backup runs via Enhanced
+
+Compare a recorded backup completion with the documented target. This makes
+up to two paid requests and writes traces.
+
+```sh
+PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python 3.11 scripts/run_enhanced_rag.py \
+  --index-id nomic-b2793fdf4ef7869c0589851fb5ee19da961118e251066311e0219f79d534c3d1 \
+  --tool-index-id tools-cae04b3a055467e2ebe8367b96eddd0563b7602c2d2a3121cdf4ed8059998f6f \
+  --backup-state-id atlas-backups-v1-a \
+  --question "Did ATLAS-BACKUP-DAILY on 2026-11-29 finish by the completion target in the Atlas backup policy?" \
+  --call-api
+```
+
+`--backup-state-id` binds the synthetic backup records. Supply the job/date
+in the question or ensure they appear in accepted documents. The
+[backup notes](BACKUP_RUN_TOOL.md) describe the recorded resource-identity miss.
+
 ## Changed-evidence control
 
 Repeat the same P08 question against the separate Atlas states. Both runs are
@@ -763,7 +800,7 @@ PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/
 ```
 
 Append `--sql` to `upgrade head` to print the upgrade SQL without applying it.
-Repository head and the local application DB are both `0006`. The separate
+Repository head and the local application DB are both `0008`. The separate
 tool table holds both ten-card collections; the v1.0.0 diagnostic remains available.
 See [migration notes](../migrations/README.md).
 
@@ -847,6 +884,34 @@ PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/
 ```
 
 Use the returned `index_id` with `--table-index-state-id` runs.
+
+#### Import the plan-enabled catalog
+
+The v1.3.0 collection is deployed locally. For a fresh setup, generate and
+import it with a fresh output directory:
+
+```sh
+PYTHONPATH=src uv run --offline --locked --no-project --python 3.11 scripts/embed_tool_catalog.py \
+  --catalog data/tools/catalog_v1_3.json --output-dir outputs/tool_embeddings/plan-enabled
+PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python python scripts/import_tool_embeddings.py \
+  --catalog data/tools/catalog_v1_3.json --artifact outputs/tool_embeddings/plan-enabled/tool_embeddings.json
+```
+
+Use the returned `index_id` for `--plan-state-id` runs.
+
+#### Import the backup-enabled catalog
+
+The v1.4.0 collection is deployed locally. For a fresh setup, generate and
+import it using a fresh output directory:
+
+```sh
+PYTHONPATH=src uv run --offline --locked --no-project --python 3.11 scripts/embed_tool_catalog.py \
+  --catalog data/tools/catalog_v1_4.json --output-dir outputs/tool_embeddings/backup-enabled
+PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python python scripts/import_tool_embeddings.py \
+  --catalog data/tools/catalog_v1_4.json --artifact outputs/tool_embeddings/backup-enabled/tool_embeddings.json
+```
+
+Use the returned `index_id` for `--backup-state-id` runs.
 
 ### Check tool retrieval
 
@@ -952,6 +1017,42 @@ fixture. The Enhanced example uses an enabled card from catalog v1.2.0.
 ```sh
 PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python alembic upgrade 0006
 PYTHONPATH=src:. uv run --offline --no-project --env-file .env --python .venv/bin/python python scripts/import_table_indexes.py
+```
+
+## Recorded query plan storage
+
+Migration `0007` and the authored plan fixture are applied locally. For a fresh
+setup, create the storage table and import the fixture:
+
+```sh
+PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python alembic upgrade 0007
+PYTHONPATH=src:. uv run --offline --no-project --env-file .env --python .venv/bin/python python scripts/import_query_plans.py
+```
+
+Use `--fixture PATH` for another versioned fixture. Preview the migration or
+run the PostgreSQL checks against session-local temporary tables:
+
+```sh
+PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python alembic upgrade 0006:0007 --sql
+PYTHONPATH=src:. RAG_LAB_TEST_DB=1 uv run --offline --no-project --env-file .env --python .venv/bin/python python -m unittest discover -s tests/integration -p test_query_plans_store.py -v
+```
+
+## Recorded backup run storage
+
+Migration `0008` and the backup fixture are applied locally. For a fresh setup,
+create the storage table and import the fixture:
+
+```sh
+PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python alembic upgrade 0008
+PYTHONPATH=src:. uv run --offline --no-project --env-file .env --python .venv/bin/python python scripts/import_backup_runs.py
+```
+
+Use `--fixture PATH` to select another versioned fixture. Preview this migration
+or run its tests against temporary PostgreSQL tables:
+
+```sh
+PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python alembic upgrade 0007:0008 --sql
+PYTHONPATH=src:. RAG_LAB_TEST_DB=1 uv run --offline --no-project --env-file .env --python .venv/bin/python python -m unittest discover -s tests/integration -p test_backup_runs_store.py -v
 ```
 
 ## Luna connectivity check

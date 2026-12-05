@@ -336,9 +336,10 @@ sandbox value in the matched real Luna repeat and labeled the reference DDL
 separately. The [SC04 comparison](TABLE_SCHEMA_TOOL.md#live-sc04-document-and-schema-comparison)
 also cited the deployed and documented types separately. The
 [`list_table_indexes` contract, fixture and development cases](TABLE_INDEXES_TOOL.md)
-are deployed locally. [Catalog v1.2.0](../data/tools/catalog_v1_2.json) enables
-four capabilities including fixed document search. Its new collection is
-imported, and Enhanced can use the index tool with a bound state. The older
-collections remain available for their original checks.
+are deployed locally. The [recorded-plan tool](EXPLAIN_QUERY_TOOL.md) is also
+deployed with fixture provenance and live checks. The
+[backup-run tool](BACKUP_RUN_TOOL.md) is now deployed as well. [Catalog v1.4.0](../data/tools/catalog_v1_4.json)
+enables six capabilities including fixed document search. Its new collection
+is imported. Older collections remain available for their original checks.
 Concurrency, dependent planning and Agentic remain separate work. Historical
 document-only controls and discovery reports remain unchanged.

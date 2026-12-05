@@ -10,13 +10,16 @@ from unittest.mock import Mock, patch
 
 from scripts.import_replica_lag import load_fixture as load_replica_fixture
 from scripts.import_table_indexes import load_fixture as load_index_fixture
+from scripts.import_query_plans import load_fixture as load_plan_fixture
+from scripts.import_backup_runs import load_fixture as load_backup_fixture
 from scripts.import_table_schema import load_fixture as load_schema_fixture
 from rag_workflow_lab.config import load_database_settings, load_settings
 from rag_workflow_lab.embeddings import ADAPTER_VERSION, DOCUMENT_PREFIX, NORMALIZATION, QUERY_PREFIX, EmbeddingResult
 from rag_workflow_lab.store import (
-    save_replica_lag_fixture, save_table_indexes_fixture, save_table_schema_fixture, save_tool_embeddings,
+    save_backup_runs_fixture, save_query_plans_fixture, save_replica_lag_fixture,
+    save_table_indexes_fixture, save_table_schema_fixture, save_tool_embeddings,
 )
-from rag_workflow_lab.tools import database, retrieval, table_indexes, table_schema
+from rag_workflow_lab.tools import backup_run, database, query_plan, retrieval, table_indexes, table_schema
 from rag_workflow_lab.workflows.enhanced import answer_question
 
 
@@ -43,7 +46,8 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         self.addCleanup(self.reader.close)
         self.addCleanup(self.writer.close)
         for revision in ("0003_create_replica_lag_tables", "0004_create_tool_embeddings",
-                         "0005_create_table_schema_states", "0006_create_table_index_states"):
+                         "0005_create_table_schema_states", "0006_create_table_index_states", "0007_create_query_plan_states",
+                         "0008_create_backup_run_states"):
             migration = import_module("migrations.versions." + revision)
             with patch.object(migration.op, "execute", side_effect=lambda statement:
                               self.reader.execute(statement.replace("CREATE TABLE", "CREATE TEMP TABLE"))):
@@ -54,6 +58,10 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         save_table_schema_fixture(self.reader, fixture, self.schema_digest)
         self.index_fixture, self.index_digest = load_index_fixture(ROOT / "data/sandbox/table_indexes_v1.json")
         save_table_indexes_fixture(self.reader, self.index_fixture, self.index_digest)
+        fixture, self.plan_digest = load_plan_fixture(ROOT / "data/sandbox/query_plans_v1.json")
+        save_query_plans_fixture(self.reader, fixture, self.plan_digest)
+        fixture, self.backup_digest = load_backup_fixture(ROOT / "data/sandbox/backup_runs_v1.json")
+        save_backup_runs_fixture(self.reader, fixture, self.backup_digest)
         settings = load_settings(ROOT / "configs/pilot.toml")
         model = {"model_id": settings.embedding.model_id, "revision": settings.embedding.revision,
                  "dimensions": 768, "device": "cpu", "dtype": "float32", "max_tokens": 1024,
@@ -67,7 +75,7 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
                 "token_count": 10, "embedding": [1.0] + [0.0] * 767}
         rows = [{**base, "tool_name": module.TOOL_DEFINITION["name"], "tool_version": module.TOOL_VERSION,
                  "card_text": module.TOOL_DEFINITION["description"], "input_schema": module.TOOL_DEFINITION["parameters"]}
-                for module in (retrieval, database, table_schema, table_indexes)]
+                for module in (retrieval, database, table_schema, table_indexes, query_plan, backup_run)]
         save_tool_embeddings(self.reader, rows)
         self.reader.commit()
         self.reader.read_only = True
@@ -97,6 +105,94 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
                                "What replay lag is recorded for atlas-replica-01?", self.scorer,
                                mode="threshold", writer=self.writer, reranker_settings=self.reranker,
                                tool_index_id="fixture-tools", replica_state_id=self.state_id)
+
+    def test_backup_cases_preserve_sql_results_and_citation_sources(self):
+        refs = json.loads((ROOT / "data/evaluation/dev/backup_run_questions_v1.json").read_text())
+        self.assertEqual(self.backup_digest, refs["fixture"]["sha256"])
+        policy = (ROOT / refs["document_source"]["path"]).read_text()
+        for case in refs["cases"]:
+            with self.subTest(case=case["id"]):
+                self.client.reset_mock()
+                self.document_search.reset_mock()
+                documents = [{**self.documents[0], "text": policy}] if case.get("use_policy") else []
+                self.document_search.return_value = documents
+                self.scorer.return_value = .99
+                calls = case["expected_tool_calls"]
+                raw = [{**call, "call_id": "backup-call", "arguments": json.dumps(call["arguments"])} for call in calls]
+                label = f"S{len(documents) + 1}"
+                self.client.responses.create.side_effect = ([response(calls=raw), response(f"Stub [{label}].")]
+                                                            if calls else [response("A required argument is missing.")])
+                result = answer_question(self.reader, self.embedder, self.client, self.generator, "fixture-documents",
+                                         case["question"], self.scorer, mode="threshold", writer=self.writer,
+                                         reranker_settings=self.reranker, tool_index_id="fixture-tools",
+                                         backup_state_id=case["runtime_context"]["backup_state_id"])
+                self.assertEqual(result["workflow_version"], "enhanced_tools_v6")
+                self.assertEqual(result["outcome"], "answered" if calls else "abstained")
+                self.assertEqual(self.client.responses.create.call_count, 2 if calls else 1)
+                self.document_search.assert_called_once()
+                if not calls:
+                    self.assertEqual(result["tool_results"], [])
+                    continue
+                result_call, = result["tool_results"]
+                self.assertEqual(result_call["result"], case["expected_result"])
+                self.assertEqual(result["generation"]["prompt_version"], "answer_tools_v5")
+                self.assertIn("A succeeded run can be late", result["generation"]["instructions"])
+                source = next(row for row in result["sources"] if row["kind"] == "tool")
+                self.assertEqual(json.loads(source["text"]), result_call)
+                self.assertEqual(source["label"], label)
+                self.assertTrue(result["citation_validation"]["valid"])
+                inputs, outputs = self.writer.execute(
+                    "SELECT inputs, outputs FROM spans WHERE trace_id=%s AND name='get_backup_run'", (result["trace_id"],),
+                ).fetchone()
+                self.assertEqual(inputs["arguments"], calls[0]["arguments"])
+                self.assertEqual(inputs["provenance"]["fixture_sha256"], self.backup_digest)
+                self.assertEqual(outputs, case["expected_result"])
+
+    def test_query_plan_cases_use_sql_states_and_cited_sources(self):
+        refs = json.loads((ROOT / "data/evaluation/dev/query_plan_questions_v1.json").read_text())
+        self.assertEqual(self.plan_digest, refs["fixture"]["sha256"])
+        for case in refs["cases"]:
+            with self.subTest(case=case["id"]):
+                self.client.reset_mock()
+                self.document_search.reset_mock()
+                documents = []
+                if quote := case.get("document_quote"):
+                    self.assertIn(quote, (ROOT / refs["document_source"]["path"]).read_text())
+                    documents = [{**self.documents[0], "text": quote}]
+                self.document_search.return_value = documents
+                self.scorer.return_value = .99
+                calls = case["expected_tool_calls"]
+                raw = [{**call, "call_id": f"plan-{i}", "arguments": json.dumps(call["arguments"])}
+                       for i, call in enumerate(calls)]
+                citations = " ".join(f"[S{i}]" for i in range(1, len(documents) + len(calls) + 1))
+                self.client.responses.create.side_effect = ([response(calls=raw), response(f"Stub {citations}.")]
+                                                            if calls else [response("No eligible query ID.")])
+                result = answer_question(self.reader, self.embedder, self.client, self.generator, "fixture-documents",
+                                         case["question"], self.scorer, mode="threshold", writer=self.writer,
+                                         reranker_settings=self.reranker, tool_index_id="fixture-tools",
+                                         plan_state_id=case["runtime_context"]["plan_state_id"],
+                                         table_index_state_id=case.get("table_index_state_id"))
+                self.assertEqual(result["workflow_version"], "enhanced_tools_v5")
+                self.assertEqual(result["outcome"], "answered" if calls else "abstained")
+                self.assertEqual([row["tool_name"] for row in result["tool_results"]], [row["name"] for row in calls])
+                self.assertEqual(self.client.responses.create.call_count, 2 if calls else 1)
+                self.document_search.assert_called_once()
+                if not calls:
+                    self.assertEqual(result["tool_selection"]["decision"], "no_calls")
+                    continue
+                self.assertEqual(result["generation"]["prompt_version"], "answer_tools_v4")
+                self.assertIn("planner cost units", result["generation"]["instructions"])
+                call = next(row for row in result["tool_results"] if row["tool_name"] == "explain_query")
+                self.assertEqual(call["result"], case["expected_plan_result"])
+                source = next(row for row in result["sources"] if row.get("tool_name") == "explain_query")
+                self.assertEqual(json.loads(source["text"]), call)
+                self.assertIn(source["label"], result["citation_validation"]["cited_labels"])
+                inputs, outputs = self.writer.execute(
+                    "SELECT inputs, outputs FROM spans WHERE trace_id=%s AND name='explain_query'", (result["trace_id"],),
+                ).fetchone()
+                self.assertEqual(inputs["provenance"]["fixture_sha256"], self.plan_digest)
+                self.assertEqual(inputs["provenance"]["plan_origin"], "authored")
+                self.assertEqual(outputs, call["result"])
 
     def test_index_cases_use_real_sql_and_preserve_evidence(self):
         dataset = json.loads((ROOT / "data/evaluation/dev/table_indexes_questions_v1.json").read_text())

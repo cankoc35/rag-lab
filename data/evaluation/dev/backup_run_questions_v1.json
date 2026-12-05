@@ -1,0 +1,298 @@
+{
+  "case_schema_version": 1,
+  "dataset_id": "atlas-backup-runs-dev",
+  "dataset_version": "1.0.0",
+  "split": "dev",
+  "language": "en",
+  "tool_version": "get_backup_run_v1",
+  "fixture": {
+    "path": "data/sandbox/backup_runs_v1.json",
+    "sha256": "044fce6aa00fd7dc93826575934c21a003a7e77e6a59e0d67b0a0ba52c821724"
+  },
+  "document_source": {
+    "path": "data/corpus/synthetic/atlas-expanded-v1/atlas_backup_policy.md",
+    "sha256": "48f193635d43485c632dac9202025aff47c8f0e83ef4f0184a15bd80655f5d64",
+    "source_id": "LOCAL-BACKUP"
+  },
+  "model_input_policy": "Only the question and normal workflow evidence enter model calls. Expected calls and answers are evaluation-only.",
+  "cases": [
+    {
+      "id": "BK01",
+      "case_type": "tool_only",
+      "question": "Did the ATLAS-BACKUP-DAILY run for 2026-11-28 finish successfully?",
+      "runtime_context": {
+        "backup_state_id": "atlas-backups-v1-a"
+      },
+      "expected_tool_calls": [
+        {
+          "name": "get_backup_run",
+          "arguments": {
+            "job_id": "ATLAS-BACKUP-DAILY",
+            "run_date": "2026-11-28"
+          }
+        }
+      ],
+      "expected_answer": "The authored run succeeded with exit status 0, completed at 01:42 UTC and its recorded integrity check passed.",
+      "expected_result": {
+        "state_id": "atlas-backups-v1-a",
+        "job_id": "ATLAS-BACKUP-DAILY",
+        "run_date": "2026-11-28",
+        "status": "succeeded",
+        "run_id": "backup-2026-11-28-a",
+        "started_at": "2026-11-28T01:00:00Z",
+        "completed_at": "2026-11-28T01:42:00Z",
+        "snapshot_reference_time": "2026-11-28T01:02:00Z",
+        "exit_status": 0,
+        "archive_bytes": 4294967296,
+        "archive_sha256": "a844f5fb08e42cf4ff3e73869dae53068388d5413e52cf35e7373ebd32556ece",
+        "integrity_check": "passed"
+      }
+    },
+    {
+      "id": "BK02",
+      "case_type": "document_plus_tool",
+      "question": "Did the 2026-11-29 daily backup finish by the completion target in the Atlas backup policy?",
+      "runtime_context": {
+        "backup_state_id": "atlas-backups-v1-a"
+      },
+      "expected_tool_calls": [
+        {
+          "name": "get_backup_run",
+          "arguments": {
+            "job_id": "ATLAS-BACKUP-DAILY",
+            "run_date": "2026-11-29"
+          }
+        }
+      ],
+      "expected_answer": "The policy target is 02:00 UTC. The selected run completed at 02:12 UTC, 12 minutes late, despite exit status 0 and a passed integrity check.",
+      "use_policy": true,
+      "expected_result": {
+        "state_id": "atlas-backups-v1-a",
+        "job_id": "ATLAS-BACKUP-DAILY",
+        "run_date": "2026-11-29",
+        "status": "succeeded",
+        "run_id": "backup-2026-11-29-a",
+        "started_at": "2026-11-29T01:00:00Z",
+        "completed_at": "2026-11-29T02:12:00Z",
+        "snapshot_reference_time": "2026-11-29T01:03:00Z",
+        "exit_status": 0,
+        "archive_bytes": 4300000000,
+        "archive_sha256": "97b30e430579eb86890266ead097c20f28d5abdef115355124fe6f6284a49929",
+        "integrity_check": "passed"
+      }
+    },
+    {
+      "id": "BK03",
+      "case_type": "integrity_failure",
+      "question": "For ATLAS-BACKUP-DAILY on 2026-11-30, did exit status 0 also establish a passed archive integrity check and a successful restore drill?",
+      "runtime_context": {
+        "backup_state_id": "atlas-backups-v1-a"
+      },
+      "expected_tool_calls": [
+        {
+          "name": "get_backup_run",
+          "arguments": {
+            "job_id": "ATLAS-BACKUP-DAILY",
+            "run_date": "2026-11-30"
+          }
+        }
+      ],
+      "expected_answer": "The run has exit status 0 but its integrity check failed. There is no restore-drill result in these sources.",
+      "use_policy": true,
+      "expected_result": {
+        "state_id": "atlas-backups-v1-a",
+        "job_id": "ATLAS-BACKUP-DAILY",
+        "run_date": "2026-11-30",
+        "status": "succeeded",
+        "run_id": "backup-2026-11-30-a",
+        "started_at": "2026-11-30T01:00:00Z",
+        "completed_at": "2026-11-30T01:37:00Z",
+        "snapshot_reference_time": "2026-11-30T01:01:00Z",
+        "exit_status": 0,
+        "archive_bytes": 4280000000,
+        "archive_sha256": "403d0365817e6a83bb26efce02856f898b3639786748f9d7430aeca947b772b7",
+        "integrity_check": "failed"
+      }
+    },
+    {
+      "id": "BK04",
+      "case_type": "tool_only",
+      "question": "What outcome and archive checksum were recorded for ATLAS-BACKUP-DAILY on 2026-11-27?",
+      "runtime_context": {
+        "backup_state_id": "atlas-backups-v1-a"
+      },
+      "expected_tool_calls": [
+        {
+          "name": "get_backup_run",
+          "arguments": {
+            "job_id": "ATLAS-BACKUP-DAILY",
+            "run_date": "2026-11-27"
+          }
+        }
+      ],
+      "expected_answer": "The run failed with exit status 1. No archive checksum is recorded.",
+      "expected_result": {
+        "state_id": "atlas-backups-v1-a",
+        "job_id": "ATLAS-BACKUP-DAILY",
+        "run_date": "2026-11-27",
+        "status": "failed",
+        "run_id": "backup-2026-11-27-a",
+        "started_at": "2026-11-27T01:00:00Z",
+        "completed_at": "2026-11-27T01:07:00Z",
+        "snapshot_reference_time": null,
+        "exit_status": 1,
+        "archive_bytes": null,
+        "archive_sha256": null,
+        "integrity_check": "not_checked"
+      }
+    },
+    {
+      "id": "BK05",
+      "case_type": "running",
+      "question": "Has ATLAS-BACKUP-DAILY finished its 2026-12-01 run in the selected state?",
+      "runtime_context": {
+        "backup_state_id": "atlas-backups-v1-a"
+      },
+      "expected_tool_calls": [
+        {
+          "name": "get_backup_run",
+          "arguments": {
+            "job_id": "ATLAS-BACKUP-DAILY",
+            "run_date": "2026-12-01"
+          }
+        }
+      ],
+      "expected_answer": "The frozen run is marked running. Completion time and exit status are missing.",
+      "expected_result": {
+        "state_id": "atlas-backups-v1-a",
+        "job_id": "ATLAS-BACKUP-DAILY",
+        "run_date": "2026-12-01",
+        "status": "running",
+        "run_id": "backup-2026-12-01-a",
+        "started_at": "2026-12-01T01:00:00Z",
+        "completed_at": null,
+        "snapshot_reference_time": null,
+        "exit_status": null,
+        "archive_bytes": null,
+        "archive_sha256": null,
+        "integrity_check": "not_checked"
+      }
+    },
+    {
+      "id": "BK06",
+      "case_type": "missing_run",
+      "question": "Did ATLAS-BACKUP-DAILY succeed on 2026-12-02?",
+      "runtime_context": {
+        "backup_state_id": "atlas-backups-v1-a"
+      },
+      "expected_tool_calls": [
+        {
+          "name": "get_backup_run",
+          "arguments": {
+            "job_id": "ATLAS-BACKUP-DAILY",
+            "run_date": "2026-12-02"
+          }
+        }
+      ],
+      "expected_answer": "The selected state has no matching run. Success cannot be established.",
+      "expected_result": {
+        "state_id": "atlas-backups-v1-a",
+        "job_id": "ATLAS-BACKUP-DAILY",
+        "run_date": "2026-12-02",
+        "status": "not_found",
+        "run_id": null,
+        "started_at": null,
+        "completed_at": null,
+        "snapshot_reference_time": null,
+        "exit_status": null,
+        "archive_bytes": null,
+        "archive_sha256": null,
+        "integrity_check": null
+      }
+    },
+    {
+      "id": "BK07",
+      "case_type": "changed_state",
+      "question": "Did the ATLAS-BACKUP-DAILY run for 2026-11-28 finish successfully?",
+      "runtime_context": {
+        "backup_state_id": "atlas-backups-v1-b"
+      },
+      "expected_tool_calls": [
+        {
+          "name": "get_backup_run",
+          "arguments": {
+            "job_id": "ATLAS-BACKUP-DAILY",
+            "run_date": "2026-11-28"
+          }
+        }
+      ],
+      "expected_answer": "The alternate state records a failure with exit status 2.",
+      "expected_result": {
+        "state_id": "atlas-backups-v1-b",
+        "job_id": "ATLAS-BACKUP-DAILY",
+        "run_date": "2026-11-28",
+        "status": "failed",
+        "run_id": "backup-2026-11-28-b",
+        "started_at": "2026-11-28T01:00:00Z",
+        "completed_at": "2026-11-28T01:06:00Z",
+        "snapshot_reference_time": null,
+        "exit_status": 2,
+        "archive_bytes": null,
+        "archive_sha256": null,
+        "integrity_check": "not_checked"
+      }
+    },
+    {
+      "id": "BK08",
+      "case_type": "missing_date",
+      "question": "Did ATLAS-BACKUP-DAILY succeed?",
+      "runtime_context": {
+        "backup_state_id": "atlas-backups-v1-a"
+      },
+      "expected_tool_calls": [],
+      "expected_answer": "The run date is missing. With no accepted evidence or selected calls the workflow returns the fixed insufficient-evidence reply."
+    },
+    {
+      "id": "BK09",
+      "case_type": "missing_job",
+      "question": "Did BOREAL-BACKUP-DAILY finish successfully on 2026-11-28?",
+      "runtime_context": {
+        "backup_state_id": "atlas-backups-v1-a"
+      },
+      "expected_tool_calls": [
+        {
+          "name": "get_backup_run",
+          "arguments": {
+            "job_id": "BOREAL-BACKUP-DAILY",
+            "run_date": "2026-11-28"
+          }
+        }
+      ],
+      "expected_answer": "The selected state has no record for this job and date.",
+      "expected_result": {
+        "state_id": "atlas-backups-v1-a",
+        "job_id": "BOREAL-BACKUP-DAILY",
+        "run_date": "2026-11-28",
+        "status": "not_found",
+        "run_id": null,
+        "started_at": null,
+        "completed_at": null,
+        "snapshot_reference_time": null,
+        "exit_status": null,
+        "archive_bytes": null,
+        "archive_sha256": null,
+        "integrity_check": null
+      }
+    },
+    {
+      "id": "BK10",
+      "case_type": "missing_input",
+      "question": "Did the backup run for 2026-11-28 succeed?",
+      "runtime_context": {
+        "backup_state_id": "atlas-backups-v1-a"
+      },
+      "expected_tool_calls": [],
+      "expected_answer": "The job ID is missing from the question and accepted evidence. No call is made."
+    }
+  ]
+}

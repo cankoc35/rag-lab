@@ -3,10 +3,11 @@
 import json
 from pathlib import Path
 
-from rag_workflow_lab.tools import database, retrieval, table_indexes, table_schema
+from rag_workflow_lab.tools import backup_run, database, query_plan, retrieval, table_indexes, table_schema
 
 
-IMPLEMENTED = {module.TOOL_DEFINITION["name"]: module for module in (retrieval, database, table_schema, table_indexes)}
+IMPLEMENTED = {module.TOOL_DEFINITION["name"]: module
+               for module in (retrieval, database, table_schema, table_indexes, query_plan, backup_run)}
 TOOL_FIELDS = {"name", "version", "stage", "status", "card", "input_schema", "output_fields"}
 CARD_FIELDS = {"purpose", "use_when", "examples"}
 

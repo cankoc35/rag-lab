@@ -83,3 +83,15 @@ Revision [0006](versions/0006_create_table_index_states.py) was applied locally
 on 2026-12-04. It adds `table_index_states` for versioned sandbox index metadata.
 Read-back verified the Atlas fixture after import. See the
 [deployment notes](../docs/TABLE_INDEXES_TOOL.md#storage-and-local-verification).
+
+Revision [0007](versions/0007_create_query_plan_states.py) was applied locally
+on 2026-12-05. It adds `query_plan_states` for versioned authored EXPLAIN JSON
+examples. Three states and four plan records were imported and verified. See
+the [tool contract](../docs/EXPLAIN_QUERY_TOOL.md) and
+[commands](../docs/COMMANDS.md#recorded-query-plan-storage).
+
+Revision [0008](versions/0008_create_backup_run_states.py) was applied locally
+on 2026-12-05. It adds `backup_run_states` for versioned authored backup records.
+Three states and six run records were imported and verified. See the
+[tool contract](../docs/BACKUP_RUN_TOOL.md) and
+[commands](../docs/COMMANDS.md#recorded-backup-run-storage).

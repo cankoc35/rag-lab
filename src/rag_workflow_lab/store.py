@@ -538,3 +538,112 @@ def get_table_indexes(connection, state_id: str, table_name: str) -> dict:
     return {"state_id": state_id, "table_name": table_name,
             "status": "not_found" if indexes is None else "available",
             "indexes": [] if indexes is None else indexes}
+
+
+def save_query_plans_fixture(connection, fixture: dict, fixture_sha256: str) -> None:
+    """Save complete immutable states in the caller's transaction."""
+    from psycopg.types.json import Jsonb
+
+    with connection.cursor() as cursor:
+        for state in fixture["states"]:
+            plans = {plan["query_id"]: {key: value for key, value in plan.items() if key != "query_id"}
+                     for plan in state["plans"]}
+            cursor.execute("""
+                INSERT INTO query_plan_states
+                    (state_id, fixture_id, fixture_version, fixture_sha256, document_state, plan_origin, plans)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (state_id) DO UPDATE SET state_id = EXCLUDED.state_id
+                WHERE (query_plan_states.fixture_id, query_plan_states.fixture_version,
+                       query_plan_states.fixture_sha256, query_plan_states.document_state,
+                       query_plan_states.plan_origin, query_plan_states.plans)
+                    = (EXCLUDED.fixture_id, EXCLUDED.fixture_version, EXCLUDED.fixture_sha256,
+                       EXCLUDED.document_state, EXCLUDED.plan_origin, EXCLUDED.plans)
+            """, (state["state_id"], fixture["fixture_id"], fixture["fixture_version"], fixture_sha256,
+                  fixture["document_state"], fixture["plan_origin"], Jsonb(plans)))
+            if cursor.rowcount != 1:
+                raise ValueError(f"Stored query plan state differs: {state['state_id']}")
+
+
+def get_query_plan_state(connection, state_id: str) -> dict:
+    """Read provenance for the application-selected plan state."""
+    from psycopg.rows import dict_row
+
+    with connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute("""
+            SELECT state_id, fixture_id, fixture_version, fixture_sha256, document_state, plan_origin
+            FROM query_plan_states WHERE state_id = %s
+        """, (state_id,))
+        state = cursor.fetchone()
+    if state is None:
+        raise ValueError("Unknown query plan state.")
+    return state
+
+
+def get_query_plan(connection, state_id: str, query_id: str) -> dict:
+    """Read the fixed parameters and full JSON plan for one query."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT plans -> %s::text FROM query_plan_states WHERE state_id = %s", (query_id, state_id))
+        row = cursor.fetchone()
+    if row is None:
+        raise ValueError("Unknown query plan state.")
+    result = {"state_id": state_id, "query_id": query_id}
+    if row[0] is None:
+        return {**result, "status": "not_found", "parameters": None, "plan": None, "recorded_at": None}
+    return {**result, "status": "available", **row[0]}
+
+
+def save_backup_runs_fixture(connection, fixture: dict, fixture_sha256: str) -> None:
+    """Save immutable backup states atomically in the caller's transaction."""
+    from psycopg.types.json import Jsonb
+
+    with connection.cursor() as cursor:
+        for state in fixture["states"]:
+            runs = {row["job_id"] + "/" + row["run_date"]: {
+                key: value for key, value in row.items() if key not in ("job_id", "run_date")
+            } for row in state["runs"]}
+            cursor.execute("""
+                INSERT INTO backup_run_states
+                    (state_id, fixture_id, fixture_version, fixture_sha256, document_state, record_origin, runs)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (state_id) DO UPDATE SET state_id = EXCLUDED.state_id
+                WHERE (backup_run_states.fixture_id, backup_run_states.fixture_version,
+                       backup_run_states.fixture_sha256, backup_run_states.document_state,
+                       backup_run_states.record_origin, backup_run_states.runs)
+                    = (EXCLUDED.fixture_id, EXCLUDED.fixture_version, EXCLUDED.fixture_sha256,
+                       EXCLUDED.document_state, EXCLUDED.record_origin, EXCLUDED.runs)
+            """, (state["state_id"], fixture["fixture_id"], fixture["fixture_version"], fixture_sha256,
+                  fixture["document_state"], fixture["record_origin"], Jsonb(runs)))
+            if cursor.rowcount != 1:
+                raise ValueError(f"Stored backup run state differs: {state['state_id']}")
+
+
+def get_backup_run_state(connection, state_id: str) -> dict:
+    """Read provenance for the selected backup state."""
+    from psycopg.rows import dict_row
+
+    with connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute("""
+            SELECT state_id, fixture_id, fixture_version, fixture_sha256, document_state, record_origin
+            FROM backup_run_states WHERE state_id = %s
+        """, (state_id,))
+        state = cursor.fetchone()
+    if state is None:
+        raise ValueError("Unknown backup run state.")
+    return state
+
+
+def get_backup_run(connection, state_id: str, job_id: str, run_date: str) -> dict:
+    """Read one exact job/date record, preserving missing fields."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT runs -> %s::text FROM backup_run_states WHERE state_id = %s",
+                       (job_id + "/" + run_date, state_id))
+        row = cursor.fetchone()
+    if row is None:
+        raise ValueError("Unknown backup run state.")
+    result = {"state_id": state_id, "job_id": job_id, "run_date": run_date}
+    if row[0] is None:
+        return {**result, "status": "not_found", **dict.fromkeys((
+            "run_id", "started_at", "completed_at", "snapshot_reference_time", "exit_status",
+            "archive_bytes", "archive_sha256", "integrity_check",
+        ))}
+    return {**result, **row[0]}
