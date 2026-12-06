@@ -1,6 +1,6 @@
 # Project context
 
-**Updated:** 2026-12-04. This file records purpose and lasting decisions.
+**Updated:** 2026-12-06. This file records purpose and lasting decisions.
 Use [STATUS](STATUS.md) for progress, [ROADMAP](ROADMAP.md) for sequence,
 [HANDOFF](HANDOFF.md) for code/artifacts and [history](STATUS_HISTORY.md) for
 dated implementation details. Repository: `/Users/cankoc/Desktop/rag-workflow-lab`.
@@ -168,6 +168,24 @@ This is not the MOTIF-RAG evaluation library.
   validate real calendar dates and argument grounding before execution.
   Enhanced v6 uses catalog v1.4.0 and `answer_tools_v5`. See
   [tool contract and verification](BACKUP_RUN_TOOL.md).
+
+- **2026-12-06, source identity context:** the owner approved source metadata
+  to carry declared resource identities alongside accepted chunks. Version 1
+  annotates the expanded backup policy with its job ID and an exact supporting
+  quote. Backup-enabled Enhanced v7 verifies snapshot, source/text hashes and
+  selected-index membership before adding metadata to model inputs and
+  grounding evidence. See [design and verification](SOURCE_CONTEXT.md).
+
+- **2026-12-06, table-statistics preparation:** prepare snapshot-bound row/page
+  estimates and total bytes with explicit measurement meanings. Preserve unknown,
+  zero and absent records separately. Three synthetic states and ten separate
+  dev cases are prepared; the tool remains planned. See [contract](TABLE_STATISTICS_TOOL.md).
+
+- **2026-12-06, seventh tool and current scope:** complete `get_table_statistics`
+  with immutable SQL storage, application-bound state and Enhanced v8 integration.
+  Catalog v1.5.0 enables seven capabilities. The owner may stop at seven;
+  query metrics, locks and maintenance history are optional proposals and are
+  not required next steps. Keep comparable access for future Agentic work.
 
 The PostgreSQL expansion now has a separate
 [eight-source allowlist](../data/corpus/postgres_expanded_v1.json) and
@@ -341,7 +359,7 @@ and [evaluation](EVALUATION_PLAN.md); neither is a finalized protocol.
 | --- | --- |
 | Runtime | Python 3.11+, initially a CLI |
 | Storage | Local Docker PostgreSQL + pgvector; parameterized Psycopg SQL, no application ORM |
-| Migrations | Alembic raw-SQL revisions; SQLAlchemy only for connections; repository head and application DB both `0004` (verified 2026-12-01) |
+| Migrations | Alembic raw-SQL revisions; SQLAlchemy only for connections; repository head and application DB both `0009` (verified 2026-12-06) |
 | Embeddings | Local `nomic-ai/nomic-embed-text-v1.5`, pinned revision, CPU float32, 768 dimensions |
 | Chunking | Whole blocks within sections; target 512 / ceiling 1024 tokens including context; no overlap or silent truncation |
 | Generator | Initial `gpt-6-luna` via OpenAI Responses API; reasoning `none`, maximum 1000 output tokens; SDK `3.51.0` |

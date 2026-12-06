@@ -9,7 +9,8 @@ read-only PostgreSQL connection.
 The model supplies `job_id` and `run_date`. Job IDs use uppercase letters,
 digits, underscores and hyphens. Dates use canonical `YYYY-MM-DD` and must
 exist in the calendar. Python validates both arguments and literal grounding
-in the question or accepted documents before executing any selected calls.
+in the question, accepted documents or verified source-context quotes before
+executing any selected calls.
 The policy can supply a job ID when the question supplies the date.
 
 The result preserves `state_id`, `job_id`, `run_date`, `status`, `run_id`,
@@ -56,7 +57,8 @@ Identical reimports are accepted. Conflicting states roll back the batch.
 
 ## Enhanced integration and development cases
 
-Enhanced v6 binds `--backup-state-id` with catalog v1.4.0. One selection request
+Enhanced v7 binds `--backup-state-id` with catalog v1.4.0. Verified source
+metadata supplies the declared job ID for the pinned backup document. One selection request
 chooses among at most three retrieved additional tools. `answer_tools_v5`
 adds policy-versus-observation rules and preserves the independent meanings of
 job completion, integrity and restore evidence. Tracing retains the exact
@@ -126,9 +128,18 @@ ID. Its first five chunks contained the target but omitted the job identity.
 Luna proposed `ATLAS-BACKUP-DAILY` from its other context. Argument validation
 rejected that unsupported value before execution. The workflow ended in
 `error` after selection. This exposes a document-context coverage limitation
-for the original wording. It remains unresolved. Supplying the ID in the
+for the original wording at that checkpoint. Supplying the ID in the
 question produced the successful variant above. Users can also obtain it from
 accepted documents when the relevant chunk is retrieved.
+
+Independent failure localization found that RRF retrieved the identity chunk
+at rank 3 within its twenty candidates. Qwen assigned score
+`0.006097562192575309` and placed it at rank 15. The final five chunks therefore
+omitted `ATLAS-BACKUP-DAILY`. The chunk is
+`LOCAL-BACKUP-8d97505281ad3d4f493daee186848dbae48b8b394e8bad73fdea02563f2afc0f`
+under `Coverage and ownership`. Tool discovery correctly returned the backup
+tool. Review context selection for supporting resource identity before changing
+the workflow. The subsequent v7 fix is recorded below.
 
 Failed run `enhanced-tools-20261205T181319323046Z`, trace
 `a4c75f61-3e5a-46bd-83a3-37905a86be25`. One request used 2,037 input and 37
@@ -140,6 +151,15 @@ Raw reports are under `outputs/answers/`. Audit
 reports, hashes and independent read-back summaries. Total hosted usage across
 the three attempts was 12,304 tokens in five requests. These are targeted
 development observations.
+
+## Source context follow-up — 2026-12-06
+
+The [source context implementation](SOURCE_CONTEXT.md) attaches the declared
+job identity with exact supporting-chunk and snapshot provenance. Both model
+inputs and argument grounding receive the verified evidence. The original BK02
+question now passes with the same five retrieved chunks and scores. Luna called
+the correct job/date and reported the 12-minute delay. The metadata currently
+covers the pinned expanded backup source. See [verification](SOURCE_CONTEXT.md#verification--2026-12-06).
 
 See the [run command](COMMANDS.md#recorded-backup-runs-via-enhanced) and
 [setup commands](COMMANDS.md#recorded-backup-run-storage).

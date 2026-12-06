@@ -1,6 +1,6 @@
 # Current status
 
-**Last updated:** 2026-12-05. This is the current implementation boundary.
+**Last updated:** 2026-12-06. This is the current implementation boundary.
 Detailed dated records are in [STATUS_HISTORY.md](STATUS_HISTORY.md);
 plans are in [ROADMAP](ROADMAP.md), decisions in [PROJECT_CONTEXT](PROJECT_CONTEXT.md),
 and code/artifact paths in [HANDOFF](HANDOFF.md).
@@ -12,6 +12,71 @@ artifact caveats and next live-retrieval increment. Its report/runtime-code hash
 checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
+
+## Agentic architecture research — 2026-12-06
+
+Reviewed primary papers and official architecture/product documentation.
+[Architecture options](AGENTIC_ARCHITECTURE_OPTIONS.md) separate controller
+loops, planning, corrective retrieval, evaluation loops, multi-agent delegation
+and parallel scheduling. A bounded single-agent loop is proposed for review;
+controller, tool visibility, limits and development cases remain undecided.
+No runtime, DB, model or experiment setting changed. Next review these choices
+with the owner. New documentation links and whitespace checks passed; code tests
+were not repeated for this documentation-only step.
+
+## Seventh tool completed — 2026-12-06
+
+Deployed [`get_table_statistics_v1`](TABLE_STATISTICS_TOOL.md), Alembic `0009`,
+three synthetic states/six records and catalog v1.5.0 with seven enabled cards.
+Enhanced v8 binds `--statistics-state-id` and uses `answer_tools_v6`.
+425 unit and 87 PostgreSQL integration tests passed. All ten ST cases passed
+with model stubs and real SQL; actual local dense/full-text/hybrid discovery
+covered the full required set at three for all nine tool-required cases.
+
+One live `gpt-6-luna` check selected statistics and plan inspection among all
+six additional enabled capabilities. With documents rejected at Qwen 0.911180,
+it cited 80000 whole-table estimated rows as S1 and 24 plan-output rows as S2.
+All twelve spans and both SQL results matched independent read-back. Two
+requests used 2809 tokens; question time was 36.52 seconds excluding model loads.
+The current scope may stop at seven. The other three proposals are optional.
+Next propose bounded Agentic control over the same capabilities and states;
+broader answer evaluation and the final held-out protocol remain open.
+
+## Table-statistics preparation — 2026-12-06
+
+Prepared the [`get_table_statistics_v1` contract](TABLE_STATISTICS_TOOL.md),
+three synthetic states/six records and ten separate development cases. The
+cases cover estimates, unknown/zero/missing values, state isolation, document
+allocation comparison and statistics combined with plans or indexes.
+Four new offline tests verify hashes and references; all 419 unit tests passed.
+No DB or hosted call ran for this preparation increment. The subsequent
+deployment and live verification are recorded above.
+
+## Verified backup source context — 2026-12-06
+
+Backup-enabled Enhanced v7 attaches verified source identity metadata after
+the document gate. The versioned registry currently pins the expanded backup
+policy, its exact snapshot, identity quote and supporting chunk. Selection and
+answer inputs retain the metadata. Argument validation uses its verified quote.
+The original five chunks, text, scores and order are preserved.
+
+415 unit and 83 PostgreSQL integration tests passed. Offline replay recovered
+the failed BK02 call and preserved two earlier successful backup calls/results.
+The original question then passed with real Luna using the same five chunks,
+model files, indexes and backup state. It reported the 12-minute delay with
+correct document/tool citations. All eleven spans matched independent read-back.
+Two requests used 5,958 tokens. See [implementation and verification](SOURCE_CONTEXT.md).
+The subsequent table-statistics preparation is recorded above.
+
+## Backup identity failure localization — 2026-12-05
+
+The original BK02 trace shows that the job-identity chunk was RRF rank 3 in
+the twenty document candidates. Qwen reranked it to 15 with score
+`0.006097562192575309`, excluding it from final context. The completion-target
+chunk remained first, and tool discovery found the backup tool. This localizes
+the missing identity to post-retrieval context selection. The v7 follow-up above
+resolves this recorded case with verified source metadata. See the
+[diagnosis](BACKUP_RUN_TOOL.md#resource-identity-coverage).
 
 ## Recorded backup run tool — 2026-12-05
 
@@ -26,10 +91,9 @@ Two live answers passed independent SQL and trace verification. The explicit-job
 BK02 variant reported a 12-minute delay. BK03 distinguished zero exit status
 from failed integrity and missing restore evidence. The original BK02 wording
 failed argument grounding because the retrieved context omitted its job ID.
-That retrieval limitation remains open. All three attempts are preserved in
+All three attempts are preserved in
 the [live results](BACKUP_RUN_TOOL.md#live-verification--2026-12-05).
-Next proposed tool is `get_table_statistics`. Review the job-identity context
-coverage before treating natural-language backup lookup as fully covered.
+The later source-context follow-up is recorded above.
 
 ## Recorded query plan tool — 2026-12-05
 

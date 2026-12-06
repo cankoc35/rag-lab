@@ -72,7 +72,8 @@ class EnhancedToolAnswerTests(unittest.TestCase):
         self.assertEqual(result["evidence_check"]["decision"], "score_reject")
         self.documents.assert_called_once()
         self.discover.assert_called_once_with(self.connection, self.embedder, "tool-index", self.question,
-                                              exclude_tools=("search_documents", "inspect_table_schema", "list_table_indexes", "explain_query", "get_backup_run"))
+                                              exclude_tools=("search_documents", "inspect_table_schema", "list_table_indexes", "explain_query",
+                                                             "get_backup_run", "get_table_statistics"))
         self.tool.assert_called_once_with(replica_id="atlas-replica-01")
         requests = [call.kwargs for call in self.client.responses.create.call_args_list]
         self.assertEqual([tool["name"] for tool in requests[0]["tools"]], ["get_replica_lag"])

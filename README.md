@@ -23,11 +23,11 @@ The [November materials](docs/presentations/2026-11-23/README.md) remain histori
 | Area | Implemented | Remaining |
 | --- | --- | --- |
 | Corpus | Fourteen expanded sources/151 chunks imported and embedded; earlier Atlas controls preserved | Sandbox fixtures |
-| Embeddings / DB | 18 snapshots, 175 chunks; four document indexes/224 vectors and five 10-tool collections | Remaining sandbox fixtures |
-| Retrieval | Dense/full-text/RRF and selected Qwen4B checked on 120 development questions; traced Enhanced runner checked end-to-end on P07/P30/P19 | Broader answer evaluation and fixed tools |
+| Embeddings / DB | 18 snapshots, 175 chunks; four document indexes/224 vectors and six 10-card tool collections | Optional extra fixtures |
+| Retrieval | Dense/full-text/RRF and selected Qwen4B checked on 120 development questions; seven capabilities integrated in Enhanced | Broader answer evaluation |
 | Evidence checks | 0.95 document gate, direct generation from assembled sources, and citation-label validation | Broader live evaluation |
 | Tracing | Applied `0002`; document/tool discovery, native selection, execution, evidence/LLM/validation spans | Router instrumentation and broader reporting |
-| Generation | Simple/Enhanced share versioned citation-label validation; prior live P07/P30/P19 results preserved | Semantic grounding, broader evaluation and fixed tools |
+| Generation | Simple/Enhanced share versioned citation-label validation; prior live P07/P30/P19 results preserved | Semantic grounding and broader evaluation |
 | Evaluation | Version 1.8.0: same 100 answerable + 20 unanswerable; twelve annotation corrections and common offline rescoring | Further relevance review; held-out set and final protocol |
 
 The [tool-enabled Enhanced path](docs/ENHANCED_TOOLS.md) applies **0.95 only to
@@ -50,14 +50,14 @@ through a query-only interface, with the index and models bound by the applicati
 Its hybrid/RRF/Qwen top-five retrieval is unchanged; the document gate stays outside
 the tool. Python selects this document call; Luna can select additional enabled
 tools in the bounded Enhanced extension. Agentic registration remains pending.
-The owner requests **six to ten shared tools**. The
-[catalog](docs/TOOL_CATALOG.md) proposes the remaining capabilities; the final
-count and broader DB-tool contracts remain open.
+The current scope is **seven shared tools**. Three additional
+[catalog proposals](docs/TOOL_CATALOG.md) remain optional; reaching ten is not
+required. The final thesis protocol remains open.
 
 The implemented extension uses **hybrid tool retrieval with at most three
 additional candidates**, followed by one Luna selection/argument pass and Python execution.
 Document context remains five chunks. Tool retrieval will be evaluated separately.
-A [ten-card runtime catalog](data/tools/catalog_v1_4.json) has six enabled
+A [ten-card runtime catalog](data/tools/catalog_v1_5.json) has seven enabled
 capabilities, including the fixed document search. The original catalog is
 pinned by the 32 tool-retrieval references. The
 [local embedding script](scripts/embed_tool_catalog.py) has produced ten pinned
@@ -72,8 +72,9 @@ enabled candidates. The all-ten-card 32-question diagnostic finds the full
 required set in the top three for 28/30 tool-required questions with RRF,
 versus 27/30 dense and 26/30 full-text; two no-tool cases are separate.
 These are development discovery scores. Bounded selection/execution is now
-integrated with replica lag, schema inspection, index listing, recorded plans and backup runs. Four planned capabilities,
-concurrency, broader answer evaluation and Agentic remain pending.
+integrated with replica lag, schema inspection, index listing, recorded plans,
+backup runs and table statistics. Concurrency, broader answer evaluation and
+Agentic remain pending. Three other tool descriptions are optional proposals.
 
 The [replica-lag tool](docs/REPLICA_LAG_TOOL.md), raw-SQL importer and migration
 `0003` are deployed locally. Five states/four observations are committed, and all
@@ -102,9 +103,16 @@ cost units. [Example command](docs/COMMANDS.md#recorded-query-plans-via-enhanced
 
 Migration `0008` is applied locally. The [backup-run tool](docs/BACKUP_RUN_TOOL.md)
 reads synthetic job/date observations through `--backup-state-id`.
-Live checks verified lateness and integrity interpretation. The original
-backup-policy wording exposed a job-identity context gap recorded in the tool notes.
+Live checks verified lateness and integrity interpretation. [Source metadata](docs/SOURCE_CONTEXT.md)
+now supplies the pinned backup document's job identity to selection and grounding.
+The original question passed a matched live follow-up.
 [Example command](docs/COMMANDS.md#recorded-backup-runs-via-enhanced)
+
+Migration `0009` and the [table-statistics tool](docs/TABLE_STATISTICS_TOOL.md)
+are deployed. Enhanced v8 binds `--statistics-state-id` to three synthetic
+states/six records. Ten cases passed model-stub/real-SQL checks; a live two-tool
+answer distinguished the 80000-row table estimate from 24 plan-output rows.
+[Example command](docs/COMMANDS.md#recorded-table-statistics-via-enhanced)
 
 The first dense diagnostic found annotated evidence in the top five for five
 of six questions. P05 showed wording sensitivity; these are development
@@ -320,8 +328,8 @@ PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/
 PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python alembic current
 ```
 
-`check-db` is read-only. The project DB and repository head are both `0004`,
-verified on 2026-12-01.
+`check-db` is read-only. The project DB and repository head are both `0009`,
+verified on 2026-12-06.
 See [migrations](migrations/README.md) and
 [tracing](docs/TRACING_PLAN.md).
 The current corpus and original PostgreSQL vectors are already imported. For a new DB, the

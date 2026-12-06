@@ -28,6 +28,18 @@ complete; all five read-only tool calls also match the permanent records.
 Runner support remains pending. This case format is not an
 input to the existing document-dataset validator or answer runners.
 
+## Separate table-statistics cases — 2026-12-06
+
+[ST01–ST10](table_statistics_questions_v1.json) contain ten cases over three
+synthetic states, separate from the existing document/discovery sets. They
+cover estimates, unknown/zero/missing values, changed state, document allocation
+comparison and statistics combined with plans or indexes. Expected calls and
+answers remain evaluation-only. All ten passed with model stubs and real SQL;
+local discovery covered all nine tool-required cases at three. Live ST09
+correctly distinguished table and plan estimates. The preparation catalog
+pin remains v1.4.0; the deployed [tool](../../../docs/TABLE_STATISTICS_TOOL.md)
+uses v1.5.0. These checks are development evidence.
+
 ## Current annotations — version 1.8.0, 2026-11-25
 
 Use [expanded_questions_v1_8.json](expanded_questions_v1_8.json) for the current

@@ -1,10 +1,12 @@
 """Real SQL tools/traces with stubbed models; every write uses session-local tables."""
 
 from importlib import import_module
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
 from types import SimpleNamespace
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
@@ -13,13 +15,15 @@ from scripts.import_table_indexes import load_fixture as load_index_fixture
 from scripts.import_query_plans import load_fixture as load_plan_fixture
 from scripts.import_backup_runs import load_fixture as load_backup_fixture
 from scripts.import_table_schema import load_fixture as load_schema_fixture
+from scripts.import_table_statistics import load_fixture as load_statistics_fixture
 from rag_workflow_lab.config import load_database_settings, load_settings
+from rag_workflow_lab import source_context
 from rag_workflow_lab.embeddings import ADAPTER_VERSION, DOCUMENT_PREFIX, NORMALIZATION, QUERY_PREFIX, EmbeddingResult
 from rag_workflow_lab.store import (
     save_backup_runs_fixture, save_query_plans_fixture, save_replica_lag_fixture,
-    save_table_indexes_fixture, save_table_schema_fixture, save_tool_embeddings,
+    save_table_indexes_fixture, save_table_schema_fixture, save_table_statistics_fixture, save_tool_embeddings,
 )
-from rag_workflow_lab.tools import backup_run, database, query_plan, retrieval, table_indexes, table_schema
+from rag_workflow_lab.tools import backup_run, database, query_plan, retrieval, table_indexes, table_schema, table_statistics
 from rag_workflow_lab.workflows.enhanced import answer_question
 
 
@@ -47,7 +51,7 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         self.addCleanup(self.writer.close)
         for revision in ("0003_create_replica_lag_tables", "0004_create_tool_embeddings",
                          "0005_create_table_schema_states", "0006_create_table_index_states", "0007_create_query_plan_states",
-                         "0008_create_backup_run_states"):
+                         "0008_create_backup_run_states", "0009_create_table_statistics_states"):
             migration = import_module("migrations.versions." + revision)
             with patch.object(migration.op, "execute", side_effect=lambda statement:
                               self.reader.execute(statement.replace("CREATE TABLE", "CREATE TEMP TABLE"))):
@@ -62,6 +66,8 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         save_query_plans_fixture(self.reader, fixture, self.plan_digest)
         fixture, self.backup_digest = load_backup_fixture(ROOT / "data/sandbox/backup_runs_v1.json")
         save_backup_runs_fixture(self.reader, fixture, self.backup_digest)
+        fixture, self.statistics_digest = load_statistics_fixture(ROOT / "data/sandbox/table_statistics_v1.json")
+        save_table_statistics_fixture(self.reader, fixture, self.statistics_digest)
         settings = load_settings(ROOT / "configs/pilot.toml")
         model = {"model_id": settings.embedding.model_id, "revision": settings.embedding.revision,
                  "dimensions": 768, "device": "cpu", "dtype": "float32", "max_tokens": 1024,
@@ -75,7 +81,7 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
                 "token_count": 10, "embedding": [1.0] + [0.0] * 767}
         rows = [{**base, "tool_name": module.TOOL_DEFINITION["name"], "tool_version": module.TOOL_VERSION,
                  "card_text": module.TOOL_DEFINITION["description"], "input_schema": module.TOOL_DEFINITION["parameters"]}
-                for module in (retrieval, database, table_schema, table_indexes, query_plan, backup_run)]
+                for module in (retrieval, database, table_schema, table_indexes, query_plan, backup_run, table_statistics)]
         save_tool_embeddings(self.reader, rows)
         self.reader.commit()
         self.reader.read_only = True
@@ -106,6 +112,111 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
                                mode="threshold", writer=self.writer, reranker_settings=self.reranker,
                                tool_index_id="fixture-tools", replica_state_id=self.state_id)
 
+    def prepare_source_metadata(self, support_index="fixture-documents"):
+        quote = "Job ATLAS-BACKUP-DAILY covers atlas_telemetry."
+        self.reader.read_only = False
+        self.reader.execute("CREATE TEMP TABLE source_snapshots (snapshot_id TEXT, source_id TEXT, sha256 TEXT)")
+        self.reader.execute("CREATE TEMP TABLE chunks (chunk_id TEXT, snapshot_id TEXT, text TEXT)")
+        self.reader.execute("CREATE TEMP TABLE chunk_embeddings (index_id TEXT, chunk_id TEXT)")
+        self.reader.execute("INSERT INTO source_snapshots VALUES ('backup-snapshot', 'LOCAL-BACKUP', %s)", ("a" * 64,))
+        self.reader.execute("INSERT INTO chunks VALUES ('identity', 'backup-snapshot', %s)", (quote,))
+        self.reader.execute("INSERT INTO chunk_embeddings VALUES (%s, 'identity')", (support_index,))
+        self.reader.commit()
+        self.reader.read_only = True
+        directory = self.enterContext(TemporaryDirectory())
+        path = Path(directory) / "source_metadata.json"
+        path.write_text(json.dumps({"schema_version": 1, "version": source_context.VERSION, "sources": [{
+            "source_id": "LOCAL-BACKUP", "snapshot_id": "backup-snapshot", "source_sha256": "a" * 64,
+            "identities": [{"kind": "backup_job", "value": "ATLAS-BACKUP-DAILY", "evidence_chunk_id": "identity",
+                            "evidence_text_sha256": sha256(quote.encode()).hexdigest(), "quote": quote}],
+        }]}))
+        self.enterContext(patch.object(source_context, "METADATA_PATH", path))
+        self.document_search.return_value = [{**self.documents[0], "snapshot_id": "backup-snapshot",
+                                            "source_id": "LOCAL-BACKUP", "text": "Completion target is 02:00 UTC."}]
+        self.scorer.return_value = .99
+
+    def test_verified_source_identity_enables_the_original_backup_question(self):
+        self.prepare_source_metadata()
+        refs = json.loads((ROOT / "data/evaluation/dev/backup_run_questions_v1.json").read_text())
+        case = next(case for case in refs["cases"] if case["id"] == "BK02")
+        call, = case["expected_tool_calls"]
+        self.client.responses.create.side_effect = [
+            response(calls=[{**call, "call_id": "backup", "arguments": json.dumps(call["arguments"])}]),
+            response("The synthetic backup finished 12 minutes late. [S1][S2]"),
+        ]
+        result = answer_question(self.reader, self.embedder, self.client, self.generator, "fixture-documents",
+                                 case["question"], self.scorer, mode="threshold", writer=self.writer,
+                                 reranker_settings=self.reranker, tool_index_id="fixture-tools", backup_state_id="atlas-backups-v1-a")
+        self.assertEqual(result["outcome"], "answered")
+        self.assertNotIn("source_context", result["retrieved_chunks"][0])
+        selector, answer = [json.loads(call.kwargs["input"]) for call in self.client.responses.create.call_args_list]
+        self.assertEqual(selector["sources"][0]["source_context"], answer["sources"][0]["source_context"])
+        self.assertEqual(result["tool_results"][0]["result"], case["expected_result"])
+        metadata, = self.writer.execute("SELECT outputs FROM spans WHERE name='source_context'").fetchone()
+        self.assertEqual(metadata["contexts"]["backup-snapshot"], result["context"][0]["source_context"])
+        self.assertTrue(result["citation_validation"]["valid"])
+        self.document_search.assert_called_once()
+
+    def test_source_support_outside_the_selected_index_fails_before_hosted_calls(self):
+        self.prepare_source_metadata(support_index="other-index")
+        with self.assertRaisesRegex(ValueError, "pinned snapshot"):
+            answer_question(self.reader, self.embedder, self.client, self.generator, "fixture-documents",
+                            "Did the daily backup succeed on 2026-11-29?", self.scorer, mode="threshold",
+                            writer=self.writer, reranker_settings=self.reranker, tool_index_id="fixture-tools",
+                            backup_state_id="atlas-backups-v1-a")
+        self.client.responses.create.assert_not_called()
+        self.assertEqual(self.writer.execute("SELECT status FROM spans WHERE name='source_context'").fetchone(), ("error",))
+
+    def test_statistics_cases_preserve_values_joint_evidence_and_traces(self):
+        refs = json.loads((ROOT / "data/evaluation/dev/table_statistics_questions_v1.json").read_text())
+        self.assertEqual(self.statistics_digest, refs["fixture"]["sha256"])
+        for case in refs["cases"]:
+            with self.subTest(case=case["id"]):
+                self.client.reset_mock()
+                self.document_search.reset_mock()
+                documents = ([{**self.documents[0], "text": "\n".join(case["document_quotes"])}]
+                             if case.get("document_quotes") else [])
+                self.document_search.return_value = documents
+                self.scorer.return_value = .99
+                calls = case["expected_tool_calls"]
+                raw = [{**call, "call_id": f"stats-{i}", "arguments": json.dumps(call["arguments"])}
+                       for i, call in enumerate(calls)]
+                citations = " ".join(f"[S{i}]" for i in range(1, len(documents) + len(calls) + 1))
+                self.client.responses.create.side_effect = ([response(calls=raw), response(f"Stub {citations}.")]
+                                                            if calls else [response("The table is unresolved.")])
+                result = answer_question(self.reader, self.embedder, self.client, self.generator, "fixture-documents",
+                                         case["question"], self.scorer, mode="threshold", writer=self.writer,
+                                         reranker_settings=self.reranker, tool_index_id="fixture-tools",
+                                         **case["runtime_context"])
+                self.assertEqual(result["workflow_version"], "enhanced_tools_v8")
+                self.assertEqual(result["outcome"], "answered" if calls else "abstained")
+                self.assertEqual(self.client.responses.create.call_count, 2 if calls else 1)
+                self.document_search.assert_called_once()
+                if not calls:
+                    self.assertEqual(result["tool_results"], [])
+                    continue
+                results = {row["tool_name"]: row for row in result["tool_results"]}
+                self.assertEqual(set(results), {call["name"] for call in calls})
+                self.assertEqual(results["get_table_statistics"]["result"], case["expected_result"])
+                self.assertEqual(result["generation"]["prompt_version"], "answer_tools_v6")
+                self.assertIn("fresh exact COUNT(*)", result["generation"]["instructions"])
+                if "expected_plan_evidence" in case:
+                    plan = results["explain_query"]["result"]["plan"][0]["Plan"]
+                    self.assertEqual(plan["Plan Rows"], case["expected_plan_evidence"]["plan_rows"])
+                if "expected_index_names" in case:
+                    self.assertEqual([index["name"] for index in results["list_table_indexes"]["result"]["indexes"]],
+                                     case["expected_index_names"])
+                for source in result["sources"]:
+                    if source["kind"] == "tool":
+                        self.assertEqual(json.loads(source["text"]), results[source["tool_name"]])
+                        self.assertIn(source["label"], result["citation_validation"]["cited_labels"])
+                inputs, outputs = self.writer.execute(
+                    "SELECT inputs, outputs FROM spans WHERE trace_id=%s AND name='get_table_statistics'", (result["trace_id"],),
+                ).fetchone()
+                self.assertEqual(inputs["provenance"]["fixture_sha256"], self.statistics_digest)
+                self.assertEqual(inputs["provenance"]["record_origin"], "authored")
+                self.assertEqual(outputs, case["expected_result"])
+
     def test_backup_cases_preserve_sql_results_and_citation_sources(self):
         refs = json.loads((ROOT / "data/evaluation/dev/backup_run_questions_v1.json").read_text())
         self.assertEqual(self.backup_digest, refs["fixture"]["sha256"])
@@ -126,7 +237,7 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
                                          case["question"], self.scorer, mode="threshold", writer=self.writer,
                                          reranker_settings=self.reranker, tool_index_id="fixture-tools",
                                          backup_state_id=case["runtime_context"]["backup_state_id"])
-                self.assertEqual(result["workflow_version"], "enhanced_tools_v6")
+                self.assertEqual(result["workflow_version"], "enhanced_tools_v7")
                 self.assertEqual(result["outcome"], "answered" if calls else "abstained")
                 self.assertEqual(self.client.responses.create.call_count, 2 if calls else 1)
                 self.document_search.assert_called_once()

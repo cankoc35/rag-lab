@@ -259,11 +259,17 @@ verified a document/sandbox index comparison. The
 verified a tool-only invalid-index answer. The [recorded-plan tool](EXPLAIN_QUERY_TOOL.md)
 is now deployed in Enhanced v5 with live index/plan and cost-unit checks.
 The [backup-run tool](BACKUP_RUN_TOOL.md) is deployed in Enhanced v6. The
-next proposed capability is `get_table_statistics`. Backup job-identity
-coverage remains an open retrieval issue when the first five chunks omit it.
+[table-statistics tool](TABLE_STATISTICS_TOOL.md) is deployed in Enhanced v8,
+bringing the current scope to seven capabilities. The other three proposals
+are optional; do not treat a ten-tool implementation as required.
+[Verified source context](SOURCE_CONTEXT.md)
+resolved the original BK02 identity gap for the pinned backup source. Broader
+identity coverage requires corresponding source annotations and checks.
 Concurrency and dependent planning remain later work.
-Build the [remaining proposed tools](TOOL_CATALOG.md) in tested increments.
-Exact conditions, final catalog size, budgets and grounding/retry policy remain open.
+The next proposed stage is to design bounded Agentic control over these same
+seven capabilities and frozen states. Define its development cases and call
+limits before implementation. Broader Enhanced evaluation, final catalog size,
+budgets and grounding/retry policy remain open.
 
 The authorized P07/P05/P19 Luna sample is complete after replacing the expired
 key. All three original responses pass the updated quote check offline; see
