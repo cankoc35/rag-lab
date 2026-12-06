@@ -95,3 +95,9 @@ on 2026-12-05. It adds `backup_run_states` for versioned authored backup records
 Three states and six run records were imported and verified. See the
 [tool contract](../docs/BACKUP_RUN_TOOL.md) and
 [commands](../docs/COMMANDS.md#recorded-backup-run-storage).
+
+Revision [0009](versions/0009_create_table_statistics_states.py) was applied
+locally on 2026-12-06. It adds `table_statistics_states` for immutable synthetic
+row/page estimates and total bytes. Three states/six records were imported and
+verified. See the [contract](../docs/TABLE_STATISTICS_TOOL.md) and
+[commands](../docs/COMMANDS.md#recorded-table-statistics-storage).

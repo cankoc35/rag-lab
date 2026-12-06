@@ -540,6 +540,58 @@ def get_table_indexes(connection, state_id: str, table_name: str) -> dict:
             "indexes": [] if indexes is None else indexes}
 
 
+def save_table_statistics_fixture(connection, fixture: dict, fixture_sha256: str) -> None:
+    """Save immutable statistics states in the caller's transaction."""
+    from psycopg.types.json import Jsonb
+
+    with connection.cursor() as cursor:
+        for state in fixture["states"]:
+            tables = {table["table_name"]: {key: value for key, value in table.items() if key != "table_name"}
+                      for table in state["tables"]}
+            cursor.execute("""
+                INSERT INTO table_statistics_states
+                    (state_id, fixture_id, fixture_version, fixture_sha256, document_state, tables)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                ON CONFLICT (state_id) DO UPDATE SET state_id = EXCLUDED.state_id
+                WHERE (table_statistics_states.fixture_id, table_statistics_states.fixture_version,
+                       table_statistics_states.fixture_sha256, table_statistics_states.document_state,
+                       table_statistics_states.tables)
+                    = (EXCLUDED.fixture_id, EXCLUDED.fixture_version, EXCLUDED.fixture_sha256,
+                       EXCLUDED.document_state, EXCLUDED.tables)
+            """, (state["state_id"], fixture["fixture_id"], fixture["fixture_version"],
+                  fixture_sha256, fixture["document_state"], Jsonb(tables)))
+            if cursor.rowcount != 1:
+                raise ValueError(f"Stored table statistics state differs: {state['state_id']}")
+
+
+def get_table_statistics_state(connection, state_id: str) -> dict:
+    """Read fixture provenance for an application-selected statistics state."""
+    from psycopg.rows import dict_row
+
+    with connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute("""
+            SELECT state_id, fixture_id, fixture_version, fixture_sha256, document_state
+            FROM table_statistics_states WHERE state_id = %s
+        """, (state_id,))
+        state = cursor.fetchone()
+    if state is None:
+        raise ValueError("Unknown table statistics state.")
+    return state
+
+
+def get_table_statistics(connection, state_id: str, table_name: str) -> dict:
+    """Preserve unknown estimates, zero values and missing records separately."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT tables -> %s::text FROM table_statistics_states WHERE state_id = %s", (table_name, state_id))
+        row = cursor.fetchone()
+    if row is None:
+        raise ValueError("Unknown table statistics state.")
+    statistics = row[0]
+    values = statistics if statistics is not None else dict.fromkeys(("estimated_rows", "pages", "total_bytes", "recorded_at"))
+    return {"state_id": state_id, "table_name": table_name,
+            "status": "not_found" if statistics is None else "available", **values}
+
+
 def save_query_plans_fixture(connection, fixture: dict, fixture_sha256: str) -> None:
     """Save complete immutable states in the caller's transaction."""
     from psycopg.types.json import Jsonb
@@ -647,3 +699,17 @@ def get_backup_run(connection, state_id: str, job_id: str, run_date: str) -> dic
             "archive_bytes", "archive_sha256", "integrity_check",
         ))}
     return {**result, **row[0]}
+
+
+def get_source_context_evidence(connection, index_id: str, snapshot_id: str, chunk_id: str) -> dict | None:
+    """Read supporting source text within the selected document index."""
+    from psycopg.rows import dict_row
+
+    with connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute("""
+            SELECT s.source_id, s.sha256 AS source_sha256, c.text
+            FROM chunks c JOIN source_snapshots s USING (snapshot_id)
+            JOIN chunk_embeddings e USING (chunk_id)
+            WHERE e.index_id = %s AND c.snapshot_id = %s AND c.chunk_id = %s
+        """, (index_id, snapshot_id, chunk_id))
+        return cursor.fetchone()

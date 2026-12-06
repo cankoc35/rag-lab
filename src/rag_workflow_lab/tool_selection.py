@@ -5,7 +5,7 @@ from importlib.resources import files
 import json
 import re
 
-from rag_workflow_lab.llm import build_answer_input, generate_text
+from rag_workflow_lab.llm import build_answer_input, evidence_text, generate_text
 from rag_workflow_lab.tool_retrieval import TOOL_LIMIT
 from rag_workflow_lab.tools.backup_run import is_job_id, is_run_date
 from rag_workflow_lab.tools.table_schema import is_table_name
@@ -67,7 +67,7 @@ def validate_calls(raw_calls: list[dict], candidates: list[dict], question: str,
     if len(raw_calls) > TOOL_LIMIT:
         raise ValueError("Too many selected tool calls.")
     available = {item["tool_name"]: item for item in candidates}
-    known_text = question + "\n" + "\n".join(item["text"] for item in documents)
+    known_text = question + "\n" + "\n".join(evidence_text(item) for item in documents)
     calls, names, ids = [], set(), set()
     for call in raw_calls:
         name, call_id = call["name"], call["call_id"]
@@ -82,7 +82,7 @@ def validate_calls(raw_calls: list[dict], candidates: list[dict], question: str,
         for key, value in arguments.items():
             parameter = schema["properties"][key]
             # A qualified column also identifies its table.
-            table_tool = name in ("inspect_table_schema", "list_table_indexes")
+            table_tool = name in ("inspect_table_schema", "list_table_indexes", "get_table_statistics")
             column_suffix = r"(?:\.[a-z_][a-z_0-9]*)?" if table_tool else ""
             if (parameter["type"] != "string" or not isinstance(value, str) or not value.strip()
                     or ("enum" in parameter and value not in parameter["enum"])

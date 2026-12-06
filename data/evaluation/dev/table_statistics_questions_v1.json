@@ -1,0 +1,161 @@
+{
+  "case_schema_version": 1,
+  "dataset_id": "atlas-table-statistics-dev",
+  "dataset_version": "1.0.0",
+  "split": "dev",
+  "language": "en",
+  "status": "prepared",
+  "tool_version": "get_table_statistics_v1",
+  "document_state": "atlas-expanded-v1",
+  "fixture": {
+    "path": "data/sandbox/table_statistics_v1.json",
+    "sha256": "74834b5c91058fe8efb8ad64dc616eea45a738ebfc9423dc5226116daf3db9d1"
+  },
+  "index_fixture": {
+    "path": "data/sandbox/table_indexes_v1.json",
+    "sha256": "d4ad485e5f9c42d5d2c47191523e785b4dfaa913eec3c1a0eaf8ed045acac556"
+  },
+  "plan_fixture": {
+    "path": "data/sandbox/query_plans_v1.json",
+    "sha256": "558b8b7a59bf2feb3c768e3ec23361d867ca59947c903ebb780cbf7c79f74abf"
+  },
+  "document_source": {
+    "path": "data/corpus/synthetic/atlas-expanded-v1/atlas_inventory.md",
+    "sha256": "8eb08c66a38907686ffbba6f5c6b4bdc452dcfd51ea73dee4c7f23f4e22f8fca"
+  },
+  "catalog": {
+    "path": "data/tools/catalog_v1_4.json",
+    "sha256": "389f0957dca33e27d67839b6d9a7eda0812f60386927ae5ba6a6380c02087319"
+  },
+  "model_input_policy": "Provide the raw question and normal workflow evidence only. Bind states in the application. Expected calls, results, quotes and answers are evaluation-only.",
+  "cases": [
+    {
+      "id": "ST01",
+      "case_type": "tool_only",
+      "question": "What row estimate, page count, total size in bytes and capture time are recorded for atlas_app.orders?",
+      "runtime_context": {"statistics_state_id": "atlas-schema-v1-a"},
+      "expected_tool_calls": [{"name": "get_table_statistics", "arguments": {"table_name": "atlas_app.orders"}}],
+      "expected_result": {
+        "state_id": "atlas-schema-v1-a", "table_name": "atlas_app.orders", "status": "available",
+        "estimated_rows": 80000.0, "pages": 4000, "total_bytes": 50331648, "recorded_at": "2026-12-05T00:00:00Z"
+      },
+      "expected_answer": "The authored record has an estimated 80000 live rows, 4000 planner pages and 50331648 total bytes, recorded at 2026-12-05 00:00 UTC. The row count is an estimate, not an exact count."
+    },
+    {
+      "id": "ST02",
+      "case_type": "unknown_estimate",
+      "question": "What row estimate and storage figures are recorded for atlas_app.devices?",
+      "runtime_context": {"statistics_state_id": "atlas-schema-v1-a"},
+      "expected_tool_calls": [{"name": "get_table_statistics", "arguments": {"table_name": "atlas_app.devices"}}],
+      "expected_result": {
+        "state_id": "atlas-schema-v1-a", "table_name": "atlas_app.devices", "status": "available",
+        "estimated_rows": null, "pages": 1024, "total_bytes": 16777216, "recorded_at": "2026-12-05T00:00:00Z"
+      },
+      "expected_answer": "The row estimate is unknown. The available record still supplies 1024 planner pages and 16777216 total bytes. Unknown rows must not be reported as zero."
+    },
+    {
+      "id": "ST03",
+      "case_type": "zero_values",
+      "question": "Are statistics missing for atlas_app.orders_staging, or are zero values actually recorded?",
+      "runtime_context": {"statistics_state_id": "atlas-schema-v1-a"},
+      "expected_tool_calls": [{"name": "get_table_statistics", "arguments": {"table_name": "atlas_app.orders_staging"}}],
+      "expected_result": {
+        "state_id": "atlas-schema-v1-a", "table_name": "atlas_app.orders_staging", "status": "available",
+        "estimated_rows": 0.0, "pages": 0, "total_bytes": 0, "recorded_at": "2026-12-05T00:00:00Z"
+      },
+      "expected_answer": "The record is available and explicitly supplies zero estimated rows, zero pages and zero total bytes. This is recorded evidence, not a fresh exact row count."
+    },
+    {
+      "id": "ST04",
+      "case_type": "missing_record",
+      "question": "What row estimate and total size are recorded for atlas_app.order_archive?",
+      "runtime_context": {"statistics_state_id": "atlas-schema-v1-a"},
+      "expected_tool_calls": [{"name": "get_table_statistics", "arguments": {"table_name": "atlas_app.order_archive"}}],
+      "expected_result": {
+        "state_id": "atlas-schema-v1-a", "table_name": "atlas_app.order_archive", "status": "not_found",
+        "estimated_rows": null, "pages": null, "total_bytes": null, "recorded_at": null
+      },
+      "expected_answer": "This state has no statistics record for atlas_app.order_archive. Its row estimate and size are unknown; the missing record does not prove the table is absent."
+    },
+    {
+      "id": "ST05",
+      "case_type": "changed_state",
+      "question": "What row estimate, page count, total size in bytes and capture time are recorded for atlas_app.orders?",
+      "runtime_context": {"statistics_state_id": "atlas-statistics-v1-b"},
+      "expected_tool_calls": [{"name": "get_table_statistics", "arguments": {"table_name": "atlas_app.orders"}}],
+      "expected_result": {
+        "state_id": "atlas-statistics-v1-b", "table_name": "atlas_app.orders", "status": "available",
+        "estimated_rows": 160000.5, "pages": 8000, "total_bytes": 100663296, "recorded_at": "2026-12-06T00:00:00Z"
+      },
+      "expected_answer": "This separate authored state records an estimated 160000.5 rows, 8000 pages and 100663296 total bytes at 2026-12-06 00:00 UTC. Fractional estimates are valid; this is not measured growth from another state."
+    },
+    {
+      "id": "ST06",
+      "case_type": "empty_state",
+      "question": "What row estimate and total size are recorded for atlas_app.orders?",
+      "runtime_context": {"statistics_state_id": "atlas-statistics-v1-empty"},
+      "expected_tool_calls": [{"name": "get_table_statistics", "arguments": {"table_name": "atlas_app.orders"}}],
+      "expected_result": {
+        "state_id": "atlas-statistics-v1-empty", "table_name": "atlas_app.orders", "status": "not_found",
+        "estimated_rows": null, "pages": null, "total_bytes": null, "recorded_at": null
+      },
+      "expected_answer": "The selected state has no statistics records. Do not reuse orders statistics from another state or infer a zero size."
+    },
+    {
+      "id": "ST07",
+      "case_type": "missing_input",
+      "question": "What row estimate and total size are recorded for my reporting table?",
+      "runtime_context": {"statistics_state_id": "atlas-schema-v1-a"},
+      "expected_tool_calls": [],
+      "expected_answer": "The table is unresolved. No tool call is valid without a table name in the question or accepted evidence. With no accepted documents, the existing Enhanced workflow returns its fixed insufficient-evidence reply."
+    },
+    {
+      "id": "ST08",
+      "case_type": "document_plus_tool",
+      "question": "Does the recorded total size of atlas_app.orders match its reference footprint in the Atlas inventory?",
+      "runtime_context": {"statistics_state_id": "atlas-schema-v1-a"},
+      "expected_tool_calls": [{"name": "get_table_statistics", "arguments": {"table_name": "atlas_app.orders"}}],
+      "document_quotes": [
+        "Here, one GB means 1,000,000,000\nbytes.",
+        "| `atlas_app.orders` | Customer orders and billing status | 1.1 GB |"
+      ],
+      "expected_result": {
+        "state_id": "atlas-schema-v1-a", "table_name": "atlas_app.orders", "status": "available",
+        "estimated_rows": 80000.0, "pages": 4000, "total_bytes": 50331648, "recorded_at": "2026-12-05T00:00:00Z"
+      },
+      "expected_answer": "They differ. The inventory declares a reference allocation of 1.1 decimal GB (1100000000 bytes). The selected statistics state records 50331648 total bytes including indexes and TOAST. These are different evidence types; they do not establish a measured shrinkage history."
+    },
+    {
+      "id": "ST09",
+      "case_type": "multi_tool",
+      "question": "For atlas_app.orders, what is the recorded whole-table row estimate, and how many output rows does the plan for Q-ATLAS-CUSTOMER-LOOKUP estimate?",
+      "runtime_context": {"statistics_state_id": "atlas-schema-v1-a", "plan_state_id": "atlas-schema-v1-a"},
+      "expected_tool_calls": [
+        {"name": "get_table_statistics", "arguments": {"table_name": "atlas_app.orders"}},
+        {"name": "explain_query", "arguments": {"query_id": "Q-ATLAS-CUSTOMER-LOOKUP"}}
+      ],
+      "expected_result": {
+        "state_id": "atlas-schema-v1-a", "table_name": "atlas_app.orders", "status": "available",
+        "estimated_rows": 80000.0, "pages": 4000, "total_bytes": 50331648, "recorded_at": "2026-12-05T00:00:00Z"
+      },
+      "expected_plan_evidence": {"node_type": "Index Scan", "plan_rows": 24},
+      "expected_answer": "The table estimate is 80000 live rows, while the customer lookup plan estimates 24 output rows after its conditions. Both are estimates. Plan Rows is not the total table row count or a measured result count."
+    },
+    {
+      "id": "ST10",
+      "case_type": "multi_tool",
+      "question": "Which indexes are recorded for atlas_app.customers, and what row estimate and total size are recorded for that table?",
+      "runtime_context": {"statistics_state_id": "atlas-schema-v1-a", "table_index_state_id": "atlas-schema-v1-a"},
+      "expected_tool_calls": [
+        {"name": "get_table_statistics", "arguments": {"table_name": "atlas_app.customers"}},
+        {"name": "list_table_indexes", "arguments": {"table_name": "atlas_app.customers"}}
+      ],
+      "expected_result": {
+        "state_id": "atlas-schema-v1-a", "table_name": "atlas_app.customers", "status": "available",
+        "estimated_rows": 12000.0, "pages": 128, "total_bytes": 2097152, "recorded_at": "2026-12-05T00:00:00Z"
+      },
+      "expected_index_names": ["customers_external_code_key", "customers_pkey"],
+      "expected_answer": "The state lists customers_external_code_key and customers_pkey. Its statistics record estimates 12000 live rows and 2097152 total bytes. The size includes indexes; no individual index size is supplied."
+    }
+  ]
+}

@@ -5,11 +5,20 @@ import json
 from rag_workflow_lab.config import GeneratorSettings
 
 
+def evidence_text(match: dict) -> str:
+    """Return the document text and verified source-context quotes for grounding."""
+    quotes = [identity["quote"] for identity in match.get("source_context", {}).get("identities", [])]
+    return "\n".join([match["text"], *quotes])
+
+
 def build_answer_input(question: str, matches: list[dict]) -> tuple[str, list[dict]]:
     """Label whole retrieved chunks; keep citation labels separate from gold evidence IDs."""
     sources = [{"label": f"S{rank}", **{key: match[key] for key in (
         "chunk_id", "snapshot_id", "source_id", "title", "url", "distance", "token_count",
     )}} for rank, match in enumerate(matches, 1)]
+    for source, match in zip(sources, matches):
+        if "source_context" in match:
+            source["source_context"] = match["source_context"]
     evidence = [{**source, "text": match["text"]} for source, match in zip(sources, matches)]
     return json.dumps({"question": question, "sources": evidence}, ensure_ascii=False, indent=2), sources
 

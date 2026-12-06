@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "version": "source-context-v1",
+  "sources": [
+    {
+      "source_id": "LOCAL-BACKUP",
+      "snapshot_id": "LOCAL-BACKUP-680206816dba1b08",
+      "source_sha256": "48f193635d43485c632dac9202025aff47c8f0e83ef4f0184a15bd80655f5d64",
+      "identities": [
+        {
+          "kind": "backup_job",
+          "value": "ATLAS-BACKUP-DAILY",
+          "evidence_chunk_id": "LOCAL-BACKUP-8d97505281ad3d4f493daee186848dbae48b8b394e8bad73fdea02563f2afc0f",
+          "evidence_text_sha256": "b5fb71d8c4e3327f500e95c4cba4dc21eb87e0a1bfc417e32d5236668be73607",
+          "quote": "Job `ATLAS-BACKUP-DAILY` covers database `atlas_telemetry`"
+        }
+      ]
+    }
+  ]
+}

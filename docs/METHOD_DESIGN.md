@@ -1,6 +1,6 @@
 # Method-level design — first draft
 
-**Status:** Working draft, updated 2026-12-02. The owner approved the initial
+**Status:** Working draft, updated 2026-12-06. The owner approved the initial
 Simple/Enhanced design below, PostgreSQL docs/synthetic-runbook pilot and
 prior-knowledge controls. Agentic details, the router and final thesis protocol
 remain open. The supervisor liked the
@@ -47,7 +47,7 @@ flowchart LR
 | Workflow | Initial behavior | Decision status |
 | --- | --- | --- |
 | Simple | One dense retrieval pass, then answer or abstain. No hybrid search, reranking or sandbox tools in the initial baseline. | Implemented; live P01–P06 completed on 2026-11-17. Editorial review found four answers meeting recorded requirements and P03/P05 partial; broader controls remain. |
-| Enhanced | Hybrid/reranked documents plus hybrid tool retrieval (up to three candidates), one Luna selection/argument pass, validated execution, joint evidence check and answer. Control flow is bounded. | Integrated for replica lag; model-stub/real-SQL tests and mixed-evidence/tool-only/NULL/no-row live checks pass. Broader evaluation and eight additional capabilities pending. |
+| Enhanced | Hybrid/reranked documents, a 0.95 document gate, hybrid tool retrieval (up to three candidates), one selection/argument pass, validated execution and direct generation. | Seven capabilities integrated; model-stub/real-SQL and selected live checks pass. Broader evaluation remains. Three extra proposals are optional. |
 | Agentic | Shared relevant tool access; the model chooses actions from observations within limits. | General direction retained; detailed design deferred until that stage. |
 | Router | Chooses a workflow using permitted input signals. | Proposed; designed after fixed workflows and Agentic. |
 
@@ -113,6 +113,19 @@ and interpretation of cost units. See the [contract and limits](EXPLAIN_QUERY_TO
 application-bound state and exact job/date lookup. Catalog v1.4.0 enables six
 capabilities. Job outcome, completion target, integrity checks and restore
 evidence retain their separate meanings. See the [contract and limits](BACKUP_RUN_TOOL.md).
+
+**Source context, 2026-12-06:** backup-enabled Enhanced v7 attaches versioned,
+verified source identity facts to accepted document chunks. The supporting
+quote is available to both the model and argument grounding. The original
+document ranking and five-chunk selection are retained. See [verification](SOURCE_CONTEXT.md).
+
+**Table statistics, 2026-12-06:** the [contract and separate dev
+cases](TABLE_STATISTICS_TOOL.md) distinguish whole-table estimates, filtered
+plan estimates, reference allocations and recorded total bytes. Three synthetic
+states/six records are deployed. Enhanced v8 uses catalog v1.5.0 and
+`answer_tools_v6`. The current scope may stop at seven shared capabilities;
+the other three proposals are optional. Future Agentic comparisons should use
+the same capabilities, permissions and frozen states.
 
 **Earlier implementation, 2026-12-02:** `enhanced_tools_v1` runs
 document search once and excludes `search_documents` from additional-tool SQL

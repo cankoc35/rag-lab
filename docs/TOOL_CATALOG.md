@@ -1,13 +1,12 @@
 # Proposed shared tool catalog
 
-**Updated:** 2026-12-02. The owner requests at least six tools and would like
-to explore ten. The earlier four-tool suggestion is superseded. The
-catalog below is not frozen. `search_documents_v1` is implemented and called
-by Enhanced's fixed Python path. `get_replica_lag_v1` is deployed and integrated
-into bounded Enhanced selection/execution and joint evidence checks. The
-other eight tools remain proposals. All ten now have versioned cards in
-[catalog_v1](#versioned-catalog--catalog_v1); the eight unimplemented cards are
-`planned` with draft schemas.
+**Updated:** 2026-12-06. The current scope is seven tools; reaching ten is
+optional. [Catalog v1.5.0](../data/tools/catalog_v1_5.json) enables document
+search, replica lag, schema inspection, index listing, recorded plans and backup
+runs and [table statistics](TABLE_STATISTICS_TOOL.md). Three optional cards
+remain planned and cannot appear in enabled-only runtime discovery.
+All ten have [versioned cards](#versioned-catalogs). Dated sections below retain
+their earlier implementation boundaries. The final catalog is not frozen.
 One-pass model-selected calling is implemented for Enhanced; Agentic registration
 and observation-driven replanning are not implemented.
 
@@ -30,8 +29,8 @@ outputs: columns/types/constraints versus index methods/keys/predicates.
 The first six are the proposed initial set; the last four extend diagnostics.
 Every database capability is read-only and restricted to the selected sandbox
 scope. Synthetic fixtures record their version and any relevant observation
-time. Replica lag and schema inspection are available in Enhanced. The remaining
-contracts and DB tables are later work.
+time. The first six and table statistics are available in Enhanced. Query
+metrics, lock snapshots and maintenance history remain optional proposals.
 
 | Stage | Candidate | Evidence returned | Example question |
 | --- | --- | --- | --- |
@@ -341,5 +340,8 @@ deployed with fixture provenance and live checks. The
 [backup-run tool](BACKUP_RUN_TOOL.md) is now deployed as well. [Catalog v1.4.0](../data/tools/catalog_v1_4.json)
 enables six capabilities including fixed document search. Its new collection
 is imported. Older collections remain available for their original checks.
+The [table-statistics tool](TABLE_STATISTICS_TOOL.md) is deployed in Enhanced
+v8 with catalog v1.5.0. Seven capabilities are enabled. The other three tools
+are optional; next propose Agentic control over the same seven interfaces.
 Concurrency, dependent planning and Agentic remain separate work. Historical
 document-only controls and discovery reports remain unchanged.

@@ -200,8 +200,9 @@ documents do not prevent tool calls. Discovery excludes completed document
 search and tools without a bound state before SQL limits. One
 Luna selection pass chooses validated calls. Accepted documents and actual tool
 results go directly to answer generation. Empty sources return a fixed message.
-The bound states determine whether `get_replica_lag`, `inspect_table_schema`,
-or both are eligible. [Flow and verification](ENHANCED_TOOLS.md)
+The bound states determine which additional tools are eligible. The current
+catalog has seven enabled capabilities. `--statistics-state-id` selects
+Enhanced v8. [Flow and verification](ENHANCED_TOOLS.md)
 
 ```sh
 PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python 3.11 scripts/run_enhanced_rag.py \
@@ -316,13 +317,34 @@ PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python
   --index-id nomic-b2793fdf4ef7869c0589851fb5ee19da961118e251066311e0219f79d534c3d1 \
   --tool-index-id tools-cae04b3a055467e2ebe8367b96eddd0563b7602c2d2a3121cdf4ed8059998f6f \
   --backup-state-id atlas-backups-v1-a \
-  --question "Did ATLAS-BACKUP-DAILY on 2026-11-29 finish by the completion target in the Atlas backup policy?" \
+  --question "Did the 2026-11-29 daily backup finish by the completion target in the Atlas backup policy?" \
   --call-api
 ```
 
-`--backup-state-id` binds the synthetic backup records. Supply the job/date
-in the question or ensure they appear in accepted documents. The
-[backup notes](BACKUP_RUN_TOOL.md) describe the recorded resource-identity miss.
+`--backup-state-id` binds the synthetic backup records. Enhanced v7 supplies
+the pinned backup source's declared job ID through verified source metadata.
+The date comes from this question. See the [source-context verification](SOURCE_CONTEXT.md).
+
+#### Recorded table statistics via Enhanced
+
+Compare a whole-table row estimate with a query plan's output estimate. This
+makes up to two paid requests and writes traces.
+
+```sh
+PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python 3.11 scripts/run_enhanced_rag.py \
+  --index-id nomic-b2793fdf4ef7869c0589851fb5ee19da961118e251066311e0219f79d534c3d1 \
+  --tool-index-id tools-0e44ca7c7454d12a61c4916dd91498090271845c859b7a45617af3350182a9f5 \
+  --statistics-state-id atlas-schema-v1-a \
+  --plan-state-id atlas-schema-v1-a \
+  --question "For atlas_app.orders, what is the recorded whole-table row estimate, and how many output rows does the plan for Q-ATLAS-CUSTOMER-LOOKUP estimate?" \
+  --call-api
+```
+
+`--statistics-state-id` binds the synthetic statistics. The model supplies only
+`table_name`. To ask only for statistics, omit `--plan-state-id` and replace
+the question with `What row estimate and total size are recorded for atlas_app.orders?`.
+Other state flags can expose replica, schema, index and backup capabilities
+from the same seven-tool catalog. See [contract and checks](TABLE_STATISTICS_TOOL.md).
 
 ## Changed-evidence control
 
@@ -800,8 +822,8 @@ PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/
 ```
 
 Append `--sql` to `upgrade head` to print the upgrade SQL without applying it.
-Repository head and the local application DB are both `0008`. The separate
-tool table holds both ten-card collections; the v1.0.0 diagnostic remains available.
+Repository head and the local application DB are both `0009`. The separate
+tool table holds six ten-card collections; the v1.0.0 diagnostic remains available.
 See [migration notes](../migrations/README.md).
 
 ### Tool-embedding schema
@@ -912,6 +934,21 @@ PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/
 ```
 
 Use the returned `index_id` for `--backup-state-id` runs.
+
+#### Import the statistics-enabled catalog
+
+The v1.5.0 collection has seven enabled and three optional planned cards.
+It is deployed locally. For a fresh setup, use a fresh output directory:
+
+```sh
+PYTHONPATH=src uv run --offline --locked --no-project --python 3.11 scripts/embed_tool_catalog.py \
+  --catalog data/tools/catalog_v1_5.json --output-dir outputs/tool_embeddings/statistics-enabled
+PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python python scripts/import_tool_embeddings.py \
+  --catalog data/tools/catalog_v1_5.json --artifact outputs/tool_embeddings/statistics-enabled/tool_embeddings.json
+```
+
+Use the returned `index_id` for `--statistics-state-id` runs. Planned cards
+cannot execute or appear in enabled-only runtime discovery.
 
 ### Check tool retrieval
 
@@ -1035,6 +1072,23 @@ run the PostgreSQL checks against session-local temporary tables:
 ```sh
 PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python alembic upgrade 0006:0007 --sql
 PYTHONPATH=src:. RAG_LAB_TEST_DB=1 uv run --offline --no-project --env-file .env --python .venv/bin/python python -m unittest discover -s tests/integration -p test_query_plans_store.py -v
+```
+
+## Recorded table statistics storage
+
+Migration `0009` and the three-state/six-record fixture are deployed locally.
+For a fresh setup, these commands create storage and commit the records:
+
+```sh
+PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/python alembic upgrade 0009
+PYTHONPATH=src:. uv run --offline --no-project --env-file .env --python .venv/bin/python python scripts/import_table_statistics.py
+```
+
+Use `--fixture PATH` for another versioned fixture. Preview just this migration
+without changing the DB:
+
+```sh
+POSTGRES_PASSWORD=offline-preview .venv/bin/alembic upgrade 0008:0009 --sql
 ```
 
 ## Recorded backup run storage

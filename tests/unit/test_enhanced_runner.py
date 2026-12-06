@@ -301,11 +301,36 @@ class EnhancedRunnerTests(unittest.TestCase):
             self.assertEqual(self.run_cli("--question", "Did ATLAS-BACKUP-DAILY succeed on 2026-11-28?",
                                           "--tool-index-id", "backup-index", "--backup-state-id", state["state_id"]), 0)
         _, report = self.read_report()
-        self.assertEqual(report["workflow_version"], "enhanced_tools_v6")
+        self.assertEqual(report["workflow_version"], "enhanced_tools_v7")
         self.assertEqual(report["backup_state"], state)
         self.assertEqual(self.answer.call_args.kwargs["backup_state_id"], state["state_id"])
         enabled.assert_called_once_with(self.reader, "backup-index", "get_backup_run")
         read_state.assert_called_once_with(self.reader, state["state_id"])
+
+    def test_statistics_state_cli_forwards_state_and_v8_provenance(self):
+        state = {"state_id": "atlas-schema-v1-a", "fixture_sha256": "statistics-hash"}
+        with patch.object(runner, "get_tool_embedding_index", return_value={"index_id": "statistics-index"}), \
+                patch.object(runner, "validate_tool_index"), \
+                patch.object(runner, "tool_is_enabled", return_value=True) as enabled, \
+                patch.object(runner, "get_table_statistics_state", return_value=state) as read_state:
+            self.assertEqual(self.run_cli("--all", "--tool-index-id", "statistics-index",
+                                          "--statistics-state-id", state["state_id"]), 0)
+        _, report = self.read_report()
+        self.assertEqual(report["workflow_version"], "enhanced_tools_v8")
+        self.assertEqual(report["statistics_state"], state)
+        self.assertEqual(self.answer.call_args.kwargs["statistics_state_id"], state["state_id"])
+        enabled.assert_called_once_with(self.reader, "statistics-index", "get_table_statistics")
+        read_state.assert_called_once_with(self.reader, state["state_id"])
+
+    def test_planned_statistics_card_fails_before_model_loading(self):
+        with patch.object(runner, "get_tool_embedding_index", return_value={"index_id": "old"}), \
+                patch.object(runner, "validate_tool_index"), \
+                patch.object(runner, "tool_is_enabled", return_value=False), self.assertRaises(SystemExit):
+            self.run_cli("--all", "--tool-index-id", "old", "--statistics-state-id", "atlas-schema-v1-a")
+        self.embedding_loader.assert_not_called()
+        self.reranker_loader.assert_not_called()
+        self.openai.assert_not_called()
+        self.assertIn("get_table_statistics enabled", self.stderr.getvalue())
 
     def test_planned_backup_card_fails_before_model_loading(self):
         with patch.object(runner, "get_tool_embedding_index", return_value={}), \
@@ -324,6 +349,7 @@ class EnhancedRunnerTests(unittest.TestCase):
                  ("--all", "--table-index-state-id", "atlas-schema-v1-a"),
                  ("--all", "--plan-state-id", "atlas-schema-v1-a"),
                  ("--all", "--backup-state-id", "atlas-backups-v1-a"),
+                 ("--all", "--statistics-state-id", "atlas-schema-v1-a"),
                  ("--all", "--tool-index-id", "tools-index", "--replica-state-id", "state-b", "--mode", "baseline"),
                  ("--question", " "))
         for arguments in cases:

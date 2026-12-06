@@ -1,6 +1,6 @@
 # Evaluation protocol — first draft
 
-**Status:** Working draft, updated 2026-12-02. The owner approved the initial
+**Status:** Working draft, updated 2026-12-06. The owner approved the initial
 Simple/Enhanced design, prior-knowledge controls and PostgreSQL
 docs/synthetic-runbook pilot. Metrics, thresholds,
 final thesis sample sizes, and the complete final protocol remain open. This is a planning
@@ -226,6 +226,29 @@ missing arguments. The full set passed with model stubs and real SQL. Local
 hybrid discovery found the required tool at three for all eight call-required
 cases. No-call cases are separate. Keep live wording variants and the observed
 job-identity retrieval miss explicit. See [results](BACKUP_RUN_TOOL.md).
+
+**Source-context comparison, 2026-12-06:** replayed the original failed BK02
+selection with its exact five chunks and verified source identity metadata.
+The original proposed call now passes grounding. Two prior successful calls
+and results also matched offline. One real Luna follow-up used the unchanged
+question and retrieved chunks and correctly reported a 12-minute delay.
+Record the enriched source metadata and its hashes as an experimental input.
+This is a matched development case for one pinned source. See
+[verification](SOURCE_CONTEXT.md#verification--2026-12-06).
+
+**Table-statistics checks, 2026-12-06:** the separate
+[ten-case set](../data/evaluation/dev/table_statistics_questions_v1.json) pins
+three synthetic states, supporting plan/index fixtures and the inventory.
+ST01/ST05 reuse the same question under different states. Unknown, zero and
+missing values remain separate; ST09/ST10 require two tools. All ten passed
+model-stub/real-SQL checks. Actual local dense/full-text/hybrid each covered
+the full required set at three for nine tool-required cases. ST07 is separate.
+One live ST09 answer with all seven capabilities available correctly cited
+80000 table-estimate rows and 24 plan-output rows; twelve spans matched read-back.
+This does not establish broad answer quality. Keep these cases outside the
+existing 120-question and 32-question sets. The current implementation scope may
+stop at seven tools; three extra cards are optional. See
+[results and interpretation limits](TABLE_STATISTICS_TOOL.md).
 
 **Current runtime, 2026-12-03:** `enhanced_tools_v2` keeps the 0.95 document gate
 and sends assembled sources directly to answer generation. Keep the v1 results

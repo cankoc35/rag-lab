@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-12-05. Use [STATUS](STATUS.md) for the current boundary and
+**Updated:** 2026-12-06. Use [STATUS](STATUS.md) for the current boundary and
 [STATUS_HISTORY](STATUS_HISTORY.md) for dated evidence. Scaffolds are not features.
 
 ## Read first
@@ -18,20 +18,49 @@ records describe their original checkpoints, not current missing features.
 Refreshed on 1 December after producing and verifying local tool-card embeddings.
 The tool-reference set was then extended to 32 questions (v1.1.0); see below.
 The owner applied migration `0004`; the saved ten tool vectors are imported and
-verified in the separate table. The application DB is now at `0008`.
+verified in the separate table. The application DB is now at `0009`.
 The longer preparation records below are historical; use this snapshot and
 the current owner decisions in PROJECT_CONTEXT when their older next-step
 wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
+- **Agentic architecture research, 2026-12-06:** the [source-backed options](AGENTIC_ARCHITECTURE_OPTIONS.md)
+  compare controller, planning, checking, multi-agent and scheduling choices.
+  A bounded single-agent loop is a proposal. Candidate visibility, limits and
+  development cases require review; no Agentic implementation or benchmark ran.
+
+- **Seventh tool completed, 2026-12-06:** [`get_table_statistics_v1`](TABLE_STATISTICS_TOOL.md)
+  is deployed through `0009`, three states/six records and catalog v1.5.0.
+  Enhanced v8 uses `--statistics-state-id` and `answer_tools_v6`. 425 unit and
+  87 integration tests passed; all ten dev cases passed model-stub/real-SQL checks.
+  Live ST09 selected statistics plus plan inspection and correctly cited 80000
+  table rows versus 24 plan-output rows. Twelve spans matched read-back.
+  The current scope may stop at seven tools; the remaining three are optional.
+
+- **Table-statistics preparation, 2026-12-06:** [contract](TABLE_STATISTICS_TOOL.md),
+  [three-state/six-record fixture](../data/sandbox/table_statistics_v1.json) and
+  [ST01–ST10 references](../data/evaluation/dev/table_statistics_questions_v1.json)
+  are prepared with four offline reference tests; all 419 unit tests passed.
+  This was the preparation boundary; deployment and verification are above.
+
+- **Verified source context, 2026-12-06:** backup-enabled Enhanced v7 attaches
+  [versioned metadata](../data/corpus/source_metadata_v1.json) after the gate.
+  The [helper](../src/rag_workflow_lab/source_context.py) checks the supporting
+  chunk within the selected index/snapshot. Model inputs, grounding and a new
+  span retain the verified facts and provenance. Original BK02 now passes
+  with unchanged retrieved chunks and correct citations. 415 unit and 83
+  integration tests passed. See [verification](SOURCE_CONTEXT.md#verification--2026-12-06).
+
 - **Backup runs, 2026-12-05:** migration `0008` and the three-state/six-run
   fixture are deployed. Catalog v1.4.0 enables six tools. Enhanced v6 binds
   `--backup-state-id` and uses `answer_tools_v5`. 410 unit and 81 PostgreSQL
   integration tests passed. See [tool details and live verification](BACKUP_RUN_TOOL.md).
   Live explicit-job BK02 and BK03 passed. Original BK02 failed grounding
-  because the first five chunks omitted its job ID. Preserve that unresolved
-  context-coverage finding and the original report.
+  because the first five chunks omitted its job ID. Preserve that historical
+  finding and original report. The v7 fix is recorded above.
+  Trace localization found the identity chunk at RRF rank 3 and Qwen rank 15.
+  The matched follow-up verifies source identity metadata for this pinned source.
 
 - **Recorded query plans, 2026-12-05:** `explain_query_v1` is deployed and
   registered in Enhanced v5 through `--plan-state-id`. Migration `0007`,
@@ -487,21 +516,25 @@ checks and independent DB read-back are complete. Do not repeat paid checks mere
 to resume. The matched SC01 repeat and the SC04 document-plus-tool check are
 complete. Live IX04 verified two-tool selection, IX02 compared document and
 sandbox indexes, and IX03 verified a tool-only answer about an invalid index.
-`explain_query` and `get_backup_run` are deployed. The next proposed capability
-is `get_table_statistics`. Review the backup tool's recorded resource-identity
-retrieval miss before treating natural-language backup lookup as fully covered.
+`explain_query`, `get_backup_run` and `get_table_statistics` are deployed.
+The current scope is seven capabilities. Review the [Agentic architecture
+options](AGENTIC_ARCHITECTURE_OPTIONS.md), then choose the controller, candidate
+visibility, development cases and limits before implementation. The other
+three tool proposals are optional.
+Verified source context resolved the recorded BK02
+identity gap. The metadata registry currently covers the expanded backup source.
 The remaining index, plan and backup cases have offline/model-stub coverage.
 Broader live answer quality is not established. The owner resolved document-search overlap and gate placement:
 do not reopen these as unanswered design questions. Keep the old 32-question
 diagnostic and document-only controls unchanged. Do not re-embed/re-import or
 repeat the 120-question Qwen benchmark merely to resume. Concurrency, dependent
-planning, remaining four tools and the all-tools-present selector comparison
+planning, optional extra tools and the all-tools-present selector comparison
 remain later work. The chosen development cutoff does not freeze a thesis policy.
 
 `answer_question(connection, embedder, client, generator, index_id, question,
 score_passage, *, mode, writer=None, reranker_settings=None, run_id=None,
 question_id=None, configuration=None, tool_index_id=None, replica_state_id=None,
-schema_state_id=None, table_index_state_id=None, plan_state_id=None, backup_state_id=None)`
+schema_state_id=None, table_index_state_id=None, plan_state_id=None, backup_state_id=None, statistics_state_id=None)`
 is a Python API, not a CLI. In document-only combined mode it makes
 zero hosted calls on gate rejection, one checker call on evidence rejection,
 and two calls on sufficient evidence. `generation=None` means no answer call.

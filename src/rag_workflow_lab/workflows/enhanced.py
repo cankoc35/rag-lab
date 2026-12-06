@@ -7,6 +7,7 @@ from importlib.resources import files
 from rag_workflow_lab.evidence import THRESHOLD, assess_evidence
 from rag_workflow_lab.llm import build_answer_input, generate_text
 from rag_workflow_lab.retrieval import HYBRID_CANDIDATES, RERANK_CANDIDATES, RRF_K
+from rag_workflow_lab.source_context import VERSION as SOURCE_CONTEXT_VERSION, attach_source_context
 from rag_workflow_lab.tool_selection import PROMPT_VERSION as SELECTOR_PROMPT_VERSION
 from rag_workflow_lab.tools.retrieval import TOOL_DEFINITION, TOOL_VERSION, make_search_documents
 from rag_workflow_lab.tracing import (
@@ -23,6 +24,7 @@ SCHEMA_ANSWER_PROMPT_VERSION = "answer_tools_v2"
 INDEX_ANSWER_PROMPT_VERSION = "answer_tools_v3"
 PLAN_ANSWER_PROMPT_VERSION = "answer_tools_v4"
 BACKUP_ANSWER_PROMPT_VERSION = "answer_tools_v5"
+STATISTICS_ANSWER_PROMPT_VERSION = "answer_tools_v6"
 RUNTIME_MODES = ("baseline", "threshold")
 
 
@@ -56,7 +58,8 @@ def answer_question(connection, embedder, client, generator, index_id: str, ques
                     run_id=None, question_id=None, configuration=None,
                     tool_index_id: str | None = None, replica_state_id: str | None = None,
                     schema_state_id: str | None = None, table_index_state_id: str | None = None,
-                    plan_state_id: str | None = None, backup_state_id: str | None = None) -> dict:
+                    plan_state_id: str | None = None, backup_state_id: str | None = None,
+                    statistics_state_id: str | None = None) -> dict:
     """Optionally record the entire workflow using a separate autocommit writer.
 
     The caller supplies the loaded scorer's settings; no model identity is inferred.
@@ -65,7 +68,7 @@ def answer_question(connection, embedder, client, generator, index_id: str, ques
     if mode not in RUNTIME_MODES:
         raise ValueError(f"Enhanced runtime mode must be one of {RUNTIME_MODES}.")
     has_tool_state = any(state is not None for state in (
-        replica_state_id, schema_state_id, table_index_state_id, plan_state_id, backup_state_id,
+        replica_state_id, schema_state_id, table_index_state_id, plan_state_id, backup_state_id, statistics_state_id,
     ))
     if (tool_index_id is not None) != has_tool_state:
         raise ValueError("Tool-enabled Enhanced requires a tool index and at least one sandbox state.")
@@ -81,9 +84,12 @@ def answer_question(connection, embedder, client, generator, index_id: str, ques
         prompt_version = PLAN_ANSWER_PROMPT_VERSION
     if backup_state_id is not None:
         prompt_version = BACKUP_ANSWER_PROMPT_VERSION
+    if statistics_state_id is not None:
+        prompt_version = STATISTICS_ANSWER_PROMPT_VERSION
     tool_options = {"tool_index_id": tool_index_id, "replica_state_id": replica_state_id,
                     "schema_state_id": schema_state_id, "table_index_state_id": table_index_state_id,
-                    "plan_state_id": plan_state_id, "backup_state_id": backup_state_id}
+                    "plan_state_id": plan_state_id, "backup_state_id": backup_state_id,
+                    "statistics_state_id": statistics_state_id}
     if writer is None:
         return _answer_question(connection, embedder, client, generator, index_id, question, score_passage,
                                 mode=mode, prompt_version=prompt_version, **tool_options)
@@ -93,10 +99,13 @@ def answer_question(connection, embedder, client, generator, index_id: str, ques
         raise ValueError("Traced Enhanced answers require the loaded scorer's reranker settings.")
     reranker = {key: reranker_settings[key] for key in ("model_id", "revision", "device", "dtype", "max_tokens", "instruction")}
     settings = embedder.settings
-    tool_configuration = ({"workflow_version": tool_workflow_version(schema_state_id, table_index_state_id, plan_state_id, backup_state_id),
+    tool_configuration = ({"workflow_version": tool_workflow_version(schema_state_id, table_index_state_id, plan_state_id,
+                                                                   backup_state_id, statistics_state_id),
                            "tool_path": {**tool_options, "candidate_limit": 3,
-                                         "exclude_tools": list(excluded_tools(replica_state_id, schema_state_id, table_index_state_id, plan_state_id, backup_state_id)),
+                                         "exclude_tools": list(excluded_tools(replica_state_id, schema_state_id, table_index_state_id,
+                                                                             plan_state_id, backup_state_id, statistics_state_id)),
                                          "selection": "one_luna_pass", "selector_prompt_version": SELECTOR_PROMPT_VERSION,
+                                         "source_context_version": SOURCE_CONTEXT_VERSION if backup_state_id is not None else None,
                                          "document_gate_only": True,
                                          "execution": "one_call_per_tool_in_selection_order"}} if tools_enabled else {})
     trace_id = start_trace(writer, question, "enhanced", run_id=run_id, question_id=question_id, configuration={
@@ -129,16 +138,18 @@ def answer_question(connection, embedder, client, generator, index_id: str, ques
 def _answer_question(connection, embedder, client, generator, index_id, question, score_passage,
                      *, mode, prompt_version, writer=None, trace_id=None, reranker_settings=None,
                      tool_index_id=None, replica_state_id=None, schema_state_id=None, table_index_state_id=None,
-                     plan_state_id=None, backup_state_id=None) -> dict:
+                     plan_state_id=None, backup_state_id=None, statistics_state_id=None) -> dict:
     """Generate from accepted context; normal evidence rejection returns a fixed abstention."""
     tools_enabled = tool_index_id is not None
     prepared = prepare_context(connection, embedder, index_id, question, score_passage,
                                mode=mode, writer=writer, trace_id=trace_id, reranker_settings=reranker_settings)
+    if backup_state_id is not None:
+        prepared["context"] = attach_source_context(connection, index_id, prepared["context"], writer=writer, trace_id=trace_id)
     if tools_enabled:
         prepared = prepare_tool_context(connection, embedder, client, generator, question, prepared,
                                         tool_index_id, replica_state_id, schema_state_id=schema_state_id,
                                         table_index_state_id=table_index_state_id, plan_state_id=plan_state_id,
-                                        backup_state_id=backup_state_id,
+                                        backup_state_id=backup_state_id, statistics_state_id=statistics_state_id,
                                         writer=writer, trace_id=trace_id)
         if not prepared["tool_selection"]["ok"]:
             return {**prepared, "ok": False, "outcome": "error", "answer": None,

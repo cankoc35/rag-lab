@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "fixture_id": "atlas-table-statistics",
+  "fixture_version": "1.0.0",
+  "data_classification": "synthetic",
+  "document_state": "atlas-expanded-v1",
+  "states": [
+    {
+      "state_id": "atlas-schema-v1-a",
+      "tables": [
+        {
+          "table_name": "atlas_app.customers",
+          "estimated_rows": 12000.0,
+          "pages": 128,
+          "total_bytes": 2097152,
+          "recorded_at": "2026-12-05T00:00:00Z"
+        },
+        {
+          "table_name": "atlas_app.device_events",
+          "estimated_rows": 1000000.0,
+          "pages": 25000,
+          "total_bytes": 6442450944,
+          "recorded_at": "2026-12-05T00:00:00Z"
+        },
+        {
+          "table_name": "atlas_app.devices",
+          "estimated_rows": null,
+          "pages": 1024,
+          "total_bytes": 16777216,
+          "recorded_at": "2026-12-05T00:00:00Z"
+        },
+        {
+          "table_name": "atlas_app.orders",
+          "estimated_rows": 80000.0,
+          "pages": 4000,
+          "total_bytes": 50331648,
+          "recorded_at": "2026-12-05T00:00:00Z"
+        },
+        {
+          "table_name": "atlas_app.orders_staging",
+          "estimated_rows": 0.0,
+          "pages": 0,
+          "total_bytes": 0,
+          "recorded_at": "2026-12-05T00:00:00Z"
+        }
+      ]
+    },
+    {
+      "state_id": "atlas-statistics-v1-b",
+      "tables": [
+        {
+          "table_name": "atlas_app.orders",
+          "estimated_rows": 160000.5,
+          "pages": 8000,
+          "total_bytes": 100663296,
+          "recorded_at": "2026-12-06T00:00:00Z"
+        }
+      ]
+    },
+    {
+      "state_id": "atlas-statistics-v1-empty",
+      "tables": []
+    }
+  ]
+}
