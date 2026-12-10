@@ -382,7 +382,7 @@ request count and each model or tool span. Each span reports its elapsed seconds
 Model spans also include the provider's reported token usage when available.
 See the [generic-prompt checks](STATUS.md#live-agentic-checks-with-generic-prompts--2026-12-10)
 for observed tool selections and answer review. The runner uses
-`agentic_controller_v1` and the generic final-answer prompt `answer_v1`.
+`agentic_controller_v3` and the generic final-answer prompt `answer_v1`.
 
 ## Changed-evidence control
 

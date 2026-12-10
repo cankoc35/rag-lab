@@ -42,6 +42,11 @@ call was removed from the runtime. Earlier live results and the [saved-ranking
 evidence experiments](docs/COMMANDS.md#compare-evidence-policies-on-saved-rankings)
 remain available.
 
+The development defaults are [`tool_selection_v3`](src/rag_workflow_lab/prompts/tool_selection_v3.md)
+for Enhanced and [`agentic_controller_v3`](src/rag_workflow_lab/prompts/agentic_controller_v3.md)
+for Agentic. Enhanced uses examples to distinguish similar tool outputs. Agentic
+checks whether its current evidence covers the requested facts before stopping.
+
 Simple and Enhanced now check completed answers with
 [`citation_labels_v1`](src/rag_workflow_lab/validation.py). Unknown source labels
 fail the workflow while preserving the raw answer; traced calls add an

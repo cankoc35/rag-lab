@@ -383,6 +383,8 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         trace = self.writer.execute("SELECT status, configuration FROM traces WHERE trace_id=%s", (result["trace_id"],)).fetchone()
         self.assertEqual(trace[0], "ok")
         self.assertTrue(trace[1]["tool_path"]["document_gate_only"])
+        self.assertEqual(trace[1]["tool_path"]["selector_prompt_version"], "tool_selection_v3")
+        self.assertIn("Examples using a fictional daily report", spans["tool_selection"][1]["instructions"])
         self.assertEqual(trace[1]["workflow_version"], "enhanced_tools_v2")
 
     def test_passing_document_gate_combines_five_documents_with_real_tool_result(self):

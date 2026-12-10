@@ -77,7 +77,10 @@ class TracingStoreTests(unittest.TestCase):
         self.assertEqual([span["usage"] for span in report["spans"]], [usage, None, None])
         self.assertEqual(tool_span["call_id"], "call_stats")
         self.assertTrue(all(span["elapsed_seconds"] >= 0 for span in (first, tool_span, second)))
-        self.assertEqual(self.writer.execute("SELECT workflow, status FROM traces").fetchone(), ("agentic", "ok"))
+        self.assertEqual(self.writer.execute("""
+            SELECT workflow, status, configuration ->> 'controller_prompt_version' FROM traces
+            """).fetchone(), ("agentic", "ok", "agentic_controller_v3"))
+        self.assertIn("Before answering, compare the information requested", client.responses.create.call_args.kwargs["instructions"])
         tool.assert_called_once_with(table_name="atlas_app.orders")
 
     def test_a_parent_span_cannot_belong_to_another_question(self):

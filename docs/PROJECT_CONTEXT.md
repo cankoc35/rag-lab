@@ -217,6 +217,11 @@ This is not the MOTIF-RAG evaluation library.
   retrieval as part of its comparison workflow. The Atlas Agentic runner
   registers all seven current capabilities for each development question.
 
+- **2026-12-10, development prompt defaults:** Enhanced uses `tool_selection_v3`
+  for its single selection request. Agentic uses `agentic_controller_v3` to check
+  evidence coverage before stopping within the existing request budget.
+  These defaults apply to development runs. The final thesis protocol remains open.
+
 The PostgreSQL expansion now has a separate
 [eight-source allowlist](../data/corpus/postgres_expanded_v1.json) and
 [acquisition config](../configs/corpus_expansion.toml). Four new HTML pages

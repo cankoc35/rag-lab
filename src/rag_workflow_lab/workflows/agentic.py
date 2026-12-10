@@ -16,7 +16,7 @@ ACTION_INSTRUCTIONS = (
     "If a required identifier is missing, say what you need."
 )
 ANSWER_PROMPT_VERSION = "answer_v1"
-CONTROLLER_PROMPT_VERSION = "agentic_controller_v1"
+CONTROLLER_PROMPT_VERSION = "agentic_controller_v3"
 MAX_MODEL_CALLS = 3
 MAX_TOOLS_PER_TURN = 3
 
