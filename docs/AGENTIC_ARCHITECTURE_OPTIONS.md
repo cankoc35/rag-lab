@@ -184,7 +184,7 @@ propose up to three calls with already known inputs.
 Python validates the whole batch against the question and earlier evidence
 before execution. It then runs the calls in order and returns the results to
 the model with stable citation labels. A completed answer can finish that
-turn. After two tool selection turns, the third request uses `answer_tools_v6`
+turn. After two tool selection turns, the third request uses `answer_v1`
 to finish from the evidence already collected.
 
 The independent schema/statistics check used two model requests. The dependent
@@ -198,4 +198,5 @@ call, repeat or finish are part of the behavior being measured. Tool definitions
 give each callable tool's name, description and input schema. The next prompt
 revision will give general instructions for tool use and stopping. The current
 `agentic_controller_v2` still contains the tool-specific Atlas guidance used
-in the completed live check.
+in the earlier prompt diagnostic. The controller now uses the generic
+`agentic_controller_v1` instructions. See the [live checks](STATUS.md#live-agentic-checks-with-generic-prompts--2026-12-10).

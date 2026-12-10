@@ -25,11 +25,11 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
-- **Agentic selection decision, 2026-12-10:** give the model the full registered
-  tool set. Agentic selection and stopping remain model decisions within the
-  run budget. Keep incorrect, repeated and prematurely stopped calls visible
-  in the evaluation. Next replace the tool-specific controller instructions;
-  `agentic_controller_v2` remains the implemented development prompt.
+- **Agentic generic prompt checks, 2026-12-10:** runtime defaults are
+  `agentic_controller_v1` and `answer_v1`. Three live Atlas checks produced two
+  complete answers and one partial whole-table estimate answer. All three had
+  one tool call and two model requests. The tool-specific `agentic_controller_v2`
+  remains a development diagnostic. [Results and review](STATUS.md#live-agentic-checks-with-generic-prompts--2026-12-10).
 
 - **Enhanced tool bindings, 2026-12-10:** registry setup, candidate exclusions
   and required catalog card checks share one list in
@@ -42,10 +42,9 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
   case used two requests and stopped after `explain_query`, leaving the whole-table
   estimate unanswered. See [trace IDs, timings and token counts](STATUS.md#first-live-agentic-atlas-checks--2026-12-10).
   In the [follow-up](STATUS.md#agentic-whole-table-follow-up--2026-12-10), clearer
-  wording alone led to a schema lookup and an incomplete answer. The default
+  wording alone led to a schema lookup and an incomplete answer. The diagnostic
   `agentic_controller_v2` then selected `get_table_statistics` on the original
-  question and cited the 80,000-row estimate. Next check scan-only questions
-  and other dependent tool cases.
+  question and cited the 80,000-row estimate.
 
 - **Agentic orchestration, 2026-12-09:** the owner chose Python with the
   existing OpenAI SDK. Start with the [first decision exercise](AGENTIC_ARCHITECTURE_OPTIONS.md#first-decision-exercise).

@@ -211,9 +211,10 @@ This is not the MOTIF-RAG evaluation library.
   run through native function definitions. Luna decides which tools to call,
   whether to repeat a call and when to stop. Controller instructions should
   remain independent of specific tool names. Python validates requests and
-  enforces the run budget. Record incorrect choices, repeated calls, early
-  stops and budget exhaustion as observed behavior. Enhanced retains hybrid
-  tool retrieval as part of its comparison workflow.
+  enforces the run budget. Use expected tool and evidence annotations in
+  post-run evaluation. Record incorrect choices, repeated calls, early stops
+  and budget exhaustion as observed behavior. Enhanced retains hybrid tool
+  retrieval as part of its comparison workflow.
 
 The PostgreSQL expansion now has a separate
 [eight-source allowlist](../data/corpus/postgres_expanded_v1.json) and

@@ -173,9 +173,9 @@ end-to-end CLI and its question/step records can be inspected in PostgreSQL.
   instructions. Measure its decisions to select, repeat and stop, including
   unsuccessful choices and budget exhaustion.
 - Validate tool arguments and results.
-- The [live Atlas follow-up](STATUS.md#agentic-whole-table-follow-up--2026-12-10)
-  recovered the statistics call with tool-specific guidance. Preserve that run,
-  then check a generic prompt on scan-only and dependent cases. Final study
+- Keep the [tool-specific Atlas follow-up](STATUS.md#agentic-whole-table-follow-up--2026-12-10)
+  as a diagnostic. Extend the [generic-prompt checks](STATUS.md#live-agentic-checks-with-generic-prompts--2026-12-10)
+  to further development cases and score traces after execution. Final study
   limits remain open.
 
 **Done when:** the enhanced and agentic workflows both complete representative
