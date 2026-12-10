@@ -13,16 +13,35 @@ checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
 
+## Live Agentic checks with generic prompts — 2026-12-10
+
+Agentic uses `agentic_controller_v1` for decisions and `answer_v1` for
+answer-only generation when the model reaches the final request budget.
+The three live `gpt-6-luna` checks used all three Atlas tool definitions and the
+same `atlas-schema-v1-a` snapshot. Review requirements were applied after the runs.
+
+| Question target | Executed tools | Requests / total tokens | Elapsed | Answer review |
+| --- | --- | ---: | ---: | --- |
+| Whole-table row estimate | `explain_query` | 2 / 1179 | 4.67 s | Partial. The answer reports the scan estimate and omits the 80,000-row table estimate. |
+| Scan output row estimate | `explain_query` | 2 / 1158 | 2.54 s | Complete. It cites 24 estimated output rows. |
+| Recorded table columns | `inspect_table_schema` | 2 / 1275 | 2.13 s | Complete. It cites all six columns. |
+
+All three runs finished without repeated tool calls or budget exhaustion. The
+read-back check matched the tool spans and verified the citation labels. The
+runner reported `answered` for all three because the citation labels were valid;
+the manual review identified the incomplete whole-table answer. Local results
+are in `outputs/answers/agentic-generic-2026-12-10.C5Q2kX/`. All 444 unit and 12
+targeted PostgreSQL integration tests passed. A unit test confirmed that a
+valid repeated call executes within the budget. Next give the remaining development
+tool cases the same post-run review for answer quality, repetitions and early stops.
+
 ## Agentic tool-selection decision — 2026-12-10
 
 The owner chose to give Luna the full registered tool set in Agentic runs and
 leave selection, repetition and stopping decisions to the model. The generic
 implementation should use native tool definitions and retain the development
 budget. Tool-choice errors and repeated valid calls are development observations.
-The current Atlas runner already passes its full three-tool registry. The
-default controller still uses the explicit guidance in `agentic_controller_v2`.
-Next restore a generic controller prompt and test its behavior with the same
-tool definitions and frozen sources. This decision entry changes documentation.
+The Atlas runner passes its full three-tool registry.
 
 ## Agentic whole-table follow-up — 2026-12-10
 
@@ -32,7 +51,7 @@ table's estimated row count. With `agentic_controller_v1`, Luna followed
 That run used three requests and 3198 tokens (trace
 `74fad14a-87c0-4d88-b07f-1cbc05e3aca1`).
 
-The default [`agentic_controller_v2`](../src/rag_workflow_lab/prompts/agentic_controller_v2.md)
+The diagnostic [`agentic_controller_v2`](../src/rag_workflow_lab/prompts/agentic_controller_v2.md)
 directs whole-table estimates to `get_table_statistics` once the plan identifies
 the relation. On the original question and the same `gpt-6-luna` settings, tool
 definitions and Atlas state, Luna selected `explain_query` and then
