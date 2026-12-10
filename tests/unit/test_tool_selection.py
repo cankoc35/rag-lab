@@ -2,8 +2,10 @@
 
 import json
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
+from rag_workflow_lab.config import GeneratorSettings
+from rag_workflow_lab.tools import query_plan, table_statistics
 from rag_workflow_lab.tool_selection import execute_selected_tools, select_tools, validate_calls
 
 
@@ -68,6 +70,24 @@ class ToolSelectionTests(unittest.TestCase):
                 select_tools(client, None, self.question, [], [{**self.candidates[0], **edit}],
                              self.registry, {"allowed": False})
         client.responses.create.assert_not_called()
+
+    def test_row_estimate_tools_use_native_descriptions_after_discovery(self):
+        candidates = [self.candidates[0]]
+        for module in (query_plan, table_statistics):
+            definition = module.TOOL_DEFINITION
+            name = definition["name"]
+            candidates.append({"tool_name": name, "tool_version": module.TOOL_VERSION, "status": "enabled",
+                               "card_text": "Pinned retrieval card", "input_schema": definition["parameters"]})
+            self.registry[name] = {"version": module.TOOL_VERSION, "definition": definition}
+        with patch("rag_workflow_lab.tool_selection.generate_text", return_value={
+            "status": "completed", "answer": "No tool needed.", "tool_calls": [],
+        }) as generate:
+            select_tools(Mock(), GeneratorSettings("gpt-6-luna"), self.question, [], candidates, self.registry,
+                         {"allowed": False})
+        self.assertEqual([tool["description"] for tool in generate.call_args.kwargs["tools"]], [
+            self.candidates[0]["card_text"], query_plan.TOOL_DEFINITION["description"],
+            table_statistics.TOOL_DEFINITION["description"],
+        ])
 
 
 if __name__ == "__main__":

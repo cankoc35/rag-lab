@@ -13,6 +13,174 @@ checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
 
+## Enhanced direct-evidence selector check — 2026-12-10
+
+The experimental [`tool_selection_v2`](../src/rag_workflow_lab/prompts/tool_selection_v2.md)
+asks Luna to match a candidate's output to the entity, measurement, and scope
+requested in the question. Tested both Atlas row-estimate questions with the
+same accepted chunk IDs, tool definitions, and model settings as the v1 runs.
+Each run used one selection request and one answer request.
+
+| Question | v1 | v2 |
+| --- | --- | --- |
+| Whole-table estimate (80,000 expected) | 0. Selected `explain_query` and reported 24 plan output rows. | 0. Same tool and estimate, despite `get_table_statistics` being offered. |
+| Plan output estimate (24 expected) | 1. Selected `explain_query` and reported 24. | 1. Same tool and correct estimate. |
+
+The two v2 traces are `a6b4bf3e-93e6-4605-a7c0-d1c70a8dd946` and
+`fd5def74-3e71-4d1e-b2e3-65435f0f6af2`. Read-back confirmed the prompt versions,
+calls, and cited tool evidence. The matched reports are in
+`outputs/answers/enhanced-selector-v2-2026-12-10.Nv3TtY/`. Enhanced keeps v1
+as its default. All 449 offline unit tests passed.
+
+## Row-estimate tool descriptions and Agentic stop-rule check — 2026-12-10
+
+Clarified the model-facing `explain_query` and `get_table_statistics`
+descriptions to distinguish plan output rows from whole-table estimates.
+Enhanced uses those same two descriptions after candidate retrieval. It
+continues to retrieve against the pinned tool cards. The first two Enhanced
+reruns still sent the old card descriptions and are kept separately from the
+corrected runs.
+
+| Development variant | Whole-table question (80,000) | Plan-output question (24) |
+| --- | --- | --- |
+| Enhanced, clarified descriptions | 0. Selected only the plan, though statistics was offered. | 1. Selected the plan and reported 24. |
+| Agentic v1, clarified descriptions | 0. Stopped after the plan and reported its output estimate. | 1. Selected the plan and reported 24. |
+| Agentic v3 diagnostic, same descriptions and general stop rule | 1. Read the plan, used its table name to read statistics, and cited 80,000. | 1. Read the plan and reported 24. |
+
+The [v3 diagnostic prompt](../src/rag_workflow_lab/prompts/agentic_controller_v3.md)
+asks the model to check that evidence covers each requested fact at the same
+scope before answering. It preserves model control over tool choice. The
+successful dependent run used three requests and 2721 tokens (trace
+`5d145db7-ba06-41a0-80d6-8624e395d41d`). The plan-only control used two
+requests and 1754 tokens (trace `2c24823a-ad62-4f7e-a266-2675d19be322`).
+The default Agentic controller remains `agentic_controller_v1` pending broader
+checks. Enhanced's remaining issue is in the one selection pass for the
+whole-table question.
+
+Local reports and independently read traces are under
+`outputs/answers/atlas-tool-descriptions-2026-12-10.qGRSat/`. All 449 unit
+tests and 12 targeted PostgreSQL integration tests passed.
+
+## Atlas dependent lookup comparison and first Router decision — 2026-12-10
+
+Ran the exact dependent lookup with Simple and Enhanced on the same expanded
+index. The comparison reuses the full-registry Agentic run below. The reference
+is 80,000 estimated rows for `atlas_app.orders` in `atlas-schema-v1-a`.
+
+| Workflow | Observed answer | Full correctness | API requests / tokens | Estimated API cost (USD) | Question phase |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Simple | Reported insufficient document evidence | 0 | 1 / 1680 | 0.000227175 | 2.81 s |
+| Enhanced | Reported 24 plan output rows and distinguished them from a whole-table estimate | 0 | 2 / 6849 | 0.000900600 | 35.17 s |
+| Agentic | Identified the table and reported 24 plan output rows | 0 | 2 / 1543 | 0.000178700 | 2.89 s |
+
+Enhanced offered `explain_query`, `get_table_statistics`, and
+`inspect_table_schema` after document retrieval. Luna selected `explain_query`
+alone and cited its result. The full-registry Agentic controller also stopped
+after that tool. Simple and Enhanced took 6.63 s and 48.73 s including eager
+model setup. The Agentic run skipped document search and model loading. Costs
+use public Standard API rates and reported cache usage. Trace IDs, raw answers,
+tool choices, and the calculations are in
+`outputs/answers/atlas-dependent-comparison-2026-12-10.5PJ4No/comparison.json`.
+
+The first [Router decision function](../src/rag_workflow_lab/workflows/router.py)
+uses one model request and a versioned `router_v1` prompt. It uses the question
+as input and returns one of the three workflows with decision time and token
+usage. The 448 offline unit tests passed, including Router choice and failure
+cases with a stubbed Responses client. Next connect the decision to one workflow
+and persist Router timing and usage in the routed trace.
+
+## Live Agentic dependent tool check with all seven tools — 2026-12-10
+
+Asked `What is the estimated row count of the table scanned by
+Q-ATLAS-CUSTOMER-LOOKUP?` with `gpt-6-luna`, `agentic_controller_v1`, the full
+seven-tool registry, and the existing three-request limit. On the first
+turn Luna called `explain_query` for the query ID. The frozen plan identified
+`atlas_app.orders` and estimated 24 output rows. Both the plan and all seven
+tool definitions were present on the second turn. Luna answered with 24 plan
+output rows and cited `[S1]` without requesting any further tool.
+
+The runner reported `answered`. The requested whole-table estimate was
+missing, so the answer was incomplete and the dependent tool check failed.
+A separate read-only lookup after the run confirmed 80,000 estimated table rows
+in `atlas-schema-v1-a`. This was the same early stop observed in the smaller
+registry. No tool execution or citation-label error occurred.
+
+Trace `57dc7249-5c53-4c0d-b5fa-ae19f407341a` recorded two model requests, one
+tool call, 1482 input tokens, 61 output tokens and 2.89 seconds. The local
+report and independent trace read-back are in
+`outputs/answers/agentic-dependent-full-2026-12-10.0ih7qq/`. Use this run as
+the Agentic development result for the next matched dependent-case comparison.
+
+## Live three-workflow Atlas size comparison — 2026-12-10
+
+Ran `what is the total db size of atlas` once per workflow with `gpt-6-luna`
+and the same expanded document index. All three answered **10.0 GB** and
+cited the Atlas inventory chunk that states the reference size.
+
+| Workflow | API requests | Input / output tokens | Estimated API cost (USD) | Total elapsed |
+| --- | ---: | ---: | ---: | ---: |
+| Simple | 1 | 1880 / 36 | 0.000252925 | 5.14 s |
+| Enhanced | 2 | 5735 / 77 | 0.000755225 | 34.88 s |
+| Agentic | 2 | 3339 / 87 | 0.000447025 | 39.34 s |
+
+Simple placed the source first with dense retrieval. Enhanced placed it first
+after hybrid retrieval and reranking, and also called `get_table_statistics`
+for `atlas_app.device_events`. The final answer cited the inventory alone.
+Agentic chose `search_documents` from all seven tools and answered on its next
+request. Elapsed times include local model initialization in separate Python
+processes. API estimates use published Standard rates and trace-reported cache
+writes. Local compute has no dollar estimate here.
+
+Local trace IDs, source IDs, and per-call cost calculations are in
+`outputs/answers/atlas-size-three-rag-2026-12-10.z8jADE/comparison.json`.
+This was one development question. The next comparison should include the
+dependent lookup that requires both document evidence and a sandbox result.
+
+## Live Agentic Atlas database-size walkthrough — 2026-12-10
+
+The full seven-tool runner sent `what is the total db size of atlas` to
+`gpt-6-luna`. Luna chose `search_documents` with the reformulated query
+`Atlas total database size total DB size database storage bytes`. Dense and
+full-text search each returned 20 candidates. RRF fused them into 30 unique
+chunks and Qwen reranked the top 20. The first of the five returned chunks
+was the Atlas storage inventory, with a 0.999493 reranker score. The tool
+result was supplied as `[S1]`. Luna returned the synthetic 10.0 GB reference
+size and its WAL and backup exclusions on the second request.
+
+Trace `0dc3ef01-215f-48b3-8ffb-4f8bd9a0f6f7` recorded two model requests, one
+tool call, 3421 input tokens, 72 output tokens and 44.29 seconds total. The
+document tool took 39.55 seconds including local model loading. The read-back
+and observed retrieval steps are saved in
+`outputs/answers/agentic-atlas-size-2026-12-10.2fWJFs/trace-detail.json`.
+This is a live document-only development example using the full registry.
+
+## Full Agentic tool registry — 2026-12-10
+
+The [Atlas runner](../scripts/run_agentic_rag.py) now registers all seven tools
+for every question. The earlier live checks used a fixed three-tool registry
+for schema, recorded plans and statistics. The question and evaluation labels
+had no role in that initial binding. The current document tool uses the same
+shared expanded index and local embedding and reranking code as Enhanced.
+Nomic and Qwen load when Agentic first calls `search_documents`.
+An offline API-stub run offered all seven definitions. Real local document
+retrieval returned the query-to-table mapping, and the following statistics
+call read the 80,000-row estimate. The next live comparison should use the
+seven-tool registry for the same question.
+
+## Enhanced retrieval check for the dependent Atlas question — 2026-12-10
+
+Ran the exact whole-table question from the generic Agentic check through the
+Enhanced document and tool retrieval stages with the pinned shared Atlas index
+and runtime tool catalog. The maximum reranker score was 0.959762, so the 0.95
+question gate kept the top five chunks. The second chunk (`LOCAL-INVENTORY`,
+score 0.934872) links `Q-ATLAS-CUSTOMER-LOOKUP` to `atlas_app.orders` before tool
+selection. The tool candidates were `explain_query`, `get_table_statistics`
+and `inspect_table_schema`. The Enhanced argument validator accepted
+`get_table_statistics(table_name="atlas_app.orders")` using that context.
+This was a local read-only check of the inputs available to the selector.
+The subsequent [live comparison](#atlas-dependent-lookup-comparison-and-first-router-decision--2026-12-10)
+records the selector's actual choice and answer.
+
 ## Live Agentic checks with generic prompts — 2026-12-10
 
 Agentic uses `agentic_controller_v1` for decisions and `answer_v1` for
@@ -41,7 +209,7 @@ The owner chose to give Luna the full registered tool set in Agentic runs and
 leave selection, repetition and stopping decisions to the model. The generic
 implementation should use native tool definitions and retain the development
 budget. Tool-choice errors and repeated valid calls are development observations.
-The Atlas runner passes its full three-tool registry.
+The original Atlas runner passed its three-tool registry in the first live tests.
 
 ## Agentic whole-table follow-up — 2026-12-10
 

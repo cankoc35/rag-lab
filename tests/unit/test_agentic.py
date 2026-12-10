@@ -1,13 +1,13 @@
 """Check Agentic decisions and answers with a fake Responses API client."""
 
-from contextlib import redirect_stderr
+from contextlib import ExitStack, redirect_stderr
 from io import StringIO
 import json
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
-from rag_workflow_lab.config import GeneratorSettings
+from rag_workflow_lab.config import GeneratorSettings, load_settings
 from rag_workflow_lab.tools import query_plan, retrieval, table_schema, table_statistics
 from rag_workflow_lab.workflows.agentic import (
     answer_question, generate_final_answer, propose_first_action, propose_next_action, run_first_action, run_next_action,
@@ -233,3 +233,39 @@ class AgenticRunnerTests(unittest.TestCase):
             run_agentic_rag.main(["--question", "What columns does atlas_app.orders have?"])
         self.assertEqual(error.exception.code, 2)
         self.assertIn("Pass --call-api", stderr.getvalue())
+
+    def test_atlas_runner_offers_all_seven_tools_before_loading_document_models(self):
+        embedding = load_settings(run_agentic_rag.ROOT / "configs/pilot.toml").embedding
+        connection = Mock(read_only=True)
+        state_readers = ("database.get_replica_lag_state", "table_schema.get_table_schema_state",
+                         "table_indexes.get_table_index_state", "query_plan.get_query_plan_state",
+                         "backup_run.get_backup_run_state", "table_statistics.get_table_statistics_state")
+        with ExitStack() as patches:
+            for reader in state_readers:
+                patches.enter_context(patch(f"rag_workflow_lab.tools.{reader}", return_value={}))
+            patches.enter_context(patch.object(run_agentic_rag, "get_embedding_index"))
+            nomic = patches.enter_context(patch.object(run_agentic_rag.NomicEmbedder, "from_local"))
+            reranker = patches.enter_context(patch.object(run_agentic_rag, "load_reranker", return_value=(Mock(), Mock())))
+            bind_search = patches.enter_context(patch.object(retrieval, "make_search_documents"))
+            registry = run_agentic_rag.atlas_tools(connection, embedding)
+
+            client = Mock()
+            client.responses.create.return_value = model_response(answer="The supplied evidence is insufficient.")
+            answer_question(client, GeneratorSettings("gpt-6-luna"), "What columns does Atlas have?", registry)
+            definitions = client.responses.create.call_args.kwargs["tools"]
+            self.assertEqual({tool["name"] for tool in definitions}, {
+                "search_documents", "get_replica_lag", "inspect_table_schema", "list_table_indexes",
+                "explain_query", "get_backup_run", "get_table_statistics",
+            })
+            nomic.assert_not_called()
+            reranker.assert_not_called()
+
+            search = registry["search_documents"]["function"]
+            search("First query")
+            search("Second query")
+            nomic.assert_called_once_with(embedding)
+            reranker.assert_called_once()
+            bind_search.assert_called_once()
+            self.assertEqual(bind_search.call_args.args[:3],
+                             (connection, nomic.return_value, run_agentic_rag.DOCUMENT_INDEX_ID))
+            self.assertEqual(bind_search.return_value.call_count, 2)

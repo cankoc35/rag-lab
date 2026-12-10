@@ -13,12 +13,14 @@ from datetime import datetime, timezone
 from hashlib import sha256
 from importlib.metadata import version
 import json
-import math
 import os
 from pathlib import Path
 import platform
 from time import perf_counter
 import tomllib
+
+from rag_workflow_lab import qwen_reranker
+from rag_workflow_lab.qwen_reranker import pair_tokens, score, yes_probability
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,37 +36,6 @@ def checksum(path: Path) -> str:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
-
-
-def pair_tokens(tokenizer, question: str, document: str, instruction: str) -> list[int]:
-    """Use the pinned model's own reranker template; no truncation or gold input."""
-    return tokenizer.apply_chat_template([
-        {"role": "system", "content": instruction},
-        {"role": "query", "content": question},
-        {"role": "document", "content": document},
-    ], tokenize=True, add_generation_prompt=False, truncation=False, return_dict=False)
-
-
-def yes_probability(yes: float, no: float) -> float:
-    if not all(math.isfinite(value) for value in (yes, no)):
-        raise ValueError("Reranker returned non-finite logits.")
-    maximum = max(yes, no)
-    yes, no = math.exp(yes - maximum), math.exp(no - maximum)
-    return yes / (yes + no)
-
-
-def score(model, tokenizer, question: str, document: str, settings: dict) -> float:
-    import torch
-
-    ids = pair_tokens(tokenizer, question, document, settings["instruction"])
-    if len(ids) > settings["max_tokens"]:
-        raise ValueError("Reranker input exceeds max_tokens; it was not truncated.")
-    tokens = torch.tensor([ids], device=settings["device"])
-    with torch.inference_mode():
-        logits = model(input_ids=tokens, attention_mask=torch.ones_like(tokens),
-                       use_cache=False, logits_to_keep=1).logits[0, -1]
-    yes, no = logits[[tokenizer.convert_tokens_to_ids("yes"), tokenizer.convert_tokens_to_ids("no")]].float().tolist()
-    return yes_probability(yes, no)
 
 
 def score_batch(model, tokenizer, question: str, documents: list[str], settings: dict) -> list[float]:
@@ -117,7 +88,8 @@ def main() -> None:
     tokenizer = AutoTokenizer.from_pretrained(model_dir, local_files_only=True, trust_remote_code=False)
     report = {"schema_version": 1, "created_at": datetime.now(timezone.utc).isoformat(),
         "model_id": settings["model_id"], "revision": settings["revision"], "settings": settings,
-        "config_sha256": checksum(config_path), "script_sha256": checksum(Path(__file__)),
+              "config_sha256": checksum(config_path), "script_sha256": checksum(Path(__file__)),
+              "reranker_code_sha256": checksum(Path(qwen_reranker.__file__)),
         "lock_sha256": checksum(Path(__file__ + ".lock")),
         "platform": platform.platform(), "mps_available": torch.backends.mps.is_available(),
         "packages": {name: version(name) for name in ("torch", "transformers", "tokenizers", "huggingface-hub")},

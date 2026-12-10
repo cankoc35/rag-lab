@@ -13,6 +13,8 @@ from rag_workflow_lab.tracing import finish_span, generate_with_trace, start_spa
 
 
 PROMPT_VERSION = "tool_selection_v1"
+# Keep the two row-estimate descriptions consistent with native Agentic tool calling.
+ROW_ESTIMATE_TOOLS = {"explain_query", "get_table_statistics"}
 
 
 def select_tools(client, generator, question: str, documents: list[dict], candidates: list[dict],
@@ -26,7 +28,9 @@ def select_tools(client, generator, question: str, documents: list[dict], candid
                 or candidate["tool_version"] != entry["version"]
                 or candidate["input_schema"] != entry["definition"]["parameters"]):
             raise ValueError("Tool candidate does not match an eligible application contract.")
-        definitions.append({**entry["definition"], "description": candidate["card_text"]})
+        definition = entry["definition"]
+        description = definition["description"] if name in ROW_ESTIMATE_TOOLS else candidate["card_text"]
+        definitions.append({**definition, "description": description})
     if len(definitions) > TOOL_LIMIT or len({item["name"] for item in definitions}) != len(definitions):
         raise ValueError("Expected at most three distinct tool candidates.")
     if not definitions:

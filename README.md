@@ -30,6 +30,7 @@ The [November materials](docs/presentations/2026-11-23/README.md) remain histori
 | Evidence checks | 0.95 document gate, direct generation from assembled sources, and citation-label validation | Broader live evaluation |
 | Tracing | Applied `0002`; document/tool discovery, native selection, execution, evidence/LLM/validation spans | Router instrumentation and broader reporting |
 | Generation | Simple/Enhanced share versioned citation-label validation; prior live P07/P30/P19 results preserved | Semantic grounding and broader evaluation |
+| Router | Question-only workflow choice with decision time and usage, tested offline | Workflow dispatch, tracing and live evaluation |
 | Evaluation | Version 1.8.0: same 100 answerable + 20 unanswerable; twelve annotation corrections and common offline rescoring | Further relevance review; held-out set and final protocol |
 
 The [tool-enabled Enhanced path](docs/ENHANCED_TOOLS.md) applies **0.95 only to
@@ -50,8 +51,8 @@ factual support and citation completeness remain separate evaluation tasks.
 Enhanced now calls [`search_documents`](src/rag_workflow_lab/tools/retrieval.py)
 through a query-only interface, with the index and models bound by the application.
 Its hybrid/RRF/Qwen top-five retrieval is unchanged; the document gate stays outside
-the tool. Python selects this document call; Luna can select additional enabled
-tools in the bounded Enhanced extension. Agentic registration remains pending.
+the tool. Python selects this document call in Enhanced. The Atlas Agentic
+runner offers document search as one of seven tools that Luna can choose.
 The current scope is **seven shared tools**. Three additional
 [catalog proposals](docs/TOOL_CATALOG.md) remain optional; reaching ten is not
 required. The final thesis protocol remains open.
@@ -75,8 +76,8 @@ required set in the top three for 28/30 tool-required questions with RRF,
 versus 27/30 dense and 26/30 full-text; two no-tool cases are separate.
 These are development discovery scores. Bounded selection/execution is now
 integrated with replica lag, schema inspection, index listing, recorded plans,
-backup runs and table statistics. Concurrency, broader answer evaluation and
-Agentic remain pending. Three other tool descriptions are optional proposals.
+backup runs and table statistics. Concurrency and broader answer evaluation
+remain pending. Three other tool descriptions are optional proposals.
 
 The [replica-lag tool](docs/REPLICA_LAG_TOOL.md), raw-SQL importer and migration
 `0003` are deployed locally. Five states/four observations are committed, and all
@@ -238,7 +239,8 @@ See [STATUS](docs/STATUS.md).
   exposes the full registered tool set to the model and uses up to three model
   requests. It groups independent calls in one turn and uses earlier tool
   results for dependent calls and cited answers. The
-  [Atlas runner](docs/COMMANDS.md#agentic-rag) prints token usage and timings.
+  [Atlas runner](docs/COMMANDS.md#agentic-rag) offers all seven tools and prints
+  token usage and timings.
 
 Share corpus/chunks, dense embedding settings, generator/settings, answer
 prompt and maximum context budget. Keep development and final-test sets

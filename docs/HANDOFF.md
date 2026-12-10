@@ -25,6 +25,41 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
+- **Enhanced selector prompt check, 2026-12-10:** candidate `tool_selection_v2`
+  kept single-pass selection. It chose the same plan tool as v1 for both
+  row-estimate questions, passing the 24-row control and missing the 80,000-row
+  whole-table estimate. Enhanced keeps `tool_selection_v1` as its default.
+  [Matched live results](STATUS.md#enhanced-direct-evidence-selector-check--2026-12-10).
+
+- **Row-estimate checks, 2026-12-10:** Enhanced and Agentic now show Luna the
+  same clarified descriptions for the plan and table-statistics tools. Both
+  still missed the whole-table estimate with their default prompts. The
+  experimental `agentic_controller_v3` stop rule answered both prompts correctly
+  and used a second tool only for the whole-table question. The default remains
+  v1. [Live results](STATUS.md#row-estimate-tool-descriptions-and-agentic-stop-rule-check--2026-12-10).
+
+- **Matched dependent lookup and Router start, 2026-12-10:** all three workflows
+  missed the requested whole-table estimate. Enhanced offered statistics to Luna
+  and executed only the plan lookup. `workflows/router.py` now returns a
+  question-only workflow choice, decision time, and usage. Next connect dispatch
+  and trace the Router call. [Results and code](STATUS.md#atlas-dependent-lookup-comparison-and-first-router-decision--2026-12-10).
+
+- **Full-registry Agentic dependent check, 2026-12-10:** Luna had all seven
+  tools, called `explain_query`, identified `atlas_app.orders`, and stopped after
+  giving the 24-row plan output estimate. The requested whole-table estimate
+  was 80,000 rows. Use this observed early stop in the matched comparison.
+  [Live result](STATUS.md#live-agentic-dependent-tool-check-with-all-seven-tools--2026-12-10).
+
+- **Matched Atlas size check, 2026-12-10:** Simple, Enhanced, and full-registry
+  Agentic all cited the inventory for the 10.0 GB reference. The one-question
+  results include observed timing, token usage and estimated API cost. Next
+  compare a dependent document-and-tool case. [Live results](STATUS.md#live-three-workflow-atlas-size-comparison--2026-12-10).
+
+- **Full Atlas Agentic registry, 2026-12-10:** the runner binds all seven tools,
+  including selectable `search_documents` on the shared expanded index. The
+  earlier live results describe a three-tool development registry. Compare
+  full-registry runs separately. [Runner and setup](COMMANDS.md#agentic-rag).
+
 - **Agentic generic prompt checks, 2026-12-10:** runtime defaults are
   `agentic_controller_v1` and `answer_v1`. Three live Atlas checks produced two
   complete answers and one partial whole-table estimate answer. All three had

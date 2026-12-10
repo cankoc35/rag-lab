@@ -8,7 +8,11 @@ TOOL_VERSION = "get_table_statistics_v1"
 TOOL_DEFINITION = {
     "type": "function",
     "name": "get_table_statistics",
-    "description": "Read recorded row and page estimates, total bytes and capture time for one sandbox table.",
+    "description": (
+        "Read recorded statistics for a named sandbox table. "
+        "The row estimate covers the entire table before any query-specific filters. "
+        "The result also includes estimated pages, total bytes and capture time."
+    ),
     "parameters": {
         "type": "object",
         "properties": {
