@@ -206,6 +206,11 @@ overhead in routed-policy results.
 
 ## 6. Evaluate the adaptive routing hypothesis
 
+The first development Router can choose a workflow from the question and
+return its decision time and API usage. Connect the choice to the selected
+workflow, record routing overhead in the trace, and validate the routed path
+on development questions before freezing the protocol.
+
 Compare always-simple, always-enhanced, always-agentic, and routed policies on
 the same held-out questions. Report answer quality, cost, and latency by
 question type, including router overhead. Define the acceptable quality

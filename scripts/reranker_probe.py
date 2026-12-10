@@ -119,7 +119,8 @@ def main() -> None:
         "git_head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
         "git_dirty": bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT)),
         "code_sha256": {name: checksum(ROOT / name) for name in (
-            "scripts/reranker_probe.py", "scripts/reranker_smoke.py", "scripts/check_retrieval.py",
+            "scripts/reranker_probe.py", "scripts/reranker_smoke.py", "src/rag_workflow_lab/qwen_reranker.py",
+            "scripts/check_retrieval.py",
             "scripts/check_document_questions.py", "scripts/rescore_retrieval.py")},
         "lock_sha256": checksum(Path(__file__ + ".lock")),
         "weights_sha256": {name: checksum(model_dir / name) for name in settings.get("weight_files", WEIGHT_FILES)},

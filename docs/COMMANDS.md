@@ -348,12 +348,17 @@ from the same seven-tool catalog. See [contract and checks](TABLE_STATISTICS_TOO
 
 ## Agentic RAG
 
-Run one English question against the frozen Atlas state `atlas-schema-v1-a`.
-The runner exposes `inspect_table_schema`, `explain_query` and
-`get_table_statistics`. It reads sandbox data on one connection and writes a
-question trace and its operation spans on a separate connection. The setup
-requires the local schema, query-plan and statistics fixtures and tracing
-migration. This runner uses PostgreSQL tool evidence and needs no vector index.
+Run one English question against the frozen Atlas fixtures. The runner sends
+all seven registered tools on each selection turn: `search_documents`,
+`get_replica_lag`, `inspect_table_schema`, `list_table_indexes`, `explain_query`,
+`get_backup_run` and `get_table_statistics`. The registry is fixed for the run.
+The question and tool results guide the model's selection. The runner reads
+sandbox data on one connection and writes trace spans on a separate connection.
+
+The setup uses the shared expanded document index, the six loaded sandbox
+fixtures and the tracing migration. `search_documents` uses the cached Nomic
+embedding model and Qwen reranker. Model loading occurs on the first call to
+that tool and is included in that call's trace duration.
 
 Independent tools, with the table named in the question:
 

@@ -214,7 +214,8 @@ This is not the MOTIF-RAG evaluation library.
   enforces the run budget. Use expected tool and evidence annotations in
   post-run evaluation. Record incorrect choices, repeated calls, early stops
   and budget exhaustion as observed behavior. Enhanced retains hybrid tool
-  retrieval as part of its comparison workflow.
+  retrieval as part of its comparison workflow. The Atlas Agentic runner
+  registers all seven current capabilities for each development question.
 
 The PostgreSQL expansion now has a separate
 [eight-source allowlist](../data/corpus/postgres_expanded_v1.json) and

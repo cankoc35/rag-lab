@@ -8,7 +8,11 @@ TOOL_VERSION = "explain_query_v1"
 TOOL_DEFINITION = {
     "type": "function",
     "name": "explain_query",
-    "description": "Read the recorded EXPLAIN plan for an allowlisted query in the selected sandbox state.",
+    "description": (
+        "Read the recorded EXPLAIN plan for an allowlisted query in the selected sandbox state. "
+        "It identifies scanned relations and gives each plan node's estimated output rows "
+        "after its conditions are applied."
+    ),
     "parameters": {
         "type": "object",
         "properties": {

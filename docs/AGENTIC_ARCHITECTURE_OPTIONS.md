@@ -195,8 +195,7 @@ limits remain open.
 
 The owner chose full tool visibility for Agentic selection. Model choices to
 call, repeat or finish are part of the behavior being measured. Tool definitions
-give each callable tool's name, description and input schema. The next prompt
-revision will give general instructions for tool use and stopping. The current
-`agentic_controller_v2` still contains the tool-specific Atlas guidance used
-in the earlier prompt diagnostic. The controller now uses the generic
-`agentic_controller_v1` instructions. See the [live checks](STATUS.md#live-agentic-checks-with-generic-prompts--2026-12-10).
+give each callable tool's name, description and input schema. The controller
+uses generic `agentic_controller_v1` instructions. The tool-specific Atlas
+guidance in `agentic_controller_v2` is preserved as a diagnostic. See the
+[live checks](STATUS.md#live-agentic-checks-with-generic-prompts--2026-12-10).

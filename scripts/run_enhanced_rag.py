@@ -25,6 +25,7 @@ import tomllib
 from rag_workflow_lab.config import load_database_settings, load_settings
 from rag_workflow_lab.embeddings import NomicEmbedder, file_sha256
 from rag_workflow_lab.evaluation.dataset import select_questions
+from rag_workflow_lab.qwen_reranker import load_reranker
 from rag_workflow_lab.store import (
     get_backup_run_state, get_embedding_index, get_query_plan_state, get_replica_lag_state, get_table_index_state, get_table_schema_state,
     get_table_statistics_state, get_tool_embedding_index, tool_is_enabled,
@@ -39,23 +40,6 @@ from scripts.reranker_smoke import TOKENIZER_FILES, WEIGHT_FILES, score
 
 ROOT = Path(__file__).resolve().parents[1]
 DATASET = ROOT / "data/evaluation/dev/expanded_questions_v1_8.json"
-
-
-def load_reranker(settings: dict, model_dir: Path):
-    """Load the configured local snapshot without downloads or remote code."""
-    import torch
-    from transformers import AutoModelForCausalLM, AutoTokenizer
-
-    if settings["device"] == "mps" and not torch.backends.mps.is_available():
-        raise ValueError("MPS is unavailable for the configured reranker.")
-    tokenizer = AutoTokenizer.from_pretrained(model_dir, local_files_only=True, trust_remote_code=False)
-    model = AutoModelForCausalLM.from_pretrained(
-        model_dir, local_files_only=True, trust_remote_code=False, use_safetensors=True,
-        dtype=getattr(torch, settings["dtype"]),
-    ).to(settings["device"]).eval()
-    if settings["device"] == "mps":
-        torch.mps.synchronize()
-    return model, tokenizer
 
 
 def run_questions(connection, writer, embedder, client, generator, index_id, questions, model, tokenizer,
@@ -171,7 +155,8 @@ def main(argv=None) -> int:
                 "scripts/check_document_questions.py", "scripts/check_retrieval.py", "configs/pilot.toml", "configs/reranker.toml",
                 "src/rag_workflow_lab/config.py", "src/rag_workflow_lab/evaluation/dataset.py",
                 "src/rag_workflow_lab/embeddings.py", "src/rag_workflow_lab/store.py", "src/rag_workflow_lab/retrieval.py",
-                "src/rag_workflow_lab/evidence.py", "src/rag_workflow_lab/tracing.py", "src/rag_workflow_lab/llm.py",
+                "src/rag_workflow_lab/qwen_reranker.py", "src/rag_workflow_lab/evidence.py",
+                "src/rag_workflow_lab/tracing.py", "src/rag_workflow_lab/llm.py",
                 "src/rag_workflow_lab/validation.py",
                 "src/rag_workflow_lab/tools/retrieval.py",
                 "src/rag_workflow_lab/workflows/enhanced.py", "src/rag_workflow_lab/prompts/answer_v1.md",
