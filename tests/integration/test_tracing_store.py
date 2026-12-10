@@ -9,10 +9,12 @@ from unittest.mock import Mock, patch
 
 from rag_workflow_lab.config import EmbeddingSettings, GeneratorSettings, load_database_settings
 from rag_workflow_lab.embeddings import MODEL_ID, MODEL_REVISION
+from rag_workflow_lab.tools import table_statistics
 from rag_workflow_lab.tracing import finish_span, finish_trace, retrieve_with_trace, start_span, start_trace
 from rag_workflow_lab.workflows.simple import answer_question
 from rag_workflow_lab.workflows.llm_only import answer_question as answer_without_retrieval
 from rag_workflow_lab.workflows.enhanced import answer_question as answer_enhanced
+from scripts.run_agentic_rag import run_question as run_agentic_question
 
 
 @unittest.skipUnless(os.environ.get("RAG_LAB_TEST_DB") == "1", "Set RAG_LAB_TEST_DB=1 for local DB tests.")
@@ -45,6 +47,38 @@ class TracingStoreTests(unittest.TestCase):
             self.assertEqual(cursor.fetchone(), ("ok", outputs["answer"], True))
             cursor.execute("SELECT outputs, usage, cost, error FROM spans WHERE span_id=%s", (span_id,))
             self.assertEqual(cursor.fetchone(), (outputs, usage, None, None))
+
+    def test_agentic_runner_reports_model_and_tool_spans(self):
+        tool = Mock(return_value={"status": "available", "estimated_rows": 80_000})
+        registry = {"get_table_statistics": {
+            "definition": table_statistics.TOOL_DEFINITION, "version": table_statistics.TOOL_VERSION,
+            "function": tool, "provenance": {"state_id": "atlas-schema-v1-a"},
+        }}
+        call = {"type": "function_call", "call_id": "call_stats", "name": "get_table_statistics",
+                "arguments": '{"table_name":"atlas_app.orders"}'}
+        usage = {"input_tokens": 25, "output_tokens": 10, "total_tokens": 35}
+        answer = "The estimated row count is 80,000 [S1]."
+        client = Mock()
+        client.responses.create.side_effect = [
+            SimpleNamespace(id="resp_tool", model="gpt-6-luna", status="completed", output_text="",
+                            output=[SimpleNamespace(**call, model_dump=lambda **options: call)],
+                            usage=SimpleNamespace(model_dump=lambda mode: usage), incomplete_details=None),
+            SimpleNamespace(id="resp_answer", model="gpt-6-luna", status="completed", output_text=answer,
+                            output=[], usage=None, incomplete_details=None),
+        ]
+
+        report = run_agentic_question(self.writer, client, GeneratorSettings("gpt-6-luna"),
+                                     "What is the estimated row count of atlas_app.orders?", registry)
+
+        self.assertEqual((report["outcome"], report["answer"], report["model_requests"]), ("answered", answer, 2))
+        first, tool_span, second = report["spans"]
+        self.assertEqual([span["name"] for span in report["spans"]],
+                         ["agentic_turn_1", "get_table_statistics", "agentic_turn_2"])
+        self.assertEqual([span["usage"] for span in report["spans"]], [usage, None, None])
+        self.assertEqual(tool_span["call_id"], "call_stats")
+        self.assertTrue(all(span["elapsed_seconds"] >= 0 for span in (first, tool_span, second)))
+        self.assertEqual(self.writer.execute("SELECT workflow, status FROM traces").fetchone(), ("agentic", "ok"))
+        tool.assert_called_once_with(table_name="atlas_app.orders")
 
     def test_a_parent_span_cannot_belong_to_another_question(self):
         first = start_trace(self.writer, "First question", "simple")

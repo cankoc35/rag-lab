@@ -35,7 +35,7 @@ def build_mixed_answer_input(question: str, matches: list[dict], tool_results: l
     return json.dumps({"question": question, "sources": sources}, ensure_ascii=False, indent=2), sources
 
 
-def generate_text(client, settings: GeneratorSettings, *, instructions: str, prompt: str,
+def generate_text(client, settings: GeneratorSettings, *, instructions: str, prompt: str | list[dict],
                   text_format: dict | None = None, tools: list[dict] | None = None) -> dict:
     """Return text, completion status and reported usage; the caller owns the client."""
     options = {}
@@ -64,5 +64,6 @@ def generate_text(client, settings: GeneratorSettings, *, instructions: str, pro
     if tools is not None:
         result["tool_calls"] = [{"call_id": item.call_id, "name": item.name, "arguments": item.arguments}
                                 for item in response.output if item.type == "function_call"]
-        result["output"] = [item.model_dump(mode="json") for item in response.output]
+        # These items can be replayed as input, so use API field names and omit absent values.
+        result["output"] = [item.model_dump(mode="json", by_alias=True, exclude_none=True) for item in response.output]
     return result

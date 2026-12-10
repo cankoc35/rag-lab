@@ -14,7 +14,7 @@ def response(text="", calls=(), status="completed"):
     output = []
     for call in calls:
         data = {"type": "function_call", **call}
-        output.append(SimpleNamespace(**data, model_dump=lambda mode, data=data: data))
+        output.append(SimpleNamespace(**data, model_dump=lambda data=data, **options: data))
     return SimpleNamespace(id="fixture-response", model="gpt-6-luna", status=status,
                            output_text=text, output=output, usage=None, incomplete_details=None)
 
@@ -137,6 +137,16 @@ class EnhancedToolAnswerTests(unittest.TestCase):
         self.assertEqual(result["outcome"], "error")
         self.assertEqual(result["answer"], "12 seconds [S2].")
         self.assertEqual(result["citation_validation"]["unknown_labels"], ["S2"])
+
+    def test_bound_statistics_state_requires_an_enabled_catalog_card(self):
+        with patch("rag_workflow_lab.workflows.enhanced_tools.get_table_statistics_state", return_value=self.state), \
+                patch("rag_workflow_lab.workflows.enhanced_tools.table_statistics.make_get_table_statistics") as make_tool:
+            with self.assertRaisesRegex(ValueError, "no enabled table statistics card"):
+                self.run_question(statistics_state_id="statistics-state")
+
+        make_tool.assert_called_once_with(self.connection, "statistics-state")
+        self.assertNotIn("get_table_statistics", self.discover.call_args.kwargs["exclude_tools"])
+        self.client.responses.create.assert_not_called()
 
     def test_tool_configuration_requires_both_identifiers_and_threshold_mode(self):
         for options in ({"tool_index_id": "index"}, {"replica_state_id": "state"},

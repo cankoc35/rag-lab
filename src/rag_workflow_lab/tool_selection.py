@@ -75,26 +75,32 @@ def validate_calls(raw_calls: list[dict], candidates: list[dict], question: str,
             raise ValueError("Selected tools must be distinct eligible candidates.")
         if not isinstance(call_id, str) or not call_id.strip() or call_id in ids:
             raise ValueError("Tool call IDs must be nonempty and unique.")
-        arguments = json.loads(call["arguments"])
-        schema = available[name]["input_schema"]
-        if not isinstance(arguments, dict) or set(arguments) != set(schema["required"]):
-            raise ValueError("Tool arguments must exactly match the required contract.")
-        for key, value in arguments.items():
-            parameter = schema["properties"][key]
-            # A qualified column also identifies its table.
-            table_tool = name in ("inspect_table_schema", "list_table_indexes", "get_table_statistics")
-            column_suffix = r"(?:\.[a-z_][a-z_0-9]*)?" if table_tool else ""
-            if (parameter["type"] != "string" or not isinstance(value, str) or not value.strip()
-                    or ("enum" in parameter and value not in parameter["enum"])
-                    or (table_tool and not is_table_name(value))
-                    or (name == "get_backup_run" and key == "job_id" and not is_job_id(value))
-                    or (name == "get_backup_run" and key == "run_date" and not is_run_date(value))
-                    or re.search(r"(?<![\w.-])" + re.escape(value) + column_suffix + r"(?![\w-]|\.\w)", known_text) is None):
-                raise ValueError("Tool argument is invalid or unsupported by the question/documents.")
+        arguments = validate_tool_arguments(name, call["arguments"], available[name]["input_schema"], known_text)
         calls.append({"call_id": call_id, "name": name, "arguments": arguments})
         names.add(name)
         ids.add(call_id)
     return calls
+
+
+def validate_tool_arguments(name: str, raw_arguments: str, schema: dict, known_text: str | None) -> dict:
+    """Decode required string arguments and check literal grounding when text is supplied."""
+    arguments = json.loads(raw_arguments)
+    if not isinstance(arguments, dict) or set(arguments) != set(schema["required"]):
+        raise ValueError("Tool arguments must exactly match the required contract.")
+    for key, value in arguments.items():
+        parameter = schema["properties"][key]
+        # A qualified column also identifies its table.
+        table_tool = name in ("inspect_table_schema", "list_table_indexes", "get_table_statistics")
+        column_suffix = r"(?:\.[a-z_][a-z_0-9]*)?" if table_tool else ""
+        if (parameter["type"] != "string" or not isinstance(value, str) or not value.strip()
+                or ("enum" in parameter and value not in parameter["enum"])
+                or (table_tool and not is_table_name(value))
+                or (name == "get_backup_run" and key == "job_id" and not is_job_id(value))
+                or (name == "get_backup_run" and key == "run_date" and not is_run_date(value))
+                or (known_text is not None and re.search(
+                    r"(?<![\w.-])" + re.escape(value) + column_suffix + r"(?![\w-]|\.\w)", known_text) is None)):
+            raise ValueError("Tool argument is invalid or unsupported by the question/documents.")
+    return arguments
 
 
 def execute_selected_tools(selection: dict, registry: dict, *, writer=None, trace_id=None) -> list[dict]:

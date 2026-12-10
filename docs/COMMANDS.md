@@ -1,12 +1,12 @@
 # Terminal command reference
 
-Copyable commands for the current implementation, updated on 2026-11-28.
+Copyable commands for the current implementation, updated on 2026-12-10.
 Run them from the repository root. Initial dependency, database
 and model setup are covered in [README](../README.md),
 [PostgreSQL setup](POSTGRES_SETUP.md) and [embedding setup](EMBEDDING_SETUP.md).
 
 Jump to [ask the LLM directly](#ask-the-llm-directly), [Simple RAG](#simple-rag),
-[Enhanced RAG](#enhanced-rag),
+[Enhanced RAG](#enhanced-rag), [Agentic RAG](#agentic-rag),
 [changed evidence](#changed-evidence-control),
 [LLM-only](#llm-only-control), [retrieval](#retrieval-without-answer-generation),
 [evidence checks](#compare-evidence-policies-on-saved-rankings),
@@ -345,6 +345,39 @@ PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python
 the question with `What row estimate and total size are recorded for atlas_app.orders?`.
 Other state flags can expose replica, schema, index and backup capabilities
 from the same seven-tool catalog. See [contract and checks](TABLE_STATISTICS_TOOL.md).
+
+## Agentic RAG
+
+Run one English question against the frozen Atlas state `atlas-schema-v1-a`.
+The runner exposes `inspect_table_schema`, `explain_query` and
+`get_table_statistics`. It reads sandbox data on one connection and writes a
+question trace and its operation spans on a separate connection. The setup
+requires the local schema, query-plan and statistics fixtures and tracing
+migration. This runner uses PostgreSQL tool evidence and needs no vector index.
+
+Independent tools, with the table named in the question:
+
+```sh
+PYTHONPATH=src uv run --offline --locked --no-project --env-file .env --python 3.11 scripts/run_agentic_rag.py \
+  --question 'What columns and estimated row count does atlas_app.orders have?' \
+  --call-api
+```
+
+Dependent tools, with the table identified by the first result:
+
+```sh
+PYTHONPATH=src uv run --offline --locked --no-project --env-file .env --python 3.11 scripts/run_agentic_rag.py \
+  --question 'What is the estimated row count of the table scanned by Q-ATLAS-CUSTOMER-LOOKUP?' \
+  --call-api
+```
+
+`--call-api` authorizes up to three hosted model requests and local trace writes.
+The JSON output includes the answer, trace ID, total elapsed seconds, model
+request count and each model or tool span. Each span reports its elapsed seconds.
+Model spans also include the provider's reported token usage when available.
+See the [live Luna follow-up](STATUS.md#agentic-whole-table-follow-up--2026-12-10)
+for observed tool selections, trace IDs and answer review. The runner currently
+uses `agentic_controller_v2`.
 
 ## Changed-evidence control
 

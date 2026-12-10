@@ -1,6 +1,6 @@
 # Project context
 
-**Updated:** 2026-12-06. This file records purpose and lasting decisions.
+**Updated:** 2026-12-10. This file records purpose and lasting decisions.
 Use [STATUS](STATUS.md) for progress, [ROADMAP](ROADMAP.md) for sequence,
 [HANDOFF](HANDOFF.md) for code/artifacts and [history](STATUS_HISTORY.md) for
 dated implementation details. Repository: `/Users/cankoc/Desktop/rag-workflow-lab`.
@@ -187,6 +187,34 @@ This is not the MOTIF-RAG evaluation library.
   query metrics, locks and maintenance history are optional proposals and are
   not required next steps. Keep comparable access for future Agentic work.
 
+- **2026-12-09, Agentic document search:** the owner approved exposing
+  `search_documents` as a selectable tool in the planned Agentic workflow.
+  Document search can be skipped when the selected action does not need it.
+  See [architecture options](AGENTIC_ARCHITECTURE_OPTIONS.md).
+
+- **2026-12-09, thesis scope:** the project is a research prototype for
+  PostgreSQL and Atlas technical QA. Casual conversation is outside the runtime
+  requirements and evaluation datasets. Keep technical cases with insufficient
+  evidence to test abstention.
+
+- **2026-12-09, Agentic implementation:** use Python and the existing OpenAI
+  SDK for orchestration. Build and review one decision at a time, starting with
+  the first tool proposal for a single Atlas development question. See
+  [first decision exercise](AGENTIC_ARCHITECTURE_OPTIONS.md#first-decision-exercise).
+
+- **2026-12-10, Agentic development controller:** allow at most three model
+  requests per question. Allow up to three independent tool calls per selection
+  turn and execute them in order. Reserve the last request for answer generation
+  when the model has continued selecting tools. Final study limits remain open.
+
+- **2026-12-10, Agentic tool decisions:** expose all tools registered for the
+  run through native function definitions. Luna decides which tools to call,
+  whether to repeat a call and when to stop. Controller instructions should
+  remain independent of specific tool names. Python validates requests and
+  enforces the run budget. Record incorrect choices, repeated calls, early
+  stops and budget exhaustion as observed behavior. Enhanced retains hybrid
+  tool retrieval as part of its comparison workflow.
+
 The PostgreSQL expansion now has a separate
 [eight-source allowlist](../data/corpus/postgres_expanded_v1.json) and
 [acquisition config](../configs/corpus_expansion.toml). Four new HTML pages
@@ -365,7 +393,7 @@ and [evaluation](EVALUATION_PLAN.md); neither is a finalized protocol.
 | Generator | Initial `gpt-6-luna` via OpenAI Responses API; reasoning `none`, maximum 1000 output tokens; SDK `3.51.0` |
 | Reranker | Selected `Qwen/Qwen3-Reranker-4B`, pinned local MPS/float16, batch-one default; 120-question run and Enhanced document integration verified; 0.6B optional |
 | Tracing | Project-owned `traces` / `spans` through raw SQL; separate writer for retrieval and LLM records |
-| Agent orchestration | LangGraph selected, not installed |
+| Agent orchestration | Python with the existing OpenAI SDK; implementation pending |
 
 Nomic revision: `e9b6763023c676ca8431644204f50c2b100d9aab`. Preserve exact
 `search_document: ` / `search_query: ` inputs, mean pooling, full-vector

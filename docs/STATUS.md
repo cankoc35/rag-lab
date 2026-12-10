@@ -1,6 +1,6 @@
 # Current status
 
-**Last updated:** 2026-12-06. This is the current implementation boundary.
+**Last updated:** 2026-12-10. This is the current implementation boundary.
 Detailed dated records are in [STATUS_HISTORY.md](STATUS_HISTORY.md);
 plans are in [ROADMAP](ROADMAP.md), decisions in [PROJECT_CONTEXT](PROJECT_CONTEXT.md),
 and code/artifact paths in [HANDOFF](HANDOFF.md).
@@ -12,6 +12,161 @@ artifact caveats and next live-retrieval increment. Its report/runtime-code hash
 checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
+
+## Agentic tool-selection decision — 2026-12-10
+
+The owner chose to give Luna the full registered tool set in Agentic runs and
+leave selection, repetition and stopping decisions to the model. The generic
+implementation should use native tool definitions and retain the development
+budget. Tool-choice errors and repeated valid calls are development observations.
+The current Atlas runner already passes its full three-tool registry. The
+default controller still uses the explicit guidance in `agentic_controller_v2`.
+Next restore a generic controller prompt and test its behavior with the same
+tool definitions and frozen sources. This decision entry changes documentation.
+
+## Agentic whole-table follow-up — 2026-12-10
+
+One live check changed only the question to explicitly request the entire
+table's estimated row count. With `agentic_controller_v1`, Luna followed
+`explain_query` with `inspect_table_schema` and still omitted the estimate.
+That run used three requests and 3198 tokens (trace
+`74fad14a-87c0-4d88-b07f-1cbc05e3aca1`).
+
+The default [`agentic_controller_v2`](../src/rag_workflow_lab/prompts/agentic_controller_v2.md)
+directs whole-table estimates to `get_table_statistics` once the plan identifies
+the relation. On the original question and the same `gpt-6-luna` settings, tool
+definitions and Atlas state, Luna selected `explain_query` and then
+`get_table_statistics`. The cited sources supplied the 24-row scan output
+estimate `[S1]` and the 80,000-row table estimate `[S2]`. That run used three requests
+and 3016 tokens in 3.35 seconds (trace `b61a3fb4-c7a2-4fba-94db-989a61db774c`).
+Local reports and the read-back check are in
+`outputs/answers/agentic-whole-table-2026-12-10.RieeHX/`. All 443 unit and 12
+targeted PostgreSQL integration tests passed. Next verify scan-only questions
+and other dependent tool cases before broader development comparisons.
+
+## First live Agentic Atlas checks — 2026-12-10
+
+Two real `gpt-6-luna` runs completed on `atlas-schema-v1-a` after fixing replay
+serialization. The initial requests reached the first tool and then OpenAI
+rejected `input[1].async_` on the follow-up. The Responses adapter now uses API
+field aliases and omits null output fields when preparing items for replay.
+
+| Development case | Observed tool selection | Model requests | Input / output tokens | Elapsed | Answer review |
+| --- | --- | ---: | ---: | ---: | --- |
+| Independent | `inspect_table_schema` and `get_table_statistics` in separate turns | 3 | 2940 / 158 | 4.65 s | Complete. Six columns [S1] and 80,000 estimated rows [S2]. |
+| Dependent | `explain_query` only | 2 | 1098 / 88 | 2.50 s | Partial. The answer cited the 24-row scan output estimate and omitted the requested whole-table estimate. |
+
+Successful trace IDs are `e0c6e699-6d0f-4d5d-9816-b78dd0a5f26f` and
+`9756eaf1-4be5-438a-8055-8a013d7031e7`. The local reports and read-back check
+are in `outputs/answers/agentic-luna-2026-12-10.T1mhjS/`. The initial attempts
+reported 787 tokens before their follow-up errors. All 443 unit and 24 targeted
+PostgreSQL integration tests passed. Citation labels matched the supplied
+sources in both live answers. These cases establish the development baseline
+for the follow-up above.
+
+## Agentic Atlas runner and tracing — 2026-12-10
+
+[`run_agentic_rag.py`](../scripts/run_agentic_rag.py) runs one English question
+with the schema, plan and statistics tools from `atlas-schema-v1-a`. It uses a
+read-only tool connection and an autocommit trace writer. The terminal prints
+the answer, trace ID, model request count, per-span duration and provider token
+usage. Both [documented commands](COMMANDS.md#agentic-rag) were exercised with
+real local tool reads and mocked HTTP responses, using temporary trace tables.
+The independent case produced two model and two tool spans. The dependent case
+produced three model and two tool spans. All 442 unit and 12 targeted PostgreSQL
+integration tests passed at that checkpoint.
+
+## Agentic bounded controller — 2026-12-10
+
+[`answer_question()`](../src/rag_workflow_lab/workflows/agentic.py) validates
+up to three calls per selection turn before running them in order. It returns
+a completed answer directly when a model turn proposes no tools. The final
+request in the three-request development budget is reserved for answer generation
+if tool selection continues. An independent schema/statistics example used two
+model requests. The dependent plan/statistics example used three. Both read
+local PostgreSQL with mocked model responses. All 441 unit tests and seven
+query-plan and statistics PostgreSQL integration tests passed at that checkpoint.
+
+## Agentic cited final answer — 2026-12-10
+
+[`generate_final_answer()`](../src/rag_workflow_lab/workflows/agentic.py)
+labels executed tool results using the existing answer input builder and sends
+them with the question to `answer_tools_v6`. The shared `citation_labels_v1`
+check rejects unknown labels. Empty evidence returns a fixed abstention.
+The Atlas check used two PostgreSQL tool reads and three mocked model
+responses, with `[S1]` for the plan and `[S2]` for the 80,000-row table estimate.
+All 438 unit and seven query-plan and statistics PostgreSQL integration tests
+passed at that checkpoint.
+
+## Agentic dependent tool execution — 2026-12-10
+
+[`run_next_action()`](../src/rag_workflow_lab/workflows/agentic.py) executes
+the validated follow-up call through the same dispatcher as `run_first_action()`.
+With two model responses stubbed, the read-only local Atlas check followed
+`explain_query` with `get_table_statistics`. The recorded plan estimated 24
+rows of scan output. The statistics tool returned 80,000 estimated rows for
+the whole `atlas_app.orders` table in `atlas-schema-v1-a`.
+All 436 unit and seven query-plan and statistics PostgreSQL integration tests
+passed at that checkpoint.
+
+## Agentic follow-up decision — 2026-12-10
+
+[`propose_next_action()`](../src/rag_workflow_lab/workflows/agentic.py) sends
+the original question, first model output and actual tool result in a second
+Responses API request. The result is linked to the first tool by `call_id`.
+Python can validate `get_table_statistics(table_name="atlas_app.orders")`
+using the relation's `Schema` and `Relation Name` from the recorded plan.
+All 436 unit tests and four query-plan PostgreSQL integration tests passed.
+A local SDK check replayed the plan read from PostgreSQL through a mocked
+HTTP transport.
+
+## Agentic first tool execution — 2026-12-10
+
+[`run_first_action()`](../src/rag_workflow_lab/workflows/agentic.py) offers
+the caller's registered tools, validates the model's decision and executes at
+most one call through the shared dispatcher. The Atlas example used a stubbed
+model response and a read-only local PostgreSQL connection. `explain_query`
+read `Q-ATLAS-CUSTOMER-LOOKUP` from `atlas-schema-v1-a` and returned an Index
+Scan on `atlas_app.orders` with 24 estimated plan-output rows. All 435 unit
+tests and four query-plan PostgreSQL integration tests passed at that checkpoint.
+
+## Agentic first tool validation — 2026-12-10
+
+[`propose_first_action()`](../src/rag_workflow_lab/workflows/agentic.py)
+keeps the raw model proposals and returns `validated_calls` with decoded
+arguments. Python checks the offered tool names, call IDs, and argument
+contracts. Sandbox identifiers must appear in the question. Document search
+accepts a reformulated query. All 434 unit tests passed using offline checks.
+
+## Enhanced tool binding cleanup — 2026-12-10
+
+Enhanced uses one list of [tool bindings](../src/rag_workflow_lab/workflows/enhanced_tools.py)
+to prepare the registry, exclude tools without a configured state, and check
+required catalog cards. The CLI, candidate ranking, tool results and trace
+fields retain their existing behavior. 427 unit tests and 12 Enhanced PostgreSQL
+integration tests passed.
+
+## Agentic first model decision — 2026-12-10
+
+[`propose_first_action()`](../src/rag_workflow_lab/workflows/agentic.py)
+sends one model request with the question and tool definitions and returns the
+proposed calls through the existing Responses API adapter. The Atlas example
+passed with a fake API client. All 426 unit tests passed at that checkpoint.
+
+## Agentic implementation decision — 2026-12-09
+
+The owner chose Python and the existing OpenAI SDK for Agentic orchestration.
+The [first decision exercise](AGENTIC_ARCHITECTURE_OPTIONS.md#first-decision-exercise)
+walks through one illustrative tool proposal before tool execution or looping.
+This is a design exercise; the Agentic runtime is still a scaffold.
+
+## Agentic document search decision — 2026-12-09
+
+The owner approved `search_documents` as a selectable Agentic tool. The
+controller may skip document retrieval. The thesis scope is technical QA with
+insufficient-evidence controls. Casual conversation is outside the implementation
+and evaluation scope. Next specify controller limits, tool visibility and
+development cases. See [architecture options](AGENTIC_ARCHITECTURE_OPTIONS.md).
 
 ## Agentic architecture research — 2026-12-06
 

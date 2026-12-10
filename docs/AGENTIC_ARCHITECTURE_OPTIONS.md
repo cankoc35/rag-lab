@@ -112,12 +112,19 @@ time, prompt/output usage, actual results and the stop reason. Bound time,
 tokens, rounds and repeated calls; exact limits are still open. Citation IDs
 must retain their source mapping across turns. Source content remains data.
 
+## Confirmed tool choice — 2026-12-09
+
+The owner approved making `search_documents` selectable by the Agentic
+controller. The controller may skip document retrieval when a DB tool can
+provide the necessary evidence. The thesis compares technical QA workflows.
+Casual conversation is outside the runtime requirements and evaluation
+datasets. Technical answers require supporting evidence. Keep cases that test
+whether the workflow recognizes missing inputs or insufficient evidence.
+
 ## Comparison choices still requiring a decision
 
 - Same tools, frozen sources, model/settings and final evidence budget across
   comparable conditions; repeated retrieval incurs real measured cost/time.
-- Whether document search is the agent's own first decision or a fixed initial
-  step. Both options are possible and give different experiments.
 - All seven contracts visible versus the existing top-three tool retriever.
   Changing both controller and candidate visibility confounds their effects.
   Use a matched visibility condition or a separate ablation; preserve Enhanced.
@@ -125,6 +132,70 @@ must retain their source mapping across turns. Source content remains data.
   identical calls. These affect cost/latency apart from the controller.
 - How to test dependent, no-tool, missing-input and insufficient-evidence cases.
 
-No controller or new quality-check step is selected by this research memo.
-Next review the controller, candidate visibility, development cases and limits
-with the owner before implementing the Agentic graph.
+## First decision exercise
+
+On 2026-12-09 the owner chose Python with the existing OpenAI SDK. The first
+exercise starts with an Atlas development question:
+
+> What is the estimated row count of the table scanned by Q-ATLAS-CUSTOMER-LOOKUP?
+
+The first request carries the question and permitted tool definitions. The
+recorded plan identifies the table in this example. An illustrative first
+model response is the proposed call
+`explain_query(query_id="Q-ATLAS-CUSTOMER-LOOKUP")`. Python validates this
+proposal against the tool schema and question, then executes the call.
+Tool visibility and round limits for the final study remain open.
+
+On 2026-12-10, [`propose_first_action()`](../src/rag_workflow_lab/workflows/agentic.py)
+implemented this request through the existing `generate_text()` adapter.
+The [unit test](../tests/unit/test_agentic.py) supplies the plan and statistics
+tool definitions and a fake API response containing the plan proposal. It
+checks one request, the raw proposal in `tool_calls`, and the decoded arguments
+in `validated_calls`. Python rejects unknown tools and invalid proposals. Sandbox
+arguments in the first decision must come from the question. `search_documents` accepts
+a nonempty reformulation because its argument is search text.
+
+`run_first_action()` makes one model request, executes at most one validated
+call from the application registry and returns its result in `tool_results`.
+The caller binds `explain_query` to a read-only connection and `atlas-schema-v1-a`.
+With a stubbed model response, PostgreSQL returned the recorded Index Scan on
+`atlas_app.orders`. The plan's 24 estimated output rows describe this scan.
+
+`propose_next_action()` replays the question and first model output with a
+[`function_call_output`](https://developers.openai.com/api/docs/guides/function-calling)
+item carrying the plan and its original `call_id`. For follow-up validation,
+Python combines the plan nodes' `Schema` and `Relation Name` fields and treats
+those table names as evidence. The stubbed second response proposes
+`get_table_statistics(table_name="atlas_app.orders")`.
+
+`run_next_action()` executes that validated proposal. With both tools bound
+to `atlas-schema-v1-a`, the local read-only check returned 80,000 estimated
+rows for the whole table. The 24-row estimate describes the output of the
+specific scan.
+
+`generate_final_answer()` receives both observations in execution order. It
+reuses `answer_tools_v6`, labels the plan `[S1]` and table statistics `[S2]`,
+and checks the completed response with `citation_labels_v1`.
+
+## Bounded Python controller
+
+`answer_question()` exposes the caller's full tool registry. Each turn can
+propose up to three calls with already known inputs.
+Python validates the whole batch against the question and earlier evidence
+before execution. It then runs the calls in order and returns the results to
+the model with stable citation labels. A completed answer can finish that
+turn. After two tool selection turns, the third request uses `answer_tools_v6`
+to finish from the evidence already collected.
+
+The independent schema/statistics check used two model requests. The dependent
+plan/statistics check used three because the table was identified by the first
+tool. Both checks used mocked model responses and real read-only Atlas data.
+The three-request budget applies to the development controller. Final study
+limits remain open.
+
+The owner chose full tool visibility for Agentic selection. Model choices to
+call, repeat or finish are part of the behavior being measured. Tool definitions
+give each callable tool's name, description and input schema. The next prompt
+revision will give general instructions for tool use and stopping. The current
+`agentic_controller_v2` still contains the tool-specific Atlas guidance used
+in the completed live check.
