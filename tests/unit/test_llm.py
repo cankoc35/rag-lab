@@ -73,6 +73,14 @@ class GenerationTests(unittest.TestCase):
         self.assertEqual(result["incomplete_reason"], "max_output_tokens")
         self.assertIsNone(result["usage"])
 
+    def test_tool_items_use_api_field_names_when_prepared_for_replay(self):
+        call = {"type": "function_call", "call_id": "call_plan", "name": "explain_query", "arguments": "{}"}
+        item = SimpleNamespace(**call, model_dump=Mock(return_value={**call, "async": False}))
+        self.response.output = [item]
+        result = generate_text(self.client, GeneratorSettings("gpt-6-luna"), instructions="", prompt="Test", tools=[])
+        item.model_dump.assert_called_once_with(mode="json", by_alias=True, exclude_none=True)
+        self.assertEqual(result["output"], [{**call, "async": False}])
+
 
 class SmokeTests(unittest.TestCase):
     def setUp(self):

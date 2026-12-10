@@ -34,7 +34,7 @@ def response(text="", calls=()):
     output = []
     for call in calls:
         data = {"type": "function_call", **call}
-        output.append(SimpleNamespace(**data, model_dump=lambda mode, data=data: data))
+        output.append(SimpleNamespace(**data, model_dump=lambda data=data, **options: data))
     return SimpleNamespace(id="fixture-response", model="gpt-6-luna", status="completed", output_text=text,
                            output=output, usage=None, incomplete_details=None)
 

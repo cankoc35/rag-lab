@@ -165,11 +165,18 @@ end-to-end CLI and its question/step records can be inspected in PostgreSQL.
   runbook/frozen-DB-state scope and comparable relevant tool access for the
   eventual fixed-versus-dynamic comparison.
 - Defer detailed Agentic design until this stage after the fixed workflows.
-- Use LangGraph for agentic orchestration.
+- Use Python and the existing OpenAI SDK for Agentic orchestration. The bounded
+  development controller groups independent calls, carries tool results across
+  turns and stops at a cited answer or the three-request budget.
 - Expose document retrieval and the additional capability as tools.
-- Let the agent select tools and decide whether more information is needed.
+- Give the Agentic model the entire registered tool set and generic controller
+  instructions. Measure its decisions to select, repeat and stop, including
+  unsuccessful choices and budget exhaustion.
 - Validate tool arguments and results.
-- Add iteration, retry, timeout, and stopping limits.
+- The [live Atlas follow-up](STATUS.md#agentic-whole-table-follow-up--2026-12-10)
+  recovered the statistics call with tool-specific guidance. Preserve that run,
+  then check a generic prompt on scan-only and dependent cases. Final study
+  limits remain open.
 
 **Done when:** the enhanced and agentic workflows both complete representative
 questions; the agent uses tools without uncontrolled loops and both workflows
@@ -266,10 +273,10 @@ are optional; do not treat a ten-tool implementation as required.
 resolved the original BK02 identity gap for the pinned backup source. Broader
 identity coverage requires corresponding source annotations and checks.
 Concurrency and dependent planning remain later work.
-The next proposed stage is to design bounded Agentic control over these same
-seven capabilities and frozen states. Define its development cases and call
-limits before implementation. Broader Enhanced evaluation, final catalog size,
-budgets and grounding/retry policy remain open.
+Start Agentic design with a [single decision exercise](AGENTIC_ARCHITECTURE_OPTIONS.md#first-decision-exercise)
+using the existing tool contracts. Define the remaining development cases and
+call limits as the controller is designed. Broader Enhanced evaluation, final
+catalog size, budgets and grounding/retry policy remain open.
 
 The authorized P07/P05/P19 Luna sample is complete after replacing the expired
 key. All three original responses pass the updated quote check offline; see

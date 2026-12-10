@@ -1,0 +1,235 @@
+"""Check Agentic decisions and answers with a fake Responses API client."""
+
+from contextlib import redirect_stderr
+from io import StringIO
+import json
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock
+
+from rag_workflow_lab.config import GeneratorSettings
+from rag_workflow_lab.tools import query_plan, retrieval, table_schema, table_statistics
+from rag_workflow_lab.workflows.agentic import (
+    answer_question, generate_final_answer, propose_first_action, propose_next_action, run_first_action, run_next_action,
+)
+from scripts import run_agentic_rag
+
+
+def model_response(*calls, answer="", status="completed"):
+    return SimpleNamespace(
+        id="resp_fixture", model="gpt-6-luna", status=status, output_text=answer,
+        output=[SimpleNamespace(**call, model_dump=lambda item=call, **options: item) for call in calls],
+        usage=None, incomplete_details=None,
+    )
+
+
+class FirstActionTests(unittest.TestCase):
+    def setUp(self):
+        self.query_id = "Q-ATLAS-CUSTOMER-LOOKUP"
+        self.question = f"What is the estimated row count of the table scanned by {self.query_id}?"
+        self.tools = [query_plan.TOOL_DEFINITION, table_statistics.TOOL_DEFINITION, retrieval.TOOL_DEFINITION]
+        self.call = {
+            "type": "function_call",
+            "call_id": "call_fixture",
+            "name": "explain_query",
+            "arguments": json.dumps({"query_id": self.query_id}),
+        }
+        self.client = Mock()
+
+    def set_response(self, *calls, answer="", status="completed"):
+        self.client.responses.create.return_value = model_response(*calls, answer=answer, status=status)
+
+    def propose(self, *calls, answer="", status="completed"):
+        self.set_response(*calls, answer=answer, status=status)
+        return propose_first_action(self.client, GeneratorSettings("gpt-6-luna"), self.question, self.tools)
+
+    def test_atlas_question_returns_raw_and_validated_calls_after_one_request(self):
+        result = self.propose(self.call)
+
+        self.assertEqual(self.client.responses.create.call_count, 1)
+        request = self.client.responses.create.call_args.kwargs
+        self.assertEqual(request["input"], self.question)
+        self.assertEqual(request["tools"], self.tools)
+        self.assertEqual(request["tool_choice"], "auto")
+        self.assertEqual(result["tool_calls"], [{key: self.call[key] for key in ("call_id", "name", "arguments")}])
+        self.assertEqual(result["validated_calls"], [{
+            "call_id": "call_fixture", "name": "explain_query", "arguments": {"query_id": self.query_id},
+        }])
+
+    def test_rejects_known_tool_when_not_offered(self):
+        self.tools.remove(query_plan.TOOL_DEFINITION)
+        with self.assertRaisesRegex(ValueError, "not offered"):
+            self.propose(self.call)
+
+    def test_rejects_missing_extra_nonstring_and_blank_arguments(self):
+        for arguments in ({}, {"query_id": self.query_id, "state_id": "other"},
+                          {"query_id": 1}, {"query_id": " "}):
+            with self.subTest(arguments=arguments), self.assertRaises(ValueError):
+                self.propose({**self.call, "arguments": json.dumps(arguments)})
+        with self.assertRaises(json.JSONDecodeError):
+            self.propose({**self.call, "arguments": "not JSON"})
+
+    def test_rejects_allowlisted_identifier_absent_from_question(self):
+        call = {**self.call, "arguments": json.dumps({"query_id": "Q-ATLAS-DEVICE-RANGE"})}
+        with self.assertRaisesRegex(ValueError, "unsupported"):
+            self.propose(call)
+
+    def test_rejects_unlisted_identifier_even_when_given_in_question(self):
+        self.question = "Show the plan for Q-ATLAS-UNKNOWN."
+        call = {**self.call, "arguments": json.dumps({"query_id": "Q-ATLAS-UNKNOWN"})}
+        with self.assertRaisesRegex(ValueError, "invalid"):
+            self.propose(call)
+
+    def test_document_search_accepts_reformulated_query(self):
+        query = "PostgreSQL row count estimates"
+        call = {**self.call, "name": "search_documents", "arguments": json.dumps({"query": query})}
+        result = self.propose(call)
+        self.assertEqual(result["validated_calls"][0]["arguments"], {"query": query})
+
+    def test_completed_text_without_tool_calls_stays_available(self):
+        result = self.propose(answer="Which query ID should I inspect?")
+        self.assertEqual(result["answer"], "Which query ID should I inspect?")
+        self.assertEqual(result["validated_calls"], [])
+
+    def test_rejects_incomplete_decision_and_duplicate_call_ids(self):
+        with self.assertRaisesRegex(ValueError, "did not complete"):
+            self.propose(self.call, status="incomplete")
+        with self.assertRaisesRegex(ValueError, "unique"):
+            self.propose(self.call, self.call)
+
+    def test_first_action_rejects_invalid_or_multiple_calls_before_dispatch(self):
+        tool = Mock()
+        registry = {"explain_query": {
+            "definition": query_plan.TOOL_DEFINITION, "version": query_plan.TOOL_VERSION,
+            "function": tool, "provenance": {"state_id": "atlas-schema-v1-a"},
+        }}
+        invalid = {**self.call, "arguments": json.dumps({"query_id": "Q-ATLAS-DEVICE-RANGE"})}
+        for calls, error in (((invalid,), "unsupported"),
+                             ((self.call, {**self.call, "call_id": "second"}), "only one tool call")):
+            with self.subTest(error=error), self.assertRaisesRegex(ValueError, error):
+                self.set_response(*calls)
+                run_first_action(self.client, GeneratorSettings("gpt-6-luna"), self.question, registry)
+        tool.assert_not_called()
+
+    def test_followup_grounds_tables_in_nested_plan_nodes(self):
+        first_action = {"output": [self.call], "tool_results": [{
+            "call_id": self.call["call_id"], "tool_name": "explain_query",
+            "result": {"status": "available", "plan": [{"Plan": {"Node Type": "Sort", "Plans": [{
+                "Schema": "atlas_app", "Relation Name": "orders", "Alias": "atlas_app.other",
+            }]}}]},
+        }]}
+        tool = Mock()
+        registry = {"get_table_statistics": {
+            "definition": table_statistics.TOOL_DEFINITION, "version": table_statistics.TOOL_VERSION,
+            "function": tool, "provenance": {"state_id": "atlas-schema-v1-a"},
+        }}
+        generator = GeneratorSettings("gpt-6-luna")
+        call = {**self.call, "call_id": "stats", "name": "get_table_statistics"}
+        args = {"table_name": "atlas_app.orders"}
+        self.set_response({**call, "arguments": json.dumps(args)})
+        action = propose_next_action(self.client, generator, self.question, first_action, registry)
+        self.assertEqual(action["validated_calls"][0]["arguments"], args)
+
+        self.set_response({**call, "arguments": json.dumps({"table_name": "atlas_app.other"})})
+        with self.assertRaisesRegex(ValueError, "unsupported"):
+            run_next_action(self.client, generator, self.question, first_action, registry)
+        tool.assert_not_called()
+
+    def test_final_answer_with_unknown_citation_or_incomplete_output_is_rejected(self):
+        generator = GeneratorSettings("gpt-6-luna")
+        tool_results = [{"tool_name": "get_table_statistics", "tool_version": table_statistics.TOOL_VERSION,
+                         "call_id": "stats", "arguments": {"table_name": "atlas_app.orders"},
+                         "result": {"status": "available", "estimated_rows": 80_000}}]
+        for status, text in (("completed", "80,000 rows [S2]."), ("incomplete", "80,000 rows [S1]."),
+                             ("completed", " ")):
+            with self.subTest(status=status, answer=text):
+                self.set_response(answer=text, status=status)
+                result = generate_final_answer(self.client, generator, self.question, tool_results)
+                self.assertFalse(result["ok"])
+                self.assertIsNone(result["answer"])
+                self.assertEqual(result["generation"]["response"]["answer"], text)
+                if status == "completed" and text.strip():
+                    self.assertEqual(result["citation_validation"]["unknown_labels"], ["S2"])
+
+    def test_final_answer_without_tool_evidence_skips_generation(self):
+        result = generate_final_answer(self.client, GeneratorSettings("gpt-6-luna"), self.question, [])
+        self.assertEqual(result["outcome"], "abstained")
+        self.assertEqual(result["sources"], [])
+        self.client.responses.create.assert_not_called()
+
+
+class ControllerTests(unittest.TestCase):
+    def setUp(self):
+        self.client = Mock()
+        self.generator = GeneratorSettings("gpt-6-luna")
+        self.question = "What are the columns and the estimated row count of atlas_app.orders?"
+        schema = Mock(return_value={"status": "available", "columns": ["order_id"]})
+        statistics = Mock(return_value={"status": "available", "estimated_rows": 80_000})
+        self.registry = {
+            "inspect_table_schema": {"definition": table_schema.TOOL_DEFINITION, "version": table_schema.TOOL_VERSION,
+                                     "function": schema, "provenance": {"state_id": "atlas-schema-v1-a"}},
+            "get_table_statistics": {"definition": table_statistics.TOOL_DEFINITION, "version": table_statistics.TOOL_VERSION,
+                                     "function": statistics, "provenance": {"state_id": "atlas-schema-v1-a"}},
+        }
+        self.calls = [{"type": "function_call", "call_id": f"call_{name}", "name": name,
+                       "arguments": json.dumps({"table_name": "atlas_app.orders"})} for name in self.registry]
+
+    def test_independent_tools_share_one_turn_and_answer_finishes_the_next_turn(self):
+        answer = "The table has an order_id column [S1] and an estimated 80,000 rows [S2]."
+        self.client.responses.create.side_effect = [model_response(*self.calls), model_response(answer=answer)]
+
+        result = answer_question(self.client, self.generator, self.question, self.registry)
+
+        self.assertEqual(self.client.responses.create.call_count, 2)
+        request = self.client.responses.create.call_args.kwargs
+        history = request["input"]
+        self.assertEqual(history[1:3], self.calls)
+        self.assertEqual([item["call_id"] for item in history[3:]], [call["call_id"] for call in self.calls])
+        self.assertEqual([json.loads(item["output"])["label"] for item in history[3:]], ["S1", "S2"])
+        self.assertEqual(result["answer"], answer)
+        self.assertEqual(result["citation_validation"]["cited_labels"], ["S1", "S2"])
+        for entry in self.registry.values():
+            entry["function"].assert_called_once_with(table_name="atlas_app.orders")
+
+    def test_rejects_ungrounded_and_oversized_batches_before_running_any_tool(self):
+        ungrounded = {**self.calls[1], "arguments": json.dumps({"table_name": "atlas_app.other"})}
+        oversized = [{**self.calls[0], "call_id": f"call_{i}"} for i in range(4)]
+        for calls, error in (([self.calls[0], ungrounded], "unsupported"), (oversized, "at most three")):
+            with self.subTest(error=error), self.assertRaisesRegex(ValueError, error):
+                self.client.responses.create.return_value = model_response(*calls)
+                answer_question(self.client, self.generator, self.question, self.registry)
+        for entry in self.registry.values():
+            entry["function"].assert_not_called()
+
+    def test_no_tool_and_no_evidence_stops_after_one_call(self):
+        self.client.responses.create.return_value = model_response(answer="The recorded tool evidence is unavailable.")
+        result = answer_question(self.client, self.generator, self.question, self.registry)
+        self.assertEqual(result["outcome"], "abstained")
+        self.assertEqual(result["tool_results"], [])
+        self.client.responses.create.assert_called_once()
+
+    def test_repeated_valid_calls_run_until_the_answer_budget(self):
+        schema_call = self.calls[0]
+        repeat = {**schema_call, "call_id": "call_schema_again"}
+        self.client.responses.create.side_effect = [
+            model_response(schema_call), model_response(repeat),
+            model_response(answer="The recorded schema includes order_id [S1]."),
+        ]
+
+        result = answer_question(self.client, self.generator, self.question, self.registry)
+
+        self.assertEqual(self.client.responses.create.call_count, 3)
+        self.assertNotIn("tools", self.client.responses.create.call_args.kwargs)
+        self.assertEqual([item["call_id"] for item in result["tool_results"]],
+                         [schema_call["call_id"], repeat["call_id"]])
+        self.assertEqual(self.registry["inspect_table_schema"]["function"].call_count, 2)
+        self.registry["get_table_statistics"]["function"].assert_not_called()
+
+
+class AgenticRunnerTests(unittest.TestCase):
+    def test_command_requires_explicit_api_opt_in(self):
+        stderr = StringIO()
+        with redirect_stderr(stderr), self.assertRaises(SystemExit) as error:
+            run_agentic_rag.main(["--question", "What columns does atlas_app.orders have?"])
+        self.assertEqual(error.exception.code, 2)
+        self.assertIn("Pass --call-api", stderr.getvalue())

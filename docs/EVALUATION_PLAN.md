@@ -599,6 +599,10 @@ Report quality, cost, and latency separately before combining them into any
 single score. A cost saving is meaningful only alongside the measured quality
 change. No result or target percentage is assumed here.
 
+**Thesis scope, 2026-12-09:** evaluate PostgreSQL and Atlas technical questions.
+Include technical insufficient-evidence cases to assess abstention. Greetings
+and casual conversation are outside the evaluation datasets and runtime requirements.
+
 ## Per-run result record
 
 **Development material, 2026-11-06:** P01–P06 have

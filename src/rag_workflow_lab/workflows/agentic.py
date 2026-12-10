@@ -1,4 +1,186 @@
-"""LangGraph orchestration for dynamic, bounded retrieval and DB-tool decisions.
+"""Python orchestration for Agentic RAG."""
 
-Scaffold only: graph state, nodes and transitions are not implemented yet.
-"""
+from importlib.resources import files
+import json
+
+from rag_workflow_lab.config import GeneratorSettings
+from rag_workflow_lab.llm import build_mixed_answer_input, evidence_text, generate_text
+from rag_workflow_lab.tool_selection import execute_selected_tools, validate_tool_arguments
+from rag_workflow_lab.tracing import generate_with_trace
+from rag_workflow_lab.validation import validate_citations
+
+
+ACTION_INSTRUCTIONS = (
+    "Choose a tool if you need evidence for the question. "
+    "Use identifiers supplied in the question or returned by tools. "
+    "If a required identifier is missing, say what you need."
+)
+ANSWER_PROMPT_VERSION = "answer_v1"
+CONTROLLER_PROMPT_VERSION = "agentic_controller_v1"
+MAX_MODEL_CALLS = 3
+MAX_TOOLS_PER_TURN = 3
+
+
+def answer_question(client, generator: GeneratorSettings, question: str, registry: dict, *,
+                    writer=None, trace_id=None) -> dict:
+    """Run bounded tool selection and return the cited answer with the tool results."""
+    tools = [entry["definition"] for entry in registry.values()]
+    prompt_file = files("rag_workflow_lab").joinpath(f"prompts/{CONTROLLER_PROMPT_VERSION}.md")
+    instructions = prompt_file.read_text(encoding="utf-8")
+    history = [{"role": "user", "content": question}]
+    evidence = [question]
+    decisions, tool_results, sources = [], [], []
+
+    for turn in range(1, MAX_MODEL_CALLS):
+        request = {"instructions": instructions, "prompt": list(history), "tools": tools}
+        if writer is None:
+            response = generate_text(client, generator, **request)
+        else:
+            response = generate_with_trace(writer, trace_id, f"agentic_turn_{turn}", client, generator, **request)
+        if response["status"] != "completed" or not response["tool_calls"]:
+            answer = _answer_result(response, sources, CONTROLLER_PROMPT_VERSION)
+            break
+        if len(response["tool_calls"]) > MAX_TOOLS_PER_TURN:
+            raise ValueError("The Agentic controller supports at most three tool calls per turn.")
+
+        decision = _validate_action(response, tools, "\n".join(evidence))
+        prior_ids = {result["call_id"] for result in tool_results}
+        if any(call["call_id"] in prior_ids for call in decision["validated_calls"]):
+            raise ValueError("Tool call IDs must be unique across turns.")
+        results = execute_selected_tools({"ok": True, "calls": decision["validated_calls"]}, registry,
+                                         writer=writer, trace_id=trace_id)
+        decisions.append(decision)
+        first_new_source = len(tool_results)
+        tool_results.extend(results)
+        _, sources = build_mixed_answer_input(question, [], tool_results)
+        history.extend(response["output"])
+        for result, source in zip(results, sources[first_new_source:], strict=True):
+            tool_output = {"label": source["label"], **result}
+            history.append({
+                "type": "function_call_output", "call_id": result["call_id"],
+                "output": json.dumps(tool_output, ensure_ascii=False, allow_nan=False),
+            })
+            evidence.extend(_observation_evidence(result))
+    else:
+        answer = generate_final_answer(client, generator, question, tool_results, writer=writer, trace_id=trace_id)
+
+    return {**answer, "tool_decisions": decisions, "tool_results": tool_results}
+
+
+def propose_first_action(client, generator: GeneratorSettings, question: str, tools: list[dict]) -> dict:
+    """Request one model decision and validate its proposed calls before execution."""
+    response = generate_text(
+        client,
+        generator,
+        instructions=ACTION_INSTRUCTIONS,
+        prompt=question,
+        tools=tools,
+    )
+    if response["status"] != "completed":
+        raise ValueError("Agentic first decision did not complete.")
+    return _validate_action(response, tools, question)
+
+
+def _validate_action(response: dict, tools: list[dict], evidence: str) -> dict:
+    available = {tool["name"]: tool["parameters"] for tool in tools}
+    calls, seen_ids = [], set()
+    for call in response["tool_calls"]:
+        name, call_id = call["name"], call["call_id"]
+        if name not in available:
+            raise ValueError(f"Tool was not offered to the model: {name}.")
+        if not isinstance(call_id, str) or not call_id.strip() or call_id in seen_ids:
+            raise ValueError("Tool call IDs must be nonempty and unique.")
+        # Document search accepts a reformulated query; sandbox identifiers need evidence.
+        known_text = None if name == "search_documents" else evidence
+        arguments = validate_tool_arguments(name, call["arguments"], available[name], known_text)
+        calls.append({"call_id": call_id, "name": name, "arguments": arguments})
+        seen_ids.add(call_id)
+    return {**response, "validated_calls": calls}
+
+
+def run_first_action(client, generator: GeneratorSettings, question: str, registry: dict) -> dict:
+    """Run one model decision and execute at most one validated call from the registry."""
+    tools = [entry["definition"] for entry in registry.values()]
+    decision = propose_first_action(client, generator, question, tools)
+    return _execute_action(decision, registry)
+
+
+def propose_next_action(client, generator: GeneratorSettings, question: str, first_action: dict,
+                        registry: dict) -> dict:
+    """Send the first tool result to the model and validate the next proposal."""
+    if len(first_action["tool_results"]) != 1:
+        raise ValueError("A follow-up decision requires one executed tool result.")
+    observation, = first_action["tool_results"]
+    result = observation["result"]
+    tool_output = {"type": "function_call_output", "call_id": observation["call_id"],
+                   "output": json.dumps(result, ensure_ascii=False, allow_nan=False)}
+    tools = [entry["definition"] for entry in registry.values()]
+    response = generate_text(
+        client, generator, instructions=ACTION_INSTRUCTIONS,
+        prompt=[{"role": "user", "content": question}, *first_action["output"], tool_output],
+        tools=tools,
+    )
+    if response["status"] != "completed":
+        raise ValueError("Agentic follow-up decision did not complete.")
+
+    return _validate_action(response, tools, "\n".join([question, *_observation_evidence(observation)]))
+
+
+def run_next_action(client, generator: GeneratorSettings, question: str, first_action: dict,
+                    registry: dict) -> dict:
+    """Use the first result to propose and execute at most one follow-up tool call."""
+    decision = propose_next_action(client, generator, question, first_action, registry)
+    return _execute_action(decision, registry)
+
+
+def generate_final_answer(client, generator: GeneratorSettings, question: str, tool_results: list[dict], *,
+                          writer=None, trace_id=None) -> dict:
+    """Generate a final answer from executed tools and validate its citation labels."""
+    prompt, sources = build_mixed_answer_input(question, [], tool_results)
+    response = None
+    if sources:
+        instructions = files("rag_workflow_lab").joinpath(f"prompts/{ANSWER_PROMPT_VERSION}.md").read_text(encoding="utf-8")
+        if writer is None:
+            response = generate_text(client, generator, instructions=instructions, prompt=prompt)
+        else:
+            response = generate_with_trace(writer, trace_id, "answer", client, generator,
+                                           instructions=instructions, prompt=prompt)
+    return _answer_result(response, sources, ANSWER_PROMPT_VERSION)
+
+
+def _answer_result(response: dict | None, sources: list[dict], prompt_version: str) -> dict:
+    generation = None if response is None else {"prompt_version": prompt_version, "response": response}
+    if response is None or (not sources and response["status"] == "completed"):
+        return {"ok": True, "outcome": "abstained", "sources": sources, "generation": generation,
+                "citation_validation": None, "answer": "The supplied evidence is insufficient to answer this question."}
+    completed = response["status"] == "completed" and bool(response["answer"].strip())
+    validation = validate_citations(response["answer"], sources) if completed else None
+    ok = validation is not None and validation["valid"]
+    return {"ok": ok, "outcome": "answered" if ok else "error", "sources": sources,
+            "answer": response["answer"] if ok else None, "citation_validation": validation, "generation": generation}
+
+
+def _execute_action(decision: dict, registry: dict) -> dict:
+    calls = decision["validated_calls"]
+    if len(calls) > 1:
+        raise ValueError("The Agentic exercise supports only one tool call per decision.")
+    results = execute_selected_tools({"ok": True, "calls": calls}, registry)
+    return {**decision, "tool_results": results}
+
+
+def _observation_evidence(observation: dict) -> list[str]:
+    name, result = observation["tool_name"], observation["result"]
+    if name == "search_documents":
+        return [evidence_text(chunk) for chunk in result]
+    if name == "explain_query" and result["status"] == "available":
+        return [table for plan in result["plan"] for table in _plan_tables(plan["Plan"])]
+    return []
+
+
+def _plan_tables(node: dict) -> list[str]:
+    tables = []
+    if "Schema" in node and "Relation Name" in node:
+        tables.append(f"{node['Schema']}.{node['Relation Name']}")
+    for child in node.get("Plans", []):
+        tables.extend(_plan_tables(child))
+    return tables

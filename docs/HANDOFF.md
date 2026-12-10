@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-12-06. Use [STATUS](STATUS.md) for the current boundary and
+**Updated:** 2026-12-10. Use [STATUS](STATUS.md) for the current boundary and
 [STATUS_HISTORY](STATUS_HISTORY.md) for dated evidence. Scaffolds are not features.
 
 ## Read first
@@ -24,6 +24,36 @@ the current owner decisions in PROJECT_CONTEXT when their older next-step
 wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
+
+- **Agentic selection decision, 2026-12-10:** give the model the full registered
+  tool set. Agentic selection and stopping remain model decisions within the
+  run budget. Keep incorrect, repeated and prematurely stopped calls visible
+  in the evaluation. Next replace the tool-specific controller instructions;
+  `agentic_controller_v2` remains the implemented development prompt.
+
+- **Enhanced tool bindings, 2026-12-10:** registry setup, candidate exclusions
+  and required catalog card checks share one list in
+  [enhanced_tools.py](../src/rag_workflow_lab/workflows/enhanced_tools.py).
+  427 unit tests and 12 Enhanced PostgreSQL integration tests passed.
+
+- **Live Agentic Atlas checks, 2026-12-10:** both [terminal commands](COMMANDS.md#agentic-rag)
+  ran after fixing the `async_` field in replayed tool call items. The live
+  independent case used three requests and gave a complete answer. The dependent
+  case used two requests and stopped after `explain_query`, leaving the whole-table
+  estimate unanswered. See [trace IDs, timings and token counts](STATUS.md#first-live-agentic-atlas-checks--2026-12-10).
+  In the [follow-up](STATUS.md#agentic-whole-table-follow-up--2026-12-10), clearer
+  wording alone led to a schema lookup and an incomplete answer. The default
+  `agentic_controller_v2` then selected `get_table_statistics` on the original
+  question and cited the 80,000-row estimate. Next check scan-only questions
+  and other dependent tool cases.
+
+- **Agentic orchestration, 2026-12-09:** the owner chose Python with the
+  existing OpenAI SDK. Start with the [first decision exercise](AGENTIC_ARCHITECTURE_OPTIONS.md#first-decision-exercise).
+
+- **Agentic design decision, 2026-12-09:** `search_documents` will be selectable
+  by the Agentic controller. The thesis covers technical QA, including
+  insufficient-evidence cases. Casual conversation is out of scope. Final study
+  limits remain open. See [architecture options](AGENTIC_ARCHITECTURE_OPTIONS.md).
 
 - **Agentic architecture research, 2026-12-06:** the [source-backed options](AGENTIC_ARCHITECTURE_OPTIONS.md)
   compare controller, planning, checking, multi-agent and scheduling choices.
@@ -502,7 +532,6 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 - **Not built:** remaining eight sandbox tools/fixtures, concurrent/dependent
   tool execution, Agentic graph/registration, router,
   router spans, semantic grounding/citation completeness and retry policy.
-  LangGraph is selected but uninstalled.
 
 ### Next small increment
 
@@ -517,10 +546,10 @@ to resume. The matched SC01 repeat and the SC04 document-plus-tool check are
 complete. Live IX04 verified two-tool selection, IX02 compared document and
 sandbox indexes, and IX03 verified a tool-only answer about an invalid index.
 `explain_query`, `get_backup_run` and `get_table_statistics` are deployed.
-The current scope is seven capabilities. Review the [Agentic architecture
-options](AGENTIC_ARCHITECTURE_OPTIONS.md), then choose the controller, candidate
-visibility, development cases and limits before implementation. The other
-three tool proposals are optional.
+The current scope is seven capabilities. Start with the [first Agentic decision
+exercise](AGENTIC_ARCHITECTURE_OPTIONS.md#first-decision-exercise) in Python.
+Candidate visibility, development cases and limits remain open. The other three
+tool proposals are optional.
 Verified source context resolved the recorded BK02
 identity gap. The metadata registry currently covers the expanded backup source.
 The remaining index, plan and backup cases have offline/model-stub coverage.
@@ -738,7 +767,7 @@ the exact research question and final protocol remain open.
 - Docker PostgreSQL + pgvector; Psycopg raw SQL without ORM; Alembic migrations.
 - Local Nomic for embeddings, Luna Responses API for the first generator.
 - Selected Qwen3-Reranker-4B, pinned local MPS/float16, batch-one default; latency accepted for the project/demo.
-- Project-owned PostgreSQL tracing; MLflow rejected. LangGraph selected but uninstalled.
+- Project-owned PostgreSQL tracing and Python Agentic orchestration.
 - Public docs + synthetic runbooks/frozen DB state; LLM-only, changed-evidence
   and insufficient-evidence controls. Keep development and held-out data separate.
 

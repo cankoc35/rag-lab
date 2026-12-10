@@ -3,6 +3,8 @@
 A PostgreSQL documentation and sandbox-database assistant for an Agentic RAG
 thesis. The working study compares Simple, Enhanced and Agentic RAG, then an
 adaptive router. The final research question and protocol remain open.
+The research prototype and evaluation focus on technical questions about
+PostgreSQL and the Atlas sandbox.
 
 Repository content is English; conversation with the owner may be Turkish.
 For a new session, follow [AGENTS.md](AGENTS.md), then read
@@ -185,7 +187,7 @@ dense/full-text/RRF. These are revised-reference development scores; unannotated
 passages remain unjudged. No Luna call or DB write occurred. The subsequent
 Qwen4B evaluation and owner selection are recorded below.
 The bounded document-plus-replica-lag Enhanced path is implemented; eight planned
-tools, LangGraph orchestration and the router remain unimplemented.
+tools, Agentic orchestration and the router were still pending at that checkpoint.
 The [Qwen4B setup](docs/QWEN_RERANKER_SETUP.md) pins a separate runtime and verifies
 all 2,400 saved candidate inputs without truncation. The 8.04-GB weights are now
 local and the MPS/float16 smoke passed. A four-question/80-pair real-candidate
@@ -232,7 +234,11 @@ See [STATUS](docs/STATUS.md).
 - **Simple:** one dense retrieval pass, then one answer call.
 - **Enhanced:** dense + PostgreSQL full-text search, RRF merge/deduplication,
   reranking and the same answer setup. Relevant tools follow fixed Python steps.
-- **Agentic:** comparable tool access with dynamic decisions; details deferred.
+- **Agentic:** the [Python controller](docs/AGENTIC_ARCHITECTURE_OPTIONS.md#bounded-python-controller)
+  exposes the full registered tool set to the model and uses up to three model
+  requests. It groups independent calls in one turn and uses earlier tool
+  results for dependent calls and cited answers. The
+  [Atlas runner](docs/COMMANDS.md#agentic-rag) prints token usage and timings.
 
 Share corpus/chunks, dense embedding settings, generator/settings, answer
 prompt and maximum context budget. Keep development and final-test sets
@@ -251,8 +257,8 @@ Python 3.11+, PostgreSQL + pgvector in Docker, parameterized Psycopg SQL and
 raw-SQL Alembic migrations. SQLAlchemy is migration infrastructure only.
 Nomic Embed Text v1.5 runs locally; OpenAI `gpt-6-luna` is the initial generator
 with reasoning `none` and a 1000-output-token limit. Qwen3-Reranker-4B is selected
-for local reranking. LangGraph is selected for later agentic work. Project-owned
-PostgreSQL tracing replaces MLflow.
+for local reranking. Agentic orchestration will use Python and the existing
+OpenAI SDK. Project-owned PostgreSQL tracing replaces MLflow.
 Dependency pins are in [pyproject.toml](pyproject.toml) and script lockfiles.
 
 ## Run the scaffold
