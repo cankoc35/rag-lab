@@ -31,7 +31,7 @@ from rag_workflow_lab.store import (
     get_table_statistics_state, get_tool_embedding_index, tool_is_enabled,
 )
 from rag_workflow_lab.tool_retrieval import validate_tool_index
-from rag_workflow_lab.workflows.enhanced import RUNTIME_MODES, answer_question
+from rag_workflow_lab.workflows.enhanced import RUNTIME_MODES, SELECTOR_PROMPT_VERSION, answer_question
 from rag_workflow_lab.workflows.enhanced_tools import tool_workflow_version
 from scripts.check_document_questions import validate
 from scripts.check_retrieval import validate_index_scope
@@ -167,7 +167,7 @@ def main(argv=None) -> int:
                 "src/rag_workflow_lab/tools/backup_run.py",
                 "src/rag_workflow_lab/tools/table_statistics.py",
                 "src/rag_workflow_lab/source_context.py", "data/corpus/source_metadata_v1.json",
-                "src/rag_workflow_lab/prompts/tool_selection_v1.md",
+                f"src/rag_workflow_lab/prompts/{SELECTOR_PROMPT_VERSION}.md",
                 "src/rag_workflow_lab/prompts/answer_tools_v1.md",
                 "src/rag_workflow_lab/prompts/answer_tools_v2.md",
                 "src/rag_workflow_lab/prompts/answer_tools_v3.md",

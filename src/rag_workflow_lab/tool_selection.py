@@ -12,7 +12,7 @@ from rag_workflow_lab.tools.table_schema import is_table_name
 from rag_workflow_lab.tracing import finish_span, generate_with_trace, start_span
 
 
-PROMPT_VERSION = "tool_selection_v1"
+PROMPT_VERSION = "tool_selection_v3"
 # Keep the two row-estimate descriptions consistent with native Agentic tool calling.
 ROW_ESTIMATE_TOOLS = {"explain_query", "get_table_statistics"}
 

@@ -13,6 +13,51 @@ checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
 
+## Enhanced and Agentic v3 development defaults — 2026-12-10
+
+Enhanced now uses [`tool_selection_v3`](../src/rag_workflow_lab/prompts/tool_selection_v3.md)
+for its single selection request. Agentic now uses
+[`agentic_controller_v3`](../src/rag_workflow_lab/prompts/agentic_controller_v3.md)
+within its existing three-request budget. The final-answer prompts remain
+independently versioned. The Enhanced runner hashes the active selector prompt,
+and traces record the active version for both workflows.
+
+The [Enhanced comparison](#enhanced-example-based-selector-check--2026-12-10)
+still shows that a table learned after the selection request cannot be used in a
+second tool call. The [Agentic comparison](#row-estimate-tool-descriptions-and-agentic-stop-rule-check--2026-12-10)
+shows the controller following that dependency in one development case.
+Broader development checks and the final thesis configuration remain open.
+All 449 unit tests and 20 targeted PostgreSQL integration tests passed with
+stubbed model responses. The trace checks confirmed both v3 versions.
+
+## Enhanced example-based selector check — 2026-12-10
+
+The experimental [`tool_selection_v3`](../src/rag_workflow_lab/prompts/tool_selection_v3.md)
+adds three fictional examples to v2's selection rules. Tested the same lookup
+pair and a second pair for `Q-ATLAS-DEVICE-RANGE` on `gpt-6-luna`.
+
+| Question | Expected | v3 result |
+| --- | ---: | --- |
+| Customer Lookup whole table | 80,000 | 1. Selected `get_table_statistics` for `atlas_app.orders` and cited 80,000. |
+| Customer Lookup plan output | 24 | 1. Selected `explain_query` and cited 24. |
+| Device Range whole table | 1,000,000 | 0. Selected `explain_query` and cited its 120-row scan estimate. |
+| Device Range plan output | 120 | 1. Selected `explain_query` and cited 120. |
+| Device Range whole table with `atlas_app.device_events` supplied | 1,000,000 | 1. Selected `get_table_statistics` and cited 1,000,000. |
+
+The Customer Lookup v2 and v3 runs had the same accepted chunk IDs, tool
+definitions, and model/retrieval settings. For the Device Range whole-table
+question, the document gate rejected all chunks at `0.943348` versus `0.95`.
+The table identity first appeared in the plan result, which arrived after
+Enhanced's one selection request. Adding the table to the question also
+changed document retrieval and the gate passed. All five v3 runs used one
+selector request, one answer request, and one sandbox tool.
+
+Local trace IDs, cited evidence, and the read-only reference checks are in
+`outputs/answers/enhanced-selector-v3-2026-12-10.nv0gZO/comparison.json`.
+The four main cases scored 3/4. The known-table control is reported separately.
+`tool_selection_v1` was the default at the time of this check.
+All 449 offline unit tests passed.
+
 ## Enhanced direct-evidence selector check — 2026-12-10
 
 The experimental [`tool_selection_v2`](../src/rag_workflow_lab/prompts/tool_selection_v2.md)
@@ -29,8 +74,8 @@ Each run used one selection request and one answer request.
 The two v2 traces are `a6b4bf3e-93e6-4605-a7c0-d1c70a8dd946` and
 `fd5def74-3e71-4d1e-b2e3-65435f0f6af2`. Read-back confirmed the prompt versions,
 calls, and cited tool evidence. The matched reports are in
-`outputs/answers/enhanced-selector-v2-2026-12-10.Nv3TtY/`. Enhanced keeps v1
-as its default. All 449 offline unit tests passed.
+`outputs/answers/enhanced-selector-v2-2026-12-10.Nv3TtY/`. Enhanced used v1
+as its default at the time. All 449 offline unit tests passed.
 
 ## Row-estimate tool descriptions and Agentic stop-rule check — 2026-12-10
 
@@ -53,9 +98,8 @@ scope before answering. It preserves model control over tool choice. The
 successful dependent run used three requests and 2721 tokens (trace
 `5d145db7-ba06-41a0-80d6-8624e395d41d`). The plan-only control used two
 requests and 1754 tokens (trace `2c24823a-ad62-4f7e-a266-2675d19be322`).
-The default Agentic controller remains `agentic_controller_v1` pending broader
-checks. Enhanced's remaining issue is in the one selection pass for the
-whole-table question.
+The Agentic default at the time was `agentic_controller_v1`. Enhanced's
+remaining issue was in the one selection pass for the whole-table question.
 
 Local reports and independently read traces are under
 `outputs/answers/atlas-tool-descriptions-2026-12-10.qGRSat/`. All 449 unit
@@ -183,7 +227,7 @@ records the selector's actual choice and answer.
 
 ## Live Agentic checks with generic prompts — 2026-12-10
 
-Agentic uses `agentic_controller_v1` for decisions and `answer_v1` for
+These runs used `agentic_controller_v1` for decisions and `answer_v1` for
 answer-only generation when the model reaches the final request budget.
 The three live `gpt-6-luna` checks used all three Atlas tool definitions and the
 same `atlas-schema-v1-a` snapshot. Review requirements were applied after the runs.

@@ -1,6 +1,6 @@
 # Tool-enabled Enhanced RAG
 
-**Updated:** 2026-12-06. `enhanced_tools_v8` adds recorded table statistics as
+**Updated:** 2026-12-10. `enhanced_tools_v8` adds recorded table statistics as
 the seventh capability. Backup-bound paths include verified source identity
 context. Versions v2–v8 generate directly from assembled sources. The historical
 v1 runs below used a sufficiency call. Three additional proposals are optional.
@@ -51,7 +51,7 @@ result cannot be selected in this one-pass workflow. Agentic remains separate.
 | Discovery with completed-tool exclusions | [tool_retrieval.py](../src/rag_workflow_lab/tool_retrieval.py), [store.py](../src/rag_workflow_lab/store.py) |
 | Mixed-source labeling and Responses calls | [llm.py](../src/rag_workflow_lab/llm.py) |
 | Document gate | [evidence.py](../src/rag_workflow_lab/evidence.py) |
-| Prompts | `tool_selection_v1`, `answer_tools_v1` for replica-only, `answer_tools_v2` with a schema state, `answer_tools_v3` with an index state, `answer_tools_v4` with a plan state, `answer_tools_v5` with a backup state, `answer_tools_v6` with a statistics state |
+| Prompts | `tool_selection_v3`, `answer_tools_v1` for replica-only, `answer_tools_v2` with a schema state, `answer_tools_v3` with an index state, `answer_tools_v4` with a plan state, `answer_tools_v5` with a backup state, `answer_tools_v6` with a statistics state |
 
 Pass `tool_index_id` and at least one of `replica_state_id`, `schema_state_id`,
 `table_index_state_id`, `plan_state_id`, `backup_state_id` or `statistics_state_id`
