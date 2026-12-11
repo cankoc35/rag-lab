@@ -31,18 +31,19 @@ The [November materials](docs/presentations/2026-11-23/README.md) remain histori
 | Tracing | Applied `0002`; the Router and selected RAG workflow share one trace | Broader reporting |
 | Generation | Simple/Enhanced share versioned citation-label validation; prior live P07/P30/P19 results preserved | Semantic grounding and broader evaluation |
 | Router | `router_v2` is the development default for question-only routing under one trace | Broader quality and cost evaluation |
-| Evaluation | Version 1.8.0: same 100 answerable + 20 unanswerable; twelve annotation corrections and common offline rescoring | Further relevance review; held-out set and final protocol |
+| Evaluation | 120 development references, retrieval rescoring, [matched batch capture](docs/COMMANDS.md#run-an-evaluation-batch), offline replay, and a [live P01 check](docs/STATUS.md#live-evaluation-batch-check-p01--2026-12-11) | Broader development comparison, held-out set, and final protocol |
 
 The [tool-enabled Enhanced path](docs/ENHANCED_TOOLS.md) applies **0.95 only to
 documents**. Document search runs once and tool discovery continues even when
 the document gate rejects all chunks. One Luna call selects tools and Python
-validates and executes them. The answer model then receives accepted chunks and
-actual tool results. Empty sources return a fixed reply. The separate sufficiency
+checks candidate names and argument contracts. The answer model receives accepted
+chunks and successful tool results, including when some calls fail. Empty sources
+return a fixed reply. The separate sufficiency
 call was removed from the runtime. Earlier live results and the [saved-ranking
 evidence experiments](docs/COMMANDS.md#compare-evidence-policies-on-saved-rankings)
 remain available.
 
-The development defaults are [`tool_selection_v3`](src/rag_workflow_lab/prompts/tool_selection_v3.md)
+The development defaults are [`tool_selection_v4`](src/rag_workflow_lab/prompts/tool_selection_v4.md)
 for Enhanced and [`agentic_controller_v3`](src/rag_workflow_lab/prompts/agentic_controller_v3.md)
 for Agentic. Enhanced uses examples to distinguish similar tool outputs. Agentic
 checks whether its current evidence covers the requested facts before stopping.
@@ -112,7 +113,7 @@ cost units. [Example command](docs/COMMANDS.md#recorded-query-plans-via-enhanced
 Migration `0008` is applied locally. The [backup-run tool](docs/BACKUP_RUN_TOOL.md)
 reads synthetic job/date observations through `--backup-state-id`.
 Live checks verified lateness and integrity interpretation. [Source metadata](docs/SOURCE_CONTEXT.md)
-now supplies the pinned backup document's job identity to selection and grounding.
+supplies the pinned backup document's job identity to the selector and answer model.
 The original question passed a matched live follow-up.
 [Example command](docs/COMMANDS.md#recorded-backup-runs-via-enhanced)
 

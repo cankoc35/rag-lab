@@ -32,7 +32,7 @@ STATE_ID = "atlas-schema-v1-a"
 DOCUMENT_INDEX_ID = "nomic-b2793fdf4ef7869c0589851fb5ee19da961118e251066311e0219f79d534c3d1"
 
 
-def atlas_tools(connection, embedding: EmbeddingSettings) -> dict:
+def atlas_tools(connection, embedding: EmbeddingSettings, *, document_search=None) -> dict:
     """Bind the full Atlas tool set before any model chooses a tool."""
     database_tools = (
         (database, database.make_get_replica_lag, "atlas-lag-v1-b"),
@@ -52,8 +52,6 @@ def atlas_tools(connection, embedding: EmbeddingSettings) -> dict:
     reranker = tomllib.loads(reranker_path.read_text(encoding="utf-8"))["reranker"]
     model_dir = (reranker_path.parent / reranker["models_dir"] /
                  reranker["model_id"].replace("/", "--") / reranker["revision"]).resolve()
-    document_search = None
-
     def search_documents(query: str) -> list[dict]:
         nonlocal document_search
         if document_search is None:
@@ -77,12 +75,12 @@ def atlas_tools(connection, embedding: EmbeddingSettings) -> dict:
     return registry
 
 
-def run_question(writer, client, generator, question, registry) -> dict:
+def run_question(writer, client, generator, question, registry, *, run_id=None, question_id=None) -> dict:
     """Persist one trace and report operation duration and provider token usage."""
     from psycopg.rows import dict_row
 
     started = perf_counter()
-    trace_id = start_trace(writer, question, "agentic")
+    trace_id = start_trace(writer, question, "agentic", run_id=run_id, question_id=question_id)
     try:
         result = agentic.answer_with_trace(writer, trace_id, client, generator, question, registry)
         error = result["error"]

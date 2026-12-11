@@ -3,7 +3,7 @@
 import json
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 from rag_workflow_lab.config import GeneratorSettings
 from rag_workflow_lab.tools.database import TOOL_DEFINITION, TOOL_VERSION
@@ -21,7 +21,8 @@ def response(text="", calls=(), status="completed"):
 
 class EnhancedToolAnswerTests(unittest.TestCase):
     def setUp(self):
-        self.connection, self.embedder, self.client, self.scorer = (Mock() for _ in range(4))
+        self.connection = MagicMock()
+        self.embedder, self.client, self.scorer = (Mock() for _ in range(3))
         self.generator = GeneratorSettings("gpt-6-luna")
         self.question = "What replay lag is recorded for atlas-replica-01?"
         self.matches = [{
@@ -123,13 +124,44 @@ class EnhancedToolAnswerTests(unittest.TestCase):
         self.assertEqual(self.client.responses.create.call_count, 2)
 
     def test_selector_cannot_call_document_search_again(self):
-        self.client.responses.create.return_value = response(calls=[{**self.call, "name": "search_documents"}])
+        self.matches[0]["reranker_score"] = .95
+        self.client.responses.create.side_effect = [response(calls=[{**self.call, "name": "search_documents"}]),
+                                                   response("The limit is 5 seconds [S1].")]
         result = self.run_question()
-        self.assertEqual(result["outcome"], "error")
+        self.assertEqual(result["outcome"], "answered")
         self.assertFalse(result["tool_selection"]["ok"])
+        self.assertEqual(result["tool_results"], [])
+        self.assertTrue(all(source["kind"] == "document" for source in result["sources"]))
         self.documents.assert_called_once()
         self.tool.assert_not_called()
-        self.client.responses.create.assert_called_once()
+
+    def test_valid_tool_in_mixed_selection_can_use_an_argument_absent_from_sources(self):
+        self.question = "How far behind is the reporting replica?"
+        self.matches[0]["reranker_score"] = .95
+        invalid = {**self.call, "call_id": "invalid", "name": "not_a_candidate"}
+        self.client.responses.create.side_effect = [response(calls=[invalid, self.call]),
+                                                   response("The lag is 12 seconds [S6].")]
+        result = self.run_question()
+        self.assertEqual(result["outcome"], "answered")
+        self.assertEqual(len(result["tool_selection"]["rejected"]), 1)
+        self.assertEqual([source["kind"] for source in result["sources"]], ["document"] * 5 + ["tool"])
+        self.tool.assert_called_once_with(replica_id="atlas-replica-01")
+
+    def test_selector_request_error_preserves_documents(self):
+        self.matches[0]["reranker_score"] = .95
+        self.client.responses.create.side_effect = [RuntimeError("Provider error"), response("The limit is 5 seconds [S1].")]
+        result = self.run_question()
+        self.assertEqual(result["outcome"], "answered")
+        self.assertFalse(result["tool_selection"]["ok"])
+        self.assertEqual(result["tool_results"], [])
+        self.tool.assert_not_called()
+
+    def test_incomplete_selection_with_no_accepted_sources_abstains(self):
+        self.client.responses.create.return_value = response(calls=[self.call], status="incomplete")
+        result = self.run_question()
+        self.assertEqual(result["outcome"], "abstained")
+        self.assertEqual(result["sources"], [])
+        self.tool.assert_not_called()
 
     def test_unknown_tool_source_citation_preserves_raw_answer_as_error(self):
         self.client.responses.create.side_effect = [response(calls=[self.call]), response("12 seconds [S2].")]

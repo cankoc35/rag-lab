@@ -605,6 +605,18 @@ and casual conversation are outside the evaluation datasets and runtime requirem
 
 ## Per-run result record
 
+The [offline evaluation replay](COMMANDS.md#replay-a-saved-evaluation) derives
+policy totals from saved per-question judgments and measured usage. All four
+policies must cover the same question IDs. Model calls with missing usage leave
+that policy's cost estimate unknown. Router usage is included in routed totals
+and also reported separately. The offline replay has been verified on 24
+development records. The [batch command](COMMANDS.md#run-an-evaluation-batch)
+captures raw attempts against one fixed document, tool, and sandbox state.
+Judgments are recorded separately and joined by policy and question ID. The
+[live P01 check](STATUS.md#live-evaluation-batch-check-p01--2026-12-11) verified
+capture, trace read-back, and offline scoring across all four policies. The
+final judging criteria remain open.
+
 **Development material, 2026-11-06:** P01–P06 have
 [verified reference answers and pinned evidence](../data/evaluation/dev/README.md).
 The evidence checker validates references/integrity, not answer correctness

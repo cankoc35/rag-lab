@@ -184,6 +184,13 @@ provide evidence for their answers.
 
 ## 5. Create a repeatable evaluation set
 
+The batch command records new attempts for the same development questions
+across all four policies. The live P01 check verified capture and offline
+scoring. The updated Enhanced selector passed the live P01 retest. A matched
+three-question batch then checked a tool lookup, a dependent lookup, and an
+insufficient-evidence case. Expand the development evaluation and prepare the
+held-out protocol.
+
 Expand the pilot set to cover:
 
 - straightforward lookup;

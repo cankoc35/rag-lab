@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
-from rag_workflow_lab.tool_selection import validate_calls
+from rag_workflow_lab.tool_selection import validate_calls, validate_tool_arguments
 from rag_workflow_lab.tools.query_plan import QUERY_IDS, TOOL_DEFINITION, make_explain_query
 from scripts.import_query_plans import load_fixture
 
@@ -72,11 +72,17 @@ class QueryPlanTests(unittest.TestCase):
                 make_explain_query(Mock(read_only=False), "state")
             lookup.assert_not_called()
 
-    def test_selector_requires_a_grounded_allowlisted_query_id(self):
+    def test_enhanced_accepts_allowlisted_query_id_without_literal_grounding(self):
         candidate = {"tool_name": "explain_query", "input_schema": TOOL_DEFINITION["parameters"]}
         call = {"name": "explain_query", "call_id": "plan", "arguments": json.dumps({"query_id": QUERY_IDS[0]})}
-        self.assertEqual(validate_calls([call], [candidate], f"Show {QUERY_IDS[0]}.", [])[0]["arguments"],
-                         {"query_id": QUERY_IDS[0]})
+        accepted, rejected = validate_calls([call], [candidate])
+        self.assertEqual(accepted[0]["arguments"], {"query_id": QUERY_IDS[0]})
+        self.assertEqual(rejected, [])
+        call["arguments"] = '{"query_id":"UNKNOWN"}'
+        self.assertEqual(validate_calls([call], [candidate])[0], [])
+
+    def test_agentic_still_requires_literal_grounding(self):
+        raw = json.dumps({"query_id": QUERY_IDS[0]})
         for question in ("Show the reporting plan.", QUERY_IDS[0] + "-OTHER"):
             with self.subTest(question=question), self.assertRaises(ValueError):
-                validate_calls([call], [candidate], question, [])
+                validate_tool_arguments("explain_query", raw, TOOL_DEFINITION["parameters"], question)
