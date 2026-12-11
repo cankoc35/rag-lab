@@ -25,12 +25,19 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
-- **20-question batch prepared, 2026-12-11:** `scripts/run_evaluation_20.sh`
-  pins a subset of the expanded development set for all four policies. The
-  background command records a log and the runner checkpoints each attempt.
-  The paid run is pending. Review the resulting raw records and score the
-  separate judgment template after it finishes.
-  [Command](COMMANDS.md#run-the-20-question-development-batch-in-the-background).
+- **Agentic tool error feedback, 2026-12-11:** `agentic_controller_v4` returns
+  rejected arguments and execution errors to the next decision turn while
+  preserving successful results as evidence. All three previously failed
+  first decisions were replayed offline. Next rerun P47, P102, and P129 live.
+  [Status](STATUS.md#agentic-tool-error-feedback--2026-12-11).
+
+- **20-question batch complete, 2026-12-11:** all 80 checkpoints were matched
+  to their database traces and manually scored. Simple scored 16/20, Enhanced
+  18/20, Agentic 16/20, and Router v2 17/20. Agentic had three pre-execution
+  argument-validation failures. Router chose Simple 16 times and Enhanced four
+  times. Saved review includes per-group scores and abstention F1. The batch
+  used `agentic_controller_v3`.
+  [Results](STATUS.md#completed-20-question-development-batch--2026-12-11).
 
 - **Three-question live evaluation, 2026-12-11:** the matched batch completed
   all 12 attempts. Simple scored 1/3, Enhanced 2/3, Agentic 3/3, and Router v2
@@ -96,10 +103,10 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
   The PostgreSQL integration check uses model and retrieval stubs.
   [Simple integration](STATUS.md#routed-simple-path--2026-12-10).
 
-- **Development prompt defaults, 2026-12-10:** Enhanced uses `tool_selection_v3`
-  and Agentic uses `agentic_controller_v3`. Existing commands load these
-  versions and report them in traces. The v1 and v2 records below describe prior
-  runs. [Current status](STATUS.md#enhanced-and-agentic-v3-development-defaults--2026-12-10).
+- **Prior development prompt defaults, 2026-12-10:** Enhanced used
+  `tool_selection_v3` and Agentic used `agentic_controller_v3`. The traces from
+  those runs record these versions.
+  [Historical status](STATUS.md#enhanced-and-agentic-v3-development-defaults--2026-12-10).
 
 - **Enhanced example-based selector, 2026-12-10:** candidate `tool_selection_v3`
   corrected the Customer Lookup whole-table answer and passed both plan-output

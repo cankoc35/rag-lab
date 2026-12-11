@@ -44,9 +44,10 @@ evidence experiments](docs/COMMANDS.md#compare-evidence-policies-on-saved-rankin
 remain available.
 
 The development defaults are [`tool_selection_v4`](src/rag_workflow_lab/prompts/tool_selection_v4.md)
-for Enhanced and [`agentic_controller_v3`](src/rag_workflow_lab/prompts/agentic_controller_v3.md)
+for Enhanced and [`agentic_controller_v4`](src/rag_workflow_lab/prompts/agentic_controller_v4.md)
 for Agentic. Enhanced uses examples to distinguish similar tool outputs. Agentic
-checks whether its current evidence covers the requested facts before stopping.
+checks evidence coverage before stopping and can recover from tool errors
+within its three-request budget.
 
 Simple and Enhanced now check completed answers with
 [`citation_labels_v1`](src/rag_workflow_lab/validation.py). Unknown source labels

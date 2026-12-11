@@ -86,7 +86,8 @@ def answer_question(connection, writer, embedder, client, generator: GeneratorSe
         else:
             if agentic_registry is None:
                 raise ValueError("The routed Agentic workflow requires a tool registry.")
-            result = agentic.answer_with_trace(writer, trace_id, client, generator, question, agentic_registry)
+            result = agentic.answer_with_trace(writer, trace_id, client, generator, question, agentic_registry,
+                                               reader=connection)
     except Exception as exc:
         error = {"type": type(exc).__name__, "message": f"Routed {selected} workflow failed."}
         finish_trace(writer, trace_id, error=error, if_open=True)

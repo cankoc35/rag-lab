@@ -198,7 +198,7 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         workflow, status, final_answer, config = traces[0]
         self.assertEqual((workflow, status, final_answer), ("routed", "ok", answer))
         self.assertEqual(config["router"]["selected_workflow"], "agentic")
-        self.assertEqual(config["controller_prompt_version"], "agentic_controller_v3")
+        self.assertEqual(config["controller_prompt_version"], "agentic_controller_v4")
         self.assertEqual(set(config["tools"]), set(registry))
         spans = self.writer.execute("""
             SELECT name, kind, usage FROM spans WHERE trace_id = %s ORDER BY started_at

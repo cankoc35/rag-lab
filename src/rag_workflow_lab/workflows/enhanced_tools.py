@@ -124,7 +124,8 @@ def prepare_tool_context(connection, embedder, client, generator, question: str,
                                                                     backup_state_id, statistics_state_id),
                 "document_gate": documents["evidence_check"], "tool_candidates": candidates,
                 "tool_selection": selection}
-    results = (execute_selected_tools(selection, registry, writer=writer, trace_id=trace_id, reader=connection)
+    results = (execute_selected_tools(selection, registry, writer=writer, trace_id=trace_id, reader=connection,
+                                      continue_on_error=True)
                if selection["ok"] else [])
     prompt, sources = build_mixed_answer_input(question, documents["context"], results)
     return {**prepared, "tool_results": results, "evidence_sources": sources, "answer_prompt": prompt}

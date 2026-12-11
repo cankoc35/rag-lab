@@ -75,7 +75,7 @@ def build_workflows(reader, writer, embedder, client, generator, score_passage, 
         "simple": partial(simple.answer_question, *simple_args),
         "enhanced": partial(enhanced.answer_question, reader, embedder, client, generator, DOCUMENT_INDEX_ID,
                             mode="threshold", writer=writer, **options),
-        "agentic": partial(run_agentic, writer, client, generator, registry=registry),
+        "agentic": partial(run_agentic, writer, client, generator, registry=registry, reader=reader),
         "routed": partial(router.answer_question, *simple_args, enhanced_options=options, agentic_registry=registry),
     }
 

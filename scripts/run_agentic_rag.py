@@ -75,14 +75,14 @@ def atlas_tools(connection, embedding: EmbeddingSettings, *, document_search=Non
     return registry
 
 
-def run_question(writer, client, generator, question, registry, *, run_id=None, question_id=None) -> dict:
+def run_question(writer, client, generator, question, registry, *, run_id=None, question_id=None, reader=None) -> dict:
     """Persist one trace and report operation duration and provider token usage."""
     from psycopg.rows import dict_row
 
     started = perf_counter()
     trace_id = start_trace(writer, question, "agentic", run_id=run_id, question_id=question_id)
     try:
-        result = agentic.answer_with_trace(writer, trace_id, client, generator, question, registry)
+        result = agentic.answer_with_trace(writer, trace_id, client, generator, question, registry, reader=reader)
         error = result["error"]
     except Exception as exc:
         result = {"outcome": "error", "answer": None}
@@ -126,7 +126,8 @@ def main(argv=None) -> int:
                                 autocommit=True) as writer, \
                 OpenAI(base_url="https://api.openai.com/v1", timeout=30, max_retries=0) as client:
             reader.read_only = True
-            report = run_question(writer, client, settings.generator, args.question, atlas_tools(reader, settings.embedding))
+            report = run_question(writer, client, settings.generator, args.question, atlas_tools(reader, settings.embedding),
+                                  reader=reader)
     except psycopg.Error:
         parser.exit(2, "Agentic setup or trace write failed. Check the local database and migrations.\n")
     except (OSError, ValueError) as exc:
