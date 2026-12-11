@@ -14,6 +14,7 @@ from rag_workflow_lab.tracing import finish_span, finish_trace, retrieve_with_tr
 from rag_workflow_lab.workflows.simple import answer_question
 from rag_workflow_lab.workflows.llm_only import answer_question as answer_without_retrieval
 from rag_workflow_lab.workflows.enhanced import answer_question as answer_enhanced
+from rag_workflow_lab.workflows.router import answer_question as answer_routed
 from scripts.run_agentic_rag import run_question as run_agentic_question
 
 
@@ -137,6 +138,81 @@ class TracingStoreTests(unittest.TestCase):
             finish_span(self.writer, span_id, outputs={"changed": True})
         with self.assertRaises(ValueError):
             finish_trace(self.writer, trace_id, answer="Changed answer")
+
+    def test_router_runs_simple_and_records_one_trace(self):
+        question = "How large is the Atlas database?"
+        answer = "The Atlas database is 10.0 GB. [S1]"
+        routing_usage = {"input_tokens": 20, "output_tokens": 5, "total_tokens": 25}
+        answer_usage = {"input_tokens": 50, "output_tokens": 8, "total_tokens": 58}
+        client = Mock()
+        client.responses.create.side_effect = [
+            SimpleNamespace(id=name, model="gpt-6-luna", status="completed", output_text=text,
+                            usage=SimpleNamespace(model_dump=lambda mode, counts=usage: counts), incomplete_details=None)
+            for name, text, usage in (("route", '{"workflow":"simple"}', routing_usage), ("answer", answer, answer_usage))
+        ]
+        embedder = SimpleNamespace(settings=EmbeddingSettings(MODEL_ID, MODEL_REVISION, Path("unused")))
+        matches = [{"chunk_id": "atlas-size", "snapshot_id": "atlas", "source_id": "LOCAL-INVENTORY",
+                    "title": "Atlas inventory", "url": "https://example.org", "token_count": 10,
+                    "distance": .05, "text": "The Atlas database is 10.0 GB."}]
+        reader = object()
+        with patch("rag_workflow_lab.tracing.retrieve", return_value=matches) as retrieve:
+            result = answer_routed(reader, self.writer, embedder, client, GeneratorSettings("gpt-6-luna"),
+                                   "index", question, run_id="demo", question_id="atlas-size")
+        retrieve.assert_called_once_with(reader, embedder, "index", question, limit=5)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["answer"], answer)
+        self.assertEqual(result["routing"]["workflow"], "simple")
+        self.assertEqual(client.responses.create.call_count, 2)
+
+        rows = self.writer.execute("SELECT workflow, status, final_answer, run_id, question_id, configuration FROM traces").fetchall()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0][:5], ("routed", "ok", answer, "demo", "atlas-size"))
+        configuration = rows[0][5]
+        self.assertEqual(configuration["router"]["selected_workflow"], "simple")
+        self.assertEqual(configuration["router"]["prompt_version"], "router_v2")
+        self.assertGreaterEqual(configuration["router"]["elapsed_seconds"], 0)
+        self.assertEqual(configuration["retrieval"]["method"], "dense")
+        spans = self.writer.execute("""
+            SELECT name, kind, inputs, usage, finished_at >= started_at FROM spans
+            WHERE trace_id = %s ORDER BY started_at
+            """, (result["trace_id"],)).fetchall()
+        self.assertEqual([span[0] for span in spans], ["router_decision", "dense_retrieval", "answer", "answer_citations"])
+        self.assertEqual([span[3] for span in spans], [routing_usage, None, answer_usage, None])
+        self.assertEqual(spans[0][1], "llm")
+        self.assertEqual(spans[0][2]["prompt"], question)
+        self.assertTrue(all(span[4] for span in spans))
+
+    def test_router_records_missing_agentic_registry_without_retrieving(self):
+        client = Mock()
+        client.responses.create.return_value = SimpleNamespace(
+            id="route", model="gpt-6-luna", status="completed", output_text='{"workflow":"agentic"}',
+            usage=None, incomplete_details=None,
+        )
+        with patch("rag_workflow_lab.tracing.retrieve") as retrieve, self.assertRaisesRegex(ValueError, "tool registry"):
+            answer_routed(object(), self.writer, None, client, GeneratorSettings("gpt-6-luna"), "index", "Question?")
+        client.responses.create.assert_called_once()
+        retrieve.assert_not_called()
+        trace = self.writer.execute("""
+            SELECT status, configuration->'router'->>'selected_workflow', error->>'type' FROM traces
+            """).fetchone()
+        self.assertEqual(trace, ("error", "agentic", "ValueError"))
+        self.assertEqual(self.writer.execute("SELECT name FROM spans").fetchall(), [("router_decision",)])
+
+    def test_router_records_enhanced_setup_failure_under_its_trace(self):
+        client = Mock()
+        client.responses.create.return_value = SimpleNamespace(
+            id="route", model="gpt-6-luna", status="completed", output_text='{"workflow":"enhanced"}',
+            usage=None, incomplete_details=None,
+        )
+        with self.assertRaisesRegex(ValueError, "reranker settings"):
+            answer_routed(object(), self.writer, None, client, GeneratorSettings("gpt-6-luna"), "index", "Question?",
+                          enhanced_options={"score_passage": Mock()})
+        client.responses.create.assert_called_once()
+        trace = self.writer.execute("""
+            SELECT status, configuration->'router'->>'selected_workflow', error->>'message' FROM traces
+            """).fetchone()
+        self.assertEqual(trace, ("error", "enhanced", "Routed enhanced workflow failed."))
+        self.assertEqual(self.writer.execute("SELECT name FROM spans").fetchall(), [("router_decision",)])
 
     def test_enhanced_round_trip_records_real_stages_and_distinguishes_rejection_from_errors(self):
         embedder = SimpleNamespace(settings=EmbeddingSettings(MODEL_ID, MODEL_REVISION, Path("unused")))

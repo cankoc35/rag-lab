@@ -31,12 +31,13 @@ class RouterTests(unittest.TestCase):
                 result = choose_workflow(self.client, self.generator, self.question)
 
                 self.assertEqual(result["workflow"], workflow)
-                self.assertEqual(result["prompt_version"], "router_v1")
+                self.assertEqual(result["prompt_version"], "router_v2")
                 self.assertEqual(result["usage"], {"input_tokens": 120, "output_tokens": 7})
                 self.assertGreaterEqual(result["elapsed_seconds"], 0)
                 self.client.responses.create.assert_called_once()
                 request = self.client.responses.create.call_args.kwargs
                 self.assertEqual(request["input"], self.question)
+                self.assertIn("Apply these rules in order", request["instructions"])
                 self.assertNotIn("tools", request)
                 self.assertEqual(request["text"]["format"]["schema"]["properties"]["workflow"]["enum"],
                                  ["simple", "enhanced", "agentic"])

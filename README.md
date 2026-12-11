@@ -28,9 +28,9 @@ The [November materials](docs/presentations/2026-11-23/README.md) remain histori
 | Embeddings / DB | 18 snapshots, 175 chunks; four document indexes/224 vectors and six 10-card tool collections | Optional extra fixtures |
 | Retrieval | Dense/full-text/RRF and selected Qwen4B checked on 120 development questions; seven capabilities integrated in Enhanced | Broader answer evaluation |
 | Evidence checks | 0.95 document gate, direct generation from assembled sources, and citation-label validation | Broader live evaluation |
-| Tracing | Applied `0002`; document/tool discovery, native selection, execution, evidence/LLM/validation spans | Router instrumentation and broader reporting |
+| Tracing | Applied `0002`; the Router and selected RAG workflow share one trace | Broader reporting |
 | Generation | Simple/Enhanced share versioned citation-label validation; prior live P07/P30/P19 results preserved | Semantic grounding and broader evaluation |
-| Router | Question-only workflow choice with decision time and usage, tested offline | Workflow dispatch, tracing and live evaluation |
+| Router | `router_v2` is the development default for question-only routing under one trace | Broader quality and cost evaluation |
 | Evaluation | Version 1.8.0: same 100 answerable + 20 unanswerable; twelve annotation corrections and common offline rescoring | Further relevance review; held-out set and final protocol |
 
 The [tool-enabled Enhanced path](docs/ENHANCED_TOOLS.md) applies **0.95 only to

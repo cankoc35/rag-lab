@@ -1,12 +1,13 @@
 """Python orchestration for Agentic RAG."""
 
+from dataclasses import asdict
 from importlib.resources import files
 import json
 
 from rag_workflow_lab.config import GeneratorSettings
 from rag_workflow_lab.llm import build_mixed_answer_input, evidence_text, generate_text
 from rag_workflow_lab.tool_selection import execute_selected_tools, validate_tool_arguments
-from rag_workflow_lab.tracing import generate_with_trace
+from rag_workflow_lab.tracing import finish_trace, generate_with_trace, update_trace_configuration
 from rag_workflow_lab.validation import validate_citations
 
 
@@ -65,6 +66,25 @@ def answer_question(client, generator: GeneratorSettings, question: str, registr
         answer = generate_final_answer(client, generator, question, tool_results, writer=writer, trace_id=trace_id)
 
     return {**answer, "tool_decisions": decisions, "tool_results": tool_results}
+
+
+def answer_with_trace(writer, trace_id, client, generator: GeneratorSettings, question: str, registry: dict) -> dict:
+    """Run Agentic on an open trace and finish it with the answer outcome."""
+    update_trace_configuration(writer, trace_id, {
+        "generator": asdict(generator),
+        "controller_prompt_version": CONTROLLER_PROMPT_VERSION,
+        "answer_prompt_version": ANSWER_PROMPT_VERSION,
+        "max_model_calls": MAX_MODEL_CALLS,
+        "max_tools_per_turn": MAX_TOOLS_PER_TURN,
+        "tools": {name: {"version": entry["version"], "provenance": entry["provenance"]}
+                  for name, entry in registry.items()},
+    })
+    result = answer_question(client, generator, question, registry, writer=writer, trace_id=trace_id)
+    error = None if result["ok"] else {
+        "type": "AgenticOutputError", "message": "The model returned an incomplete or invalid answer.",
+    }
+    finish_trace(writer, trace_id, answer=result["answer"], error=error)
+    return {**result, "trace_id": trace_id, "error": error}
 
 
 def propose_first_action(client, generator: GeneratorSettings, question: str, tools: list[dict]) -> dict:

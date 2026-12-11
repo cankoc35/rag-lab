@@ -13,6 +13,155 @@ checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
 
+## Router v2 default and matched fixed-workflow comparison — 2026-12-10
+
+The owner selected [`router_v2`](../src/rag_workflow_lab/prompts/router_v2.md)
+as the development default. The ordinary Router entry point and its trace now
+use that version. All 449 unit tests and 94 PostgreSQL integration tests passed.
+
+Ran Simple, Enhanced, and Agentic once each on the same six development
+questions and reused the existing live Router v2 traces. Verified the exact
+question, index and model settings, trace usage, and cited sources. A complete
+answer earned one point against the requirements recorded before the runs.
+
+| Policy | Complete answers | Model requests | Estimated API cost (USD) | Total question time |
+| --- | ---: | ---: | ---: | ---: |
+| Always Simple | 1/6 | 6 | 0.001021 | 11.79 s |
+| Always Enhanced | 3/6 | 10 | 0.002578 | 227.93 s |
+| Always Agentic | 6/6 | 14 | 0.002242 | 122.58 s |
+| Router v2 | 6/6 | 18 | 0.002644 | 78.03 s |
+
+Router v2 used 36% less total time and 18% more estimated API cost than
+Always Agentic in these runs. The Router itself used six calls and 1,987 tokens.
+Simple handled the document questions faster than the Agentic document tool;
+Agentic skipped reranking on the two direct sandbox lookups that Enhanced
+reranked. The estimated Router cost was also higher when every input token was
+priced at the uncached rate. In the separate Simple run, the plain `EXPLAIN`
+answer abstained despite the routed Simple answer being correct.
+
+Costs apply published Standard rates to observed cache reads and writes.
+Question times include lazy model loading and exclude shared preflight and
+process startup. These are once-per-question runs from separate sessions on a
+small development sample. The full comparison, per-answer judgments, and 24
+trace IDs are in `outputs/answers/router-fixed-comparison-2026-12-10.Njx15D/`.
+The next evaluation should repeat a broader sample and keep quality, latency,
+and monetary cost separate before setting the final thesis criteria.
+
+## Router v2 check on six new questions — 2026-12-10
+
+Ran six additional development questions with `gpt-6-luna` and `router_v2`.
+The anticipated route and answer reference were set before the runs. The Router
+selected the anticipated workflow in all six cases, and all six answers met
+their reference requirements.
+
+| Question target | Route | Answer from cited evidence |
+| --- | --- | --- |
+| Primary server in the Atlas inventory | Simple | `atlas-primary-01` |
+| Whether plain `EXPLAIN` executes a `SELECT` | Simple | It shows the plan without executing the `SELECT`. |
+| Recorded replay lag for `atlas-replica-01` | Enhanced | 12 seconds via `get_replica_lag`. |
+| Scan type in the recorded `Q-ATLAS-UNBILLED` plan | Enhanced | Sequential scan via `explain_query`. |
+| Columns of the table scanned by `Q-ATLAS-UNBILLED` | Agentic | Six columns of `atlas_app.orders` via `explain_query` followed by `inspect_table_schema`. |
+| Total bytes of the table scanned by `Q-ATLAS-DEVICE-RANGE` | Agentic | 6,442,450,944 bytes for `atlas_app.device_events` via `explain_query` followed by `get_table_statistics`. |
+
+Trace read-back confirmed each route, actual tool calls, cited evidence, and
+separate Router usage of 326–337 tokens per question. The references and
+scored traces are in `outputs/answers/live-router-v2-new-2026-12-10.YYZhUh/`.
+This targeted development check measured agreement with anticipated routes.
+The runtime default at the time was `router_v1`.
+
+## Router v2 live comparison — 2026-12-10
+
+Tested [`router_v2`](../src/rag_workflow_lab/prompts/router_v2.md) on the same
+three live development questions. The candidate prompt distinguishes direct
+document lookup, sandbox lookups with known identifiers, and dependencies
+between tool calls. It illustrates the rules with fictional resources. The
+Router received the same question text, generator settings, and output schema
+as in v1.
+
+| Question target | v1 route / answer score | v2 route / answer score | v2 answer |
+| --- | --- | --- | --- |
+| Atlas database size | Simple / 1 | Simple / 1 | Documented 10.0 GB. |
+| Estimated rows in `atlas_app.orders` | Simple / 0 | Enhanced / 1 | Recorded 80,000 rows. |
+| Estimated rows in the table scanned by `Q-ATLAS-DEVICE-RANGE` | Simple / 0 | Agentic / 1 | Recorded 1,000,000 rows for `atlas_app.device_events`. |
+
+Enhanced executed `get_table_statistics`. Agentic executed `explain_query`
+and then `get_table_statistics` using the relation from the plan. The v2 Router
+used 323–335 tokens per question, up from 187–198 in the v1 runs. Read-back
+verified the choices, cited evidence, and separate usage on each routed trace.
+Local results are in `outputs/answers/live-router-v2-2026-12-10.8PC32c/`.
+
+All 449 offline unit tests passed. The runtime default at the time was `router_v1`.
+These three cases informed the v2 design. The six additional cases above were
+run after this comparison.
+
+## First live Router check — 2026-12-10
+
+Ran three Atlas development questions with `gpt-6-luna` and `router_v1` on the
+shared expanded index. The Router received the question text and its routing
+prompt. The anticipated routes and frozen reference values were used for
+review after execution.
+
+| Question target | Anticipated route | Actual route | Answer review | Router tokens | Router time |
+| --- | --- | --- | --- | ---: | ---: |
+| Atlas database size | Simple | Simple | 1. Cited the documented 10.0 GB. | 187 | 2.70 s |
+| Estimated rows in `atlas_app.orders` | Enhanced | Simple | 0. Reported insufficient evidence. The sandbox estimate is 80,000. | 189 | 2.81 s |
+| Estimated rows in the table scanned by `Q-ATLAS-DEVICE-RANGE` | Agentic | Simple | 0. Reported insufficient evidence. The identified table's sandbox estimate is 1,000,000. | 198 | 0.71 s |
+
+Each run produced one `routed` trace, one Router request, and one Simple
+answer request. The tool routes were not selected during this live check.
+The three trace IDs, exact questions, raw answers, and separate usage are in
+`outputs/answers/live-router-2026-12-10.PB4rFE/comparison.json`. This is one
+small development check. Next clarify the retrieval-versus-tool boundary in
+the Router prompt and check the choices on this pair of tool cases and other
+development examples.
+
+## Routed Agentic path — 2026-12-10
+
+[`router.answer_question()`](../src/rag_workflow_lab/workflows/router.py) now
+dispatches Agentic using the caller's bound tool registry. The routed and
+standalone Agentic paths share the same trace metadata and finalization logic.
+Routed traces keep Router usage separately from Agentic model calls.
+
+The offline integration test offered all seven Atlas tools. With stubbed model
+responses, Agentic read the frozen `Q-ATLAS-CUSTOMER-LOOKUP` plan through
+PostgreSQL, passed the identified `atlas_app.orders` table to the next model
+turn, and fetched its 80,000-row estimate through `get_table_statistics`. The
+test verified both citations, both tool calls, and separate usage for the
+Router and three Agentic requests under one finalized trace.
+
+All 449 unit tests and 94 PostgreSQL integration tests passed. The three
+routes are connected in Python.
+
+## Routed Enhanced path — 2026-12-10
+
+The Router now dispatches `enhanced` to the existing Enhanced workflow. The
+caller supplies the scorer and reranker settings plus sandbox tool bindings
+when needed. A routed run keeps Enhanced's hybrid retrieval, reranker, document
+gate, tool selection, tool calls, and answer under the Router's trace. Router
+decision time and usage are available separately from the Enhanced model calls.
+
+The integration test uses stubbed model and document retrieval responses and
+reads the real synthetic `atlas_app.orders` fixture through PostgreSQL. It
+verifies the 80,000-row estimate, its tool citation, and one trace with all
+three model spans. A setup-error test checks that the routed trace closes when
+Enhanced settings are incomplete. All 449 unit tests and 93 PostgreSQL
+integration tests passed at this checkpoint.
+
+## Routed Simple path — 2026-12-10
+
+[`router.answer_question()`](../src/rag_workflow_lab/workflows/router.py)
+dispatches a `simple` decision to the existing Simple workflow. The `routed`
+trace keeps the selected workflow and the Router's decision time, and the
+`router_decision` span records its input and token usage separately from the
+answer call. Dense retrieval, answer generation, and citation validation use
+the same trace. During this check, Simple was the only connected branch.
+
+The offline PostgreSQL integration test used a stubbed Router choice, retrieved
+chunk, and answer to verify one finalized trace, four spans, and separate token
+usage for the two model calls. A second test checked that an unconnected choice
+stops before retrieval. All 449 unit tests and 91 PostgreSQL integration tests
+passed at this checkpoint.
+
 ## Enhanced and Agentic v3 development defaults — 2026-12-10
 
 Enhanced now uses [`tool_selection_v3`](../src/rag_workflow_lab/prompts/tool_selection_v3.md)

@@ -16,6 +16,7 @@ from scripts.import_query_plans import load_fixture as load_plan_fixture
 from scripts.import_backup_runs import load_fixture as load_backup_fixture
 from scripts.import_table_schema import load_fixture as load_schema_fixture
 from scripts.import_table_statistics import load_fixture as load_statistics_fixture
+from scripts.run_agentic_rag import atlas_tools
 from rag_workflow_lab.config import load_database_settings, load_settings
 from rag_workflow_lab import source_context
 from rag_workflow_lab.embeddings import ADAPTER_VERSION, DOCUMENT_PREFIX, NORMALIZATION, QUERY_PREFIX, EmbeddingResult
@@ -25,6 +26,7 @@ from rag_workflow_lab.store import (
 )
 from rag_workflow_lab.tools import backup_run, database, query_plan, retrieval, table_indexes, table_schema, table_statistics
 from rag_workflow_lab.workflows.enhanced import answer_question
+from rag_workflow_lab.workflows.router import answer_question as answer_routed
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -111,6 +113,99 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
                                "What replay lag is recorded for atlas-replica-01?", self.scorer,
                                mode="threshold", writer=self.writer, reranker_settings=self.reranker,
                                tool_index_id="fixture-tools", replica_state_id=self.state_id)
+
+    def test_router_runs_enhanced_statistics_under_one_trace(self):
+        question = "What is the estimated row count of atlas_app.orders?"
+        answer = "The recorded estimate is 80,000 rows. [S1]"
+        statistics_call = {"name": "get_table_statistics", "call_id": "stats",
+                           "arguments": '{"table_name":"atlas_app.orders"}'}
+        names = ("router_decision", "tool_selection", "answer")
+        usages = [{"total_tokens": value} for value in (31, 80, 100)]
+        responses = [response('{"workflow":"enhanced"}'), response(calls=[statistics_call]), response(answer)]
+        for reply, usage in zip(responses, usages, strict=True):
+            reply.usage = SimpleNamespace(model_dump=lambda mode, counts=usage: counts)
+        self.client.responses.create.side_effect = responses
+
+        result = answer_routed(self.reader, self.writer, self.embedder, self.client, self.generator,
+                               "fixture-documents", question, question_id="atlas-orders", enhanced_options={
+                                   "score_passage": self.scorer, "reranker_settings": self.reranker,
+                                   "tool_index_id": "fixture-tools", "statistics_state_id": "atlas-schema-v1-a",
+                               })
+
+        self.assertEqual((result["outcome"], result["answer"]), ("answered", answer))
+        self.assertEqual(result["tool_results"][0]["result"]["estimated_rows"], 80_000)
+        self.assertEqual(result["routing"]["workflow"], "enhanced")
+        self.assertEqual(result["citation_validation"]["cited_labels"], ["S1"])
+        self.document_search.assert_called_once()
+        self.assertEqual(self.client.responses.create.call_count, 3)
+        traces = self.writer.execute("SELECT workflow, status, final_answer, configuration FROM traces").fetchall()
+        self.assertEqual(len(traces), 1)
+        workflow, status, final, config = traces[0]
+        self.assertEqual((workflow, status, final), ("routed", "ok", answer))
+        self.assertEqual(config["router"]["selected_workflow"], "enhanced")
+        self.assertGreaterEqual(config["router"]["elapsed_seconds"], 0)
+        self.assertEqual(config["retrieval"]["method"], "hybrid")
+        spans = self.writer.execute("""
+            SELECT name, kind, usage FROM spans WHERE trace_id = %s ORDER BY started_at
+            """, (result["trace_id"],)).fetchall()
+        self.assertEqual([name for name, _, _ in spans], [
+            "router_decision", "search_documents", "hybrid_retrieval", "rerank", "document_gate",
+            "tool_discovery", "tool_selection", "tool_arguments", "get_table_statistics", "answer", "answer_citations",
+        ])
+        self.assertEqual([(name, usage) for name, kind, usage in spans if kind == "llm"],
+                         list(zip(names, usages, strict=True)))
+
+    def test_router_runs_agentic_dependent_tools_under_one_trace(self):
+        query_id = "Q-ATLAS-CUSTOMER-LOOKUP"
+        table_name = "atlas_app.orders"
+        question = f"What is the estimated row count of the table scanned by {query_id}?"
+        answer = "The query scans atlas_app.orders [S1], which has an estimated 80,000 rows [S2]."
+        plan_call = {"name": "explain_query", "call_id": "plan", "arguments": json.dumps({"query_id": query_id})}
+        statistics_call = {"name": "get_table_statistics", "call_id": "stats",
+                           "arguments": json.dumps({"table_name": table_name})}
+        names = ("router_decision", "agentic_turn_1", "agentic_turn_2", "answer")
+        usages = [{"total_tokens": value} for value in (31, 80, 120, 100)]
+        replies = (response('{"workflow":"agentic"}'), response(calls=[plan_call]),
+                   response(calls=[statistics_call]), response(answer))
+        for reply, usage in zip(replies, usages, strict=True):
+            reply.usage = SimpleNamespace(model_dump=lambda mode, counts=usage: counts)
+        self.client.responses.create.side_effect = replies
+        with patch("scripts.run_agentic_rag.get_embedding_index"):
+            registry = atlas_tools(self.reader, self.embedder.settings)
+
+        result = answer_routed(self.reader, self.writer, self.embedder, self.client, self.generator,
+                               "fixture-documents", question, question_id="lookup", agentic_registry=registry)
+
+        self.assertEqual((result["outcome"], result["answer"]), ("answered", answer))
+        self.assertEqual(result["routing"]["workflow"], "agentic")
+        self.assertEqual(result["citation_validation"]["cited_labels"], ["S1", "S2"])
+        plan, statistics = result["tool_results"]
+        self.assertEqual(plan["result"]["plan"][0]["Plan"]["Plan Rows"], 24)
+        self.assertEqual(statistics["result"]["estimated_rows"], 80_000)
+        route, first, second, final = [call.kwargs for call in self.client.responses.create.call_args_list]
+        self.assertEqual(route["input"], question)
+        for turn in (first, second):
+            self.assertEqual({tool["name"] for tool in turn["tools"]}, set(registry))
+            self.assertEqual(len(turn["tools"]), 7)
+        self.assertEqual(json.loads(second["input"][-1]["output"]), {"label": "S1", **plan})
+        self.assertNotIn("tools", final)
+        self.document_search.assert_not_called()
+
+        traces = self.writer.execute("SELECT workflow, status, final_answer, configuration FROM traces").fetchall()
+        self.assertEqual(len(traces), 1)
+        workflow, status, final_answer, config = traces[0]
+        self.assertEqual((workflow, status, final_answer), ("routed", "ok", answer))
+        self.assertEqual(config["router"]["selected_workflow"], "agentic")
+        self.assertEqual(config["controller_prompt_version"], "agentic_controller_v3")
+        self.assertEqual(set(config["tools"]), set(registry))
+        spans = self.writer.execute("""
+            SELECT name, kind, usage FROM spans WHERE trace_id = %s ORDER BY started_at
+            """, (result["trace_id"],)).fetchall()
+        self.assertEqual([span[0] for span in spans], [
+            "router_decision", "agentic_turn_1", "explain_query", "agentic_turn_2", "get_table_statistics", "answer",
+        ])
+        self.assertEqual([(name, usage) for name, kind, usage in spans if kind == "llm"],
+                         list(zip(names, usages, strict=True)))
 
     def prepare_source_metadata(self, support_index="fixture-documents"):
         quote = "Job ATLAS-BACKUP-DAILY covers atlas_telemetry."

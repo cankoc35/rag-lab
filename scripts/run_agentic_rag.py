@@ -12,7 +12,6 @@
 """Run one Atlas question with Agentic RAG and report model and tool timings."""
 
 import argparse
-from dataclasses import asdict
 import json
 import os
 from pathlib import Path
@@ -83,24 +82,14 @@ def run_question(writer, client, generator, question, registry) -> dict:
     from psycopg.rows import dict_row
 
     started = perf_counter()
-    trace_id = start_trace(writer, question, "agentic", configuration={
-        "generator": asdict(generator),
-        "controller_prompt_version": agentic.CONTROLLER_PROMPT_VERSION,
-        "answer_prompt_version": agentic.ANSWER_PROMPT_VERSION,
-        "max_model_calls": agentic.MAX_MODEL_CALLS,
-        "max_tools_per_turn": agentic.MAX_TOOLS_PER_TURN,
-        "tools": {name: {"version": entry["version"], "provenance": entry["provenance"]}
-                  for name, entry in registry.items()},
-    })
-    error = None
+    trace_id = start_trace(writer, question, "agentic")
     try:
-        result = agentic.answer_question(client, generator, question, registry, writer=writer, trace_id=trace_id)
-        if not result["ok"]:
-            error = {"type": "AgenticOutputError", "message": "The model returned an incomplete or invalid answer."}
+        result = agentic.answer_with_trace(writer, trace_id, client, generator, question, registry)
+        error = result["error"]
     except Exception as exc:
         result = {"outcome": "error", "answer": None}
         error = {"type": type(exc).__name__, "message": "Agentic workflow failed. Inspect the trace and spans."}
-    finish_trace(writer, trace_id, answer=result["answer"], error=error)
+        finish_trace(writer, trace_id, error=error, if_open=True)
     elapsed = perf_counter() - started
 
     with writer.cursor(row_factory=dict_row) as cursor:
