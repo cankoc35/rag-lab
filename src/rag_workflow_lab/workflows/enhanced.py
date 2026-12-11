@@ -11,7 +11,7 @@ from rag_workflow_lab.source_context import VERSION as SOURCE_CONTEXT_VERSION, a
 from rag_workflow_lab.tool_selection import PROMPT_VERSION as SELECTOR_PROMPT_VERSION
 from rag_workflow_lab.tools.retrieval import TOOL_DEFINITION, TOOL_VERSION, make_search_documents
 from rag_workflow_lab.tracing import (
-    finish_span, finish_trace, generate_with_trace, start_span, start_trace,
+    finish_span, finish_trace, generate_with_trace, start_span, start_trace, update_trace_configuration,
     validate_citations_with_trace,
 )
 from rag_workflow_lab.validation import CITATION_VERSION, validate_citations
@@ -55,7 +55,7 @@ def prepare_context(connection, embedder, index_id: str, question: str, score_pa
 
 def answer_question(connection, embedder, client, generator, index_id: str, question: str,
                     score_passage, *, mode: str, writer=None, reranker_settings=None,
-                    run_id=None, question_id=None, configuration=None,
+                    run_id=None, question_id=None, configuration=None, trace_id=None,
                     tool_index_id: str | None = None, replica_state_id: str | None = None,
                     schema_state_id: str | None = None, table_index_state_id: str | None = None,
                     plan_state_id: str | None = None, backup_state_id: str | None = None,
@@ -91,6 +91,8 @@ def answer_question(connection, embedder, client, generator, index_id: str, ques
                     "plan_state_id": plan_state_id, "backup_state_id": backup_state_id,
                     "statistics_state_id": statistics_state_id}
     if writer is None:
+        if trace_id is not None:
+            raise ValueError("Reusing an Enhanced trace requires its writer connection.")
         return _answer_question(connection, embedder, client, generator, index_id, question, score_passage,
                                 mode=mode, prompt_version=prompt_version, **tool_options)
     if writer is connection or not writer.autocommit:
@@ -108,7 +110,7 @@ def answer_question(connection, embedder, client, generator, index_id: str, ques
                                          "source_context_version": SOURCE_CONTEXT_VERSION if backup_state_id is not None else None,
                                          "document_gate_only": True,
                                          "execution": "one_call_per_tool_in_selection_order"}} if tools_enabled else {})
-    trace_id = start_trace(writer, question, "enhanced", run_id=run_id, question_id=question_id, configuration={
+    trace_configuration = {
         **(configuration or {}), "generator": asdict(generator) if generator is not None else None,
         **tool_configuration,
         "embedding": {key: getattr(settings, key) for key in ("model_id", "revision", "dimensions", "device", "max_tokens")},
@@ -118,7 +120,12 @@ def answer_question(connection, embedder, client, generator, index_id: str, ques
         "document_tool": {"version": TOOL_VERSION, "definition": TOOL_DEFINITION, "selection": "fixed_python"},
         "answer_prompt_version": prompt_version,
         "citation_validation": CITATION_VERSION,
-    })
+    }
+    if trace_id is None:
+        trace_id = start_trace(writer, question, "enhanced", run_id=run_id, question_id=question_id,
+                               configuration=trace_configuration)
+    else:
+        update_trace_configuration(writer, trace_id, trace_configuration)
     try:
         result = _answer_question(connection, embedder, client, generator, index_id, question, score_passage,
                                   mode=mode, prompt_version=prompt_version, writer=writer, trace_id=trace_id,

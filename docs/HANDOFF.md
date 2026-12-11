@@ -25,6 +25,45 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
+- **Router v2 default and matched comparison, 2026-12-10:** v2 is the
+  development default. On six matched questions, routed and Always Agentic
+  scored 6/6. Routed total latency was lower and estimated API cost higher.
+  Next expand the matched evaluation and define the final quality criterion.
+  [Results](STATUS.md#router-v2-default-and-matched-fixed-workflow-comparison--2026-12-10).
+
+- **Router v2 on six new questions, 2026-12-10:** all six routes matched the
+  anticipated workflow and all six answers met their references. Both dependent
+  Agentic questions completed their two tool calls. The runtime default at
+  the time was `router_v1`.
+  [Live results](STATUS.md#router-v2-check-on-six-new-questions--2026-12-10).
+
+- **Router v2 live comparison, 2026-12-10:** v2 selected the anticipated route
+  and answered correctly on all three development cases. The candidate prompt
+  adds examples of document lookup, known tool identifiers, and dependencies.
+  The runtime default at the time was `router_v1`.
+  [Matched results](STATUS.md#router-v2-live-comparison--2026-12-10).
+
+- **First live Router check, 2026-12-10:** `router_v1` chose Simple for all
+  three cases. The database size answer was correct. Both sandbox estimates
+  were missed. The selected path and Router overhead were verified in each
+  trace.
+  [Live results](STATUS.md#first-live-router-check--2026-12-10).
+
+- **Routed Agentic path, 2026-12-10:** all three routes are connected in
+  Python. The Agentic test offered all seven Atlas tools and verified a
+  dependent plan/statistics lookup and one shared trace with model stubs.
+  [Agentic integration](STATUS.md#routed-agentic-path--2026-12-10).
+
+- **Routed Enhanced path, 2026-12-10:** the Router can dispatch Simple or
+  Enhanced as of this checkpoint. The Enhanced integration test verifies a
+  real table statistics lookup in PostgreSQL with model stubs.
+  [Enhanced integration](STATUS.md#routed-enhanced-path--2026-12-10).
+
+- **Routed Simple path, 2026-12-10:** `workflows/router.py::answer_question()`
+  can run Simple and store routing overhead on the same trace as the answer.
+  The PostgreSQL integration check uses model and retrieval stubs.
+  [Simple integration](STATUS.md#routed-simple-path--2026-12-10).
+
 - **Development prompt defaults, 2026-12-10:** Enhanced uses `tool_selection_v3`
   and Agentic uses `agentic_controller_v3`. Existing commands load these
   versions and report them in traces. The v1 and v2 records below describe prior

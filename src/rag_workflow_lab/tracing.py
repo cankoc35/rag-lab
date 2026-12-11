@@ -28,14 +28,25 @@ def start_trace(connection, question: str, workflow: str, *, run_id=None, questi
     return trace_id
 
 
-def finish_trace(connection, trace_id: str, *, answer=None, error=None) -> None:
-    """Finish an open trace once, preserving completed observations."""
+def finish_trace(connection, trace_id: str, *, answer=None, error=None, if_open=False) -> None:
+    """Finish an open trace once. A caller can leave a finished trace untouched."""
     with connection.cursor() as cursor:
         cursor.execute("""
             UPDATE traces SET finished_at = clock_timestamp(), status = %s,
                               final_answer = %s, error = %s::jsonb
             WHERE trace_id = %s AND status = 'running'
         """, ("error" if error is not None else "ok", answer, _json(error), trace_id))
+        if cursor.rowcount != 1 and not if_open:
+            raise ValueError("Trace is missing or already finished.")
+
+
+def update_trace_configuration(connection, trace_id: str, configuration: dict) -> None:
+    """Merge workflow metadata into an open trace."""
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            UPDATE traces SET configuration = configuration || %s::jsonb
+            WHERE trace_id = %s AND status = 'running'
+        """, (_json(configuration), trace_id))
         if cursor.rowcount != 1:
             raise ValueError("Trace is missing or already finished.")
 

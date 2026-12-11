@@ -6,7 +6,8 @@ from importlib.resources import files
 
 from rag_workflow_lab.llm import build_answer_input, generate_text
 from rag_workflow_lab.tracing import (
-    finish_span, finish_trace, retrieve_with_trace, start_span, start_trace, validate_citations_with_trace,
+    finish_span, finish_trace, retrieve_with_trace, start_span, start_trace, update_trace_configuration,
+    validate_citations_with_trace,
 )
 from rag_workflow_lab.validation import CITATION_VERSION
 
@@ -15,14 +16,13 @@ PROMPT_VERSION = "answer_v1"
 
 
 def answer_question(connection, writer, embedder, client, generator, index_id: str, question: str,
-                    *, run_id=None, question_id=None, configuration=None) -> dict:
+                    *, run_id=None, question_id=None, configuration=None, trace_id=None) -> dict:
     """Use only the raw question and retrieved chunks; callers own clients/connections."""
     if writer is connection or not writer.autocommit:
         raise ValueError("Tracing requires a separate autocommit writer connection.")
     instructions = files("rag_workflow_lab").joinpath(f"prompts/{PROMPT_VERSION}.md").read_text(encoding="utf-8")
     settings = embedder.settings
-    trace_id = start_trace(writer, question, "simple", run_id=run_id, question_id=question_id,
-                           configuration={
+    trace_configuration = {
         **(configuration or {}), "generator": asdict(generator),
         "embedding": {"model_id": settings.model_id, "revision": settings.revision,
                       "dimensions": settings.dimensions, "device": settings.device,
@@ -31,7 +31,12 @@ def answer_question(connection, writer, embedder, client, generator, index_id: s
         "answer_prompt": {"version": PROMPT_VERSION, "sha256": sha256(instructions.encode()).hexdigest()},
         "citation_validation": CITATION_VERSION,
         "context_policy": "All retrieved chunks, whole and untruncated; no final token budget selected.",
-    })
+    }
+    if trace_id is None:
+        trace_id = start_trace(writer, question, "simple", run_id=run_id, question_id=question_id,
+                               configuration=trace_configuration)
+    else:
+        update_trace_configuration(writer, trace_id, trace_configuration)
     try:
         matches, _ = retrieve_with_trace(connection, writer, embedder, index_id, question, trace_id=trace_id)
     except Exception as exc:

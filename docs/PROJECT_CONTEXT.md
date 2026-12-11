@@ -222,6 +222,10 @@ This is not the MOTIF-RAG evaluation library.
   evidence coverage before stopping within the existing request budget.
   These defaults apply to development runs. The final thesis protocol remains open.
 
+- **2026-12-10, Router development default:** `router_v2` is the active
+  question-only routing prompt after the owner reviewed its six-question live
+  check. The final study prompt and evaluation protocol remain open.
+
 The PostgreSQL expansion now has a separate
 [eight-source allowlist](../data/corpus/postgres_expanded_v1.json) and
 [acquisition config](../configs/corpus_expansion.toml). Four new HTML pages
