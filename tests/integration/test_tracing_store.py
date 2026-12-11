@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 
 from rag_workflow_lab.config import EmbeddingSettings, GeneratorSettings, load_database_settings
 from rag_workflow_lab.embeddings import MODEL_ID, MODEL_REVISION
-from rag_workflow_lab.tools import table_statistics
+from rag_workflow_lab.tools import table_schema, table_statistics
 from rag_workflow_lab.tracing import finish_span, finish_trace, retrieve_with_trace, start_span, start_trace
 from rag_workflow_lab.workflows.simple import answer_question
 from rag_workflow_lab.workflows.llm_only import answer_question as answer_without_retrieval
@@ -80,9 +80,49 @@ class TracingStoreTests(unittest.TestCase):
         self.assertTrue(all(span["elapsed_seconds"] >= 0 for span in (first, tool_span, second)))
         self.assertEqual(self.writer.execute("""
             SELECT workflow, status, configuration ->> 'controller_prompt_version' FROM traces
-            """).fetchone(), ("agentic", "ok", "agentic_controller_v3"))
+            """).fetchone(), ("agentic", "ok", "agentic_controller_v4"))
         self.assertIn("Before answering, compare the information requested", client.responses.create.call_args.kwargs["instructions"])
         tool.assert_called_once_with(table_name="atlas_app.orders")
+
+    def test_agentic_returns_validation_and_execution_failures_with_successful_evidence(self):
+        with self.driver.connect(**load_database_settings().connect_kwargs()) as reader:
+            reader.read_only = True
+            reader.execute("SELECT 1")
+            registry = {
+                "inspect_table_schema": {"definition": table_schema.TOOL_DEFINITION, "version": table_schema.TOOL_VERSION,
+                                         "function": lambda **kw: reader.execute("SELECT 1 / 0"), "provenance": {}},
+                "get_table_statistics": {"definition": table_statistics.TOOL_DEFINITION, "version": table_statistics.TOOL_VERSION,
+                                         "function": lambda **kw: {"estimated_rows": reader.execute("SELECT 80000").fetchone()[0]},
+                                         "provenance": {}},
+            }
+            calls = [{"type": "function_call", "call_id": call_id, "name": name, "arguments": args}
+                     for call_id, name, args in (
+                         ("invalid", "get_table_statistics", '{"table_name":"atlas_app.other"}'),
+                         ("sql-error", "inspect_table_schema", '{"table_name":"atlas_app.orders"}'),
+                         ("valid", "get_table_statistics", '{"table_name":"atlas_app.orders"}'),
+                     )]
+            client = Mock()
+            client.responses.create.side_effect = [
+                SimpleNamespace(id="resp1", model="gpt-6-luna", status="completed", output_text="",
+                                output=[SimpleNamespace(**call, model_dump=lambda item=call, **kw: item) for call in calls],
+                                usage=None, incomplete_details=None),
+                SimpleNamespace(id="resp2", model="gpt-6-luna", status="completed", output_text="80,000 rows [S1].",
+                                output=[], usage=None, incomplete_details=None),
+            ]
+            report = run_agentic_question(self.writer, client, GeneratorSettings("gpt-6-luna"),
+                                          "What is the estimate for atlas_app.orders?", registry, reader=reader)
+        self.assertEqual(report["outcome"], "answered")
+        self.assertEqual({s["name"]: s["status"] for s in report["spans"]}, {
+            "agentic_turn_1": "ok", "agentic_tool_arguments": "error", "inspect_table_schema": "error",
+            "get_table_statistics": "ok", "agentic_turn_2": "ok",
+        })
+        _, second = [call.kwargs for call in client.responses.create.call_args_list]
+        outputs = {item["call_id"]: json.loads(item["output"]) for item in second["input"]
+                   if item.get("type") == "function_call_output"}
+        self.assertEqual(outputs["invalid"]["status"], "error")
+        self.assertEqual(outputs["sql-error"], {"status": "error", "message": "Tool execution failed."})
+        self.assertEqual(outputs["valid"]["result"], {"estimated_rows": 80_000})
+        self.assertEqual(outputs["valid"]["label"], "S1")
 
     def test_a_parent_span_cannot_belong_to_another_question(self):
         first = start_trace(self.writer, "First question", "simple")

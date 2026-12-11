@@ -116,8 +116,9 @@ def validate_tool_arguments(name: str, raw_arguments: str, schema: dict, known_t
     return arguments
 
 
-def execute_selected_tools(selection: dict, registry: dict, *, writer=None, trace_id=None, reader=None) -> list[dict]:
-    """Run validated calls in order, using per-tool transactions for Enhanced recovery."""
+def execute_selected_tools(selection: dict, registry: dict, *, writer=None, trace_id=None, reader=None,
+                           continue_on_error=False) -> list[dict]:
+    """Run validated calls in order and isolate SQL errors when a reader is supplied."""
     if not selection["ok"]:
         raise ValueError("Cannot execute an invalid tool selection.")
     results = []
@@ -132,7 +133,7 @@ def execute_selected_tools(selection: dict, registry: dict, *, writer=None, trac
         except Exception as exc:
             if writer is not None:
                 finish_span(writer, span_id, error={"type": type(exc).__name__, "message": "Selected tool failed."})
-            if reader is None:
+            if not continue_on_error:
                 raise
             continue
         if writer is not None:

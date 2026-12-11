@@ -13,14 +13,54 @@ checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
 
-## Prepared 20-question development batch — 2026-12-11
+## Agentic tool error feedback — 2026-12-11
+
+`agentic_controller_v4` sends argument-validation rejections and tool execution
+failures back as tool outputs under the original call IDs. Valid peer calls run
+and successful results receive source labels. Error feedback can guide the
+next decision within the existing three-request budget. Development traces
+retain validation errors and execution failures even when the final answer
+succeeds.
+
+All 459 unit tests and 98 PostgreSQL integration tests passed. An offline
+replay reused the recorded first decisions for P47, P102, and P129 with model
+stubs. Rejected calls produced feedback, document evidence reached the answer
+stage, and all three paths stayed within the budget. The completed 20-question
+pilot used v3. The next check is a matched live v4 rerun of the three failures.
+
+## Completed 20-question development batch — 2026-12-11
 
 The [background command](COMMANDS.md#run-the-20-question-development-batch-in-the-background)
 runs a fixed subset of the expanded v1.8 questions. The launcher pins 8
-PostgreSQL, 5 Atlas, 3 combined, and 4 insufficient-evidence questions for 80
-attempts across the four policies. All IDs and the launcher arguments were
-verified offline. The live batch is pending. It writes raw comparisons and a
-separate judgment template for review when the run finishes.
+PostgreSQL, 5 Atlas, 3 combined, and 4 insufficient-evidence questions. All 80
+attempts were recorded and verified against PostgreSQL traces and spans. A
+single-reviewer pass applied the existing 0/1 reference requirements. An
+abstention can be correctly detected while its explanation is incomplete.
+
+| Policy | Complete answers | Abstention F1 | Median time | Est. API cost for 20 questions (USD) |
+| --- | ---: | ---: | ---: | ---: |
+| Simple | 16/20 | 1.000 | 1.02 s | 0.005928125 |
+| Enhanced | 18/20 | 1.000 | 39.72 s | 0.01544225 |
+| Agentic | 16/20 | 0.857 | 44.82 s | 0.0105304 |
+| Router v2 | 17/20 | 1.000 | 2.05 s | 0.003153645 |
+
+Each policy met all eight PostgreSQL references. Router v2 selected Simple
+16 times and Enhanced four times. Agentic aborted before tool execution on
+P102, P47, and P129. Replaying the saved first decisions against the argument
+validator reproduced all three failures. The model proposed table names or a
+replica identifier unsupported by the text available in that turn. The review
+records three operational errors. The other policies withheld an answer on
+all four insufficient-evidence questions. Agentic did so on three.
+
+Median times exclude 13.36 s of shared model setup. Cost estimates use the saved
+rates and observed cache activity from the fixed sequential run order. At
+uncached rates, Simple costs USD 0.0048803 and Router v2 costs USD 0.0065575.
+The pilot covers four insufficient-evidence questions and few opportunities
+for dependent sandbox actions. The raw `comparison.json`, `judgments.json`,
+`review.json`, and `summary.json` are in
+`outputs/evaluation/evaluation-20261211T171029962861Z/`. The review contains
+question-level reasons, group scores, and abstention labels. The Agentic
+failure-handling follow-up is recorded above.
 
 ## Three-question live evaluation batch — 2026-12-11
 

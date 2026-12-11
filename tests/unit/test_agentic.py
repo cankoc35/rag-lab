@@ -191,15 +191,42 @@ class ControllerTests(unittest.TestCase):
         for entry in self.registry.values():
             entry["function"].assert_called_once_with(table_name="atlas_app.orders")
 
-    def test_rejects_ungrounded_and_oversized_batches_before_running_any_tool(self):
+    def test_repairs_bad_argument_and_preserves_valid_result_from_same_turn(self):
         ungrounded = {**self.calls[1], "arguments": json.dumps({"table_name": "atlas_app.other"})}
+        correction = {**self.calls[1], "call_id": "corrected-stats"}
+        answer = "The table has order_id [S1] and an estimated 80,000 rows [S2]."
+        self.client.responses.create.side_effect = [model_response(self.calls[0], ungrounded),
+                                                   model_response(correction), model_response(answer=answer)]
+
+        result = answer_question(self.client, self.generator, self.question, self.registry)
+
+        self.assertEqual(result["answer"], answer)
+        self.assertEqual(self.client.responses.create.call_count, 3)
+        _, second, final = [call.kwargs for call in self.client.responses.create.call_args_list]
+        good, bad = second["input"][-2:]
+        self.assertEqual(json.loads(good["output"])["label"], "S1")
+        self.assertEqual(bad["call_id"], ungrounded["call_id"])
+        self.assertEqual(json.loads(bad["output"])["status"], "error")
+        self.assertEqual([item["call_id"] for item in result["tool_results"]], [self.calls[0]["call_id"], "corrected-stats"])
+        self.assertNotIn("tools", final)
+        self.registry["get_table_statistics"]["function"].assert_called_once_with(table_name="atlas_app.orders")
+
+    def test_oversized_batch_still_stops_before_execution(self):
         oversized = [{**self.calls[0], "call_id": f"call_{i}"} for i in range(4)]
-        for calls, error in (([self.calls[0], ungrounded], "unsupported"), (oversized, "at most three")):
-            with self.subTest(error=error), self.assertRaisesRegex(ValueError, error):
-                self.client.responses.create.return_value = model_response(*calls)
-                answer_question(self.client, self.generator, self.question, self.registry)
+        self.client.responses.create.return_value = model_response(*oversized)
+        with self.assertRaisesRegex(ValueError, "at most three"):
+            answer_question(self.client, self.generator, self.question, self.registry)
         for entry in self.registry.values():
             entry["function"].assert_not_called()
+
+    def test_exhausted_recovery_with_no_evidence_abstains(self):
+        invalid = {**self.calls[0], "arguments": "{}"}
+        self.client.responses.create.side_effect = [model_response(invalid),
+                                                   model_response({**invalid, "call_id": "second-invalid"})]
+        result = answer_question(self.client, self.generator, self.question, self.registry)
+        self.assertEqual(result["outcome"], "abstained")
+        self.assertEqual(result["sources"], [])
+        self.assertEqual(self.client.responses.create.call_count, 2)
 
     def test_no_tool_and_no_evidence_stops_after_one_call(self):
         self.client.responses.create.return_value = model_response(answer="The recorded tool evidence is unavailable.")

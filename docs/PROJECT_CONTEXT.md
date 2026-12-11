@@ -233,6 +233,12 @@ This is not the MOTIF-RAG evaluation library.
   evidence yields the existing abstention. `tool_selection_v4` is the Enhanced
   development default.
 
+- **2026-12-11, Agentic tool error feedback:** retain argument validation and
+  return each recoverable validation or execution error under its original
+  call ID. Use successful peer calls as evidence. Allow a follow-up within the
+  existing three-request budget. `agentic_controller_v4` is the development
+  default.
+
 The PostgreSQL expansion now has a separate
 [eight-source allowlist](../data/corpus/postgres_expanded_v1.json) and
 [acquisition config](../configs/corpus_expansion.toml). Four new HTML pages

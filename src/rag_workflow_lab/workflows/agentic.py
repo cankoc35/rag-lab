@@ -7,7 +7,7 @@ import json
 from rag_workflow_lab.config import GeneratorSettings
 from rag_workflow_lab.llm import build_mixed_answer_input, evidence_text, generate_text
 from rag_workflow_lab.tool_selection import execute_selected_tools, validate_tool_arguments
-from rag_workflow_lab.tracing import finish_trace, generate_with_trace, update_trace_configuration
+from rag_workflow_lab.tracing import finish_span, finish_trace, generate_with_trace, start_span, update_trace_configuration
 from rag_workflow_lab.validation import validate_citations
 
 
@@ -17,13 +17,13 @@ ACTION_INSTRUCTIONS = (
     "If a required identifier is missing, say what you need."
 )
 ANSWER_PROMPT_VERSION = "answer_v1"
-CONTROLLER_PROMPT_VERSION = "agentic_controller_v3"
+CONTROLLER_PROMPT_VERSION = "agentic_controller_v4"
 MAX_MODEL_CALLS = 3
 MAX_TOOLS_PER_TURN = 3
 
 
 def answer_question(client, generator: GeneratorSettings, question: str, registry: dict, *,
-                    writer=None, trace_id=None) -> dict:
+                    writer=None, trace_id=None, reader=None) -> dict:
     """Run bounded tool selection and return the cited answer with the tool results."""
     tools = [entry["definition"] for entry in registry.values()]
     prompt_file = files("rag_workflow_lab").joinpath(f"prompts/{CONTROLLER_PROMPT_VERSION}.md")
@@ -31,6 +31,7 @@ def answer_question(client, generator: GeneratorSettings, question: str, registr
     history = [{"role": "user", "content": question}]
     evidence = [question]
     decisions, tool_results, sources = [], [], []
+    seen_call_ids = set()
 
     for turn in range(1, MAX_MODEL_CALLS):
         request = {"instructions": instructions, "prompt": list(history), "tools": tools}
@@ -44,31 +45,44 @@ def answer_question(client, generator: GeneratorSettings, question: str, registr
         if len(response["tool_calls"]) > MAX_TOOLS_PER_TURN:
             raise ValueError("The Agentic controller supports at most three tool calls per turn.")
 
-        decision = _validate_action(response, tools, "\n".join(evidence))
-        prior_ids = {result["call_id"] for result in tool_results}
-        if any(call["call_id"] in prior_ids for call in decision["validated_calls"]):
+        rejected = {}
+        decision = _validate_action(response, tools, "\n".join(evidence), rejected=rejected)
+        turn_ids = {call["call_id"] for call in response["tool_calls"]}
+        if seen_call_ids & turn_ids:
             raise ValueError("Tool call IDs must be unique across turns.")
+        seen_call_ids.update(turn_ids)
+        if writer is not None and rejected:
+            span_id = start_span(writer, trace_id, "validation", "agentic_tool_arguments", {"turn": turn})
+            finish_span(writer, span_id, outputs={"rejected_calls": rejected},
+                        error={"type": "ToolValidationError", "message": "Some tool calls were rejected."})
         results = execute_selected_tools({"ok": True, "calls": decision["validated_calls"]}, registry,
-                                         writer=writer, trace_id=trace_id)
+                                         writer=writer, trace_id=trace_id, reader=reader, continue_on_error=True)
         decisions.append(decision)
         first_new_source = len(tool_results)
         tool_results.extend(results)
         _, sources = build_mixed_answer_input(question, [], tool_results)
         history.extend(response["output"])
+        outputs = {}
         for result, source in zip(results, sources[first_new_source:], strict=True):
-            tool_output = {"label": source["label"], **result}
+            outputs[result["call_id"]] = {"label": source["label"], **result}
+            evidence.extend(_observation_evidence(result))
+        for call in response["tool_calls"]:
+            call_id = call["call_id"]
+            tool_output = outputs.get(call_id)
+            if tool_output is None:
+                tool_output = {"status": "error", "message": rejected.get(call_id, "Tool execution failed.")}
             history.append({
-                "type": "function_call_output", "call_id": result["call_id"],
+                "type": "function_call_output", "call_id": call_id,
                 "output": json.dumps(tool_output, ensure_ascii=False, allow_nan=False),
             })
-            evidence.extend(_observation_evidence(result))
     else:
         answer = generate_final_answer(client, generator, question, tool_results, writer=writer, trace_id=trace_id)
 
     return {**answer, "tool_decisions": decisions, "tool_results": tool_results}
 
 
-def answer_with_trace(writer, trace_id, client, generator: GeneratorSettings, question: str, registry: dict) -> dict:
+def answer_with_trace(writer, trace_id, client, generator: GeneratorSettings, question: str, registry: dict,
+                      *, reader=None) -> dict:
     """Run Agentic on an open trace and finish it with the answer outcome."""
     update_trace_configuration(writer, trace_id, {
         "generator": asdict(generator),
@@ -76,10 +90,11 @@ def answer_with_trace(writer, trace_id, client, generator: GeneratorSettings, qu
         "answer_prompt_version": ANSWER_PROMPT_VERSION,
         "max_model_calls": MAX_MODEL_CALLS,
         "max_tools_per_turn": MAX_TOOLS_PER_TURN,
+        "tool_failure_policy": "return_error_to_controller",
         "tools": {name: {"version": entry["version"], "provenance": entry["provenance"]}
                   for name, entry in registry.items()},
     })
-    result = answer_question(client, generator, question, registry, writer=writer, trace_id=trace_id)
+    result = answer_question(client, generator, question, registry, writer=writer, trace_id=trace_id, reader=reader)
     error = None if result["ok"] else {
         "type": "AgenticOutputError", "message": "The model returned an incomplete or invalid answer.",
     }
@@ -101,20 +116,26 @@ def propose_first_action(client, generator: GeneratorSettings, question: str, to
     return _validate_action(response, tools, question)
 
 
-def _validate_action(response: dict, tools: list[dict], evidence: str) -> dict:
+def _validate_action(response: dict, tools: list[dict], evidence: str, *, rejected: dict[str, str] | None = None) -> dict:
     available = {tool["name"]: tool["parameters"] for tool in tools}
     calls, seen_ids = [], set()
     for call in response["tool_calls"]:
         name, call_id = call["name"], call["call_id"]
-        if name not in available:
-            raise ValueError(f"Tool was not offered to the model: {name}.")
         if not isinstance(call_id, str) or not call_id.strip() or call_id in seen_ids:
             raise ValueError("Tool call IDs must be nonempty and unique.")
-        # Document search accepts a reformulated query; sandbox identifiers need evidence.
-        known_text = None if name == "search_documents" else evidence
-        arguments = validate_tool_arguments(name, call["arguments"], available[name], known_text)
-        calls.append({"call_id": call_id, "name": name, "arguments": arguments})
         seen_ids.add(call_id)
+        try:
+            if name not in available:
+                raise ValueError(f"Tool was not offered to the model: {name}.")
+            # Document search accepts a reformulated query; sandbox identifiers need evidence.
+            known_text = None if name == "search_documents" else evidence
+            arguments = validate_tool_arguments(name, call["arguments"], available[name], known_text)
+        except ValueError as exc:
+            if rejected is None:
+                raise
+            rejected[call_id] = str(exc)
+            continue
+        calls.append({"call_id": call_id, "name": name, "arguments": arguments})
     return {**response, "validated_calls": calls}
 
 
