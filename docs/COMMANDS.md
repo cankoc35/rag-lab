@@ -1,6 +1,6 @@
 # Terminal command reference
 
-Copyable commands for the current implementation, updated on 2026-12-10.
+Copyable commands for the current implementation, updated on 2026-12-11.
 Run them from the repository root. Initial dependency, database
 and model setup are covered in [README](../README.md),
 [PostgreSQL setup](POSTGRES_SETUP.md) and [embedding setup](EMBEDDING_SETUP.md).
@@ -10,6 +10,7 @@ Jump to [ask the LLM directly](#ask-the-llm-directly), [Simple RAG](#simple-rag)
 [changed evidence](#changed-evidence-control),
 [LLM-only](#llm-only-control), [retrieval](#retrieval-without-answer-generation),
 [evidence checks](#compare-evidence-policies-on-saved-rankings),
+[evaluation batch](#run-an-evaluation-batch), [evaluation replay](#replay-a-saved-evaluation),
 [PostgreSQL](#postgresql-and-migrations), [tests](#tests-and-local-checks) or
 [corpus preparation](#corpus-preparation-and-embedding-tools).
 
@@ -1158,6 +1159,65 @@ PYTHONPATH=src uv run --offline --locked --no-project --env-file .env --python 3
 
 Options: `--call-api` is required for execution; `--config PATH` selects a TOML
 file (default `configs/pilot.toml`). Text, status and usage print to stdout.
+
+## Run an evaluation batch
+
+Run the same development question through Simple, Enhanced, Agentic, and
+Router v2. The runner uses the pinned expanded document index, tool index, and
+frozen Atlas states. This command sends hosted requests and writes DB traces.
+
+```sh
+PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python 3.11 \
+  scripts/run_evaluation.py data/evaluation/dev/expanded_questions_v1_8.json \
+  --question-id P01 --call-api
+```
+
+Repeat `--question-id` to select more questions. Omitting the option runs every
+question in the supplied file. The runner also accepts a `cases` object keyed by
+question ID for cases that use the same pinned state. Each model receives the
+question text, and reference answers are kept for offline review.
+
+### Run the 20-question development batch in the background
+
+Run this from the repository root on macOS with PostgreSQL running. The fixed
+selection includes 8 PostgreSQL, 5 Atlas, 3 combined, and 4 insufficient-evidence
+questions. It makes one attempt per question per policy (80 attempts) and
+sends paid API requests.
+
+```sh
+mkdir -p outputs/evaluation
+log=$(mktemp outputs/evaluation/pilot20-log.XXXXXXXX)
+nohup caffeinate -i bash scripts/run_evaluation_20.sh --call-api >"$log" 2>&1 < /dev/null &
+printf 'PID: %s\nLog: %s\n' "$!" "$log"
+```
+
+Use `tail -f "$log"` to monitor progress. The batch checkpoints completed
+attempts to `outputs/evaluation/evaluation-*/comparison.json` and prints the
+exact path on completion. Keep PostgreSQL running and the Mac awake. Keep the
+same code and local services in place for the duration of the run.
+
+The command prints the path to `comparison.json`. The file records each
+attempt's raw answer, trace ID, tool calls, measured time, and per-model
+token usage. Model loading time is saved separately from attempt timings. After
+review, fill the corresponding `judgments.json` entries with `0` or `1` and run
+the following from the repository root, using the recorded output directory.
+
+```sh
+RAG_EVAL_RUN_DIR='outputs/evaluation/<run-directory>'
+PYTHONPATH=src .venv/bin/python -m rag_workflow_lab.evaluation.runner \
+  "$RAG_EVAL_RUN_DIR/comparison.json" --judgments "$RAG_EVAL_RUN_DIR/judgments.json"
+```
+
+## Replay a saved evaluation
+
+Rebuild the four-policy summary from a local comparison JSON with per-question
+judgments and per-call usage. The command prints answer counts, timings, tokens,
+estimated API costs, and separate Router usage. It reads local files offline.
+
+```sh
+PYTHONPATH=src .venv/bin/python -m rag_workflow_lab.evaluation.runner \
+  outputs/answers/router-fixed-comparison-2026-12-10.Njx15D/comparison.json
+```
 
 ## Tests and local checks
 

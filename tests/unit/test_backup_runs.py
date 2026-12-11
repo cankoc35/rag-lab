@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
-from rag_workflow_lab.tool_selection import validate_calls
+from rag_workflow_lab.tool_selection import validate_tool_arguments
 from rag_workflow_lab.tools.backup_run import TOOL_DEFINITION, is_run_date, make_get_backup_run
 from scripts.import_backup_runs import load_fixture
 
@@ -51,17 +51,15 @@ class BackupRunTests(unittest.TestCase):
             lookup.assert_not_called()
 
     def test_selector_rejects_grounded_but_impossible_dates(self):
-        candidate = {"tool_name": "get_backup_run", "input_schema": TOOL_DEFINITION["parameters"]}
-        call = {"call_id": "backup", "name": "get_backup_run",
-                "arguments": '{"job_id":"ATLAS-BACKUP-DAILY","run_date":"2026-02-30"}'}
+        schema = TOOL_DEFINITION["parameters"]
         with self.assertRaisesRegex(ValueError, "invalid or unsupported"):
-            validate_calls([call], [candidate], "Did ATLAS-BACKUP-DAILY succeed on 2026-02-30?", [])
-        call["arguments"] = '{"job_id":"ATLAS-BACKUP-DAILY","run_date":"2026-11-28"}'
+            validate_tool_arguments("get_backup_run", '{"job_id":"ATLAS-BACKUP-DAILY","run_date":"2026-02-30"}',
+                                    schema, None)
+        raw = '{"job_id":"ATLAS-BACKUP-DAILY","run_date":"2026-11-28"}'
         with self.assertRaisesRegex(ValueError, "unsupported"):
-            validate_calls([call], [candidate], "Did ATLAS-BACKUP-DAILY succeed?", [])
+            validate_tool_arguments("get_backup_run", raw, schema, "Did ATLAS-BACKUP-DAILY succeed?")
         with self.assertRaisesRegex(ValueError, "unsupported"):
-            validate_calls([call], [candidate], "Did the daily backup finish on 2026-11-28?",
-                           [{"text": "Completion target is 02:00 UTC."}])
+            validate_tool_arguments("get_backup_run", raw, schema, "Did the daily backup finish on 2026-11-28?")
 
     def test_importer_rejects_duplicates_bad_types_and_inconsistent_outcomes(self):
         original, _ = load_fixture(ROOT / "data/sandbox/backup_runs_v1.json")

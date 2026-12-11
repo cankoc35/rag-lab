@@ -39,7 +39,7 @@ class TableSchemaStoreTests(unittest.TestCase):
     def create_temporary_table(self, statement):
         self.connection.execute(statement.replace("CREATE TABLE", "CREATE TEMP TABLE"))
 
-    def test_reference_cases_and_argument_grounding(self):
+    def test_reference_cases_and_argument_validation(self):
         data = json.loads((ROOT / "data/evaluation/dev/table_schema_questions_v1.json").read_text())
         documents_by_id = {source["source_id"]: source for source in data["document_sources"]}
         candidate = {"tool_name": "inspect_table_schema", "input_schema": TOOL_DEFINITION["parameters"]}
@@ -49,14 +49,11 @@ class TableSchemaStoreTests(unittest.TestCase):
                 self.assertEqual(STATE, case["runtime_context"]["state_id"])
                 call = case["expected_tool_call"]
                 if call is None:
-                    self.assertEqual(validate_calls([], [candidate], case["question"], []), [])
-                    unsupported = {"name": candidate["tool_name"], "call_id": case["id"],
-                                   "arguments": json.dumps({"table_name": "atlas_app.orders"})}
-                    with self.assertRaisesRegex(ValueError, "unsupported"):
-                        validate_calls([unsupported], [candidate], case["question"], [])
+                    self.assertEqual(validate_calls([], [candidate]), ([], []))
                     continue
                 raw_call = {**call, "call_id": case["id"], "arguments": json.dumps(call["arguments"])}
-                selected = validate_calls([raw_call], [candidate], case["question"], [])
+                selected, rejected = validate_calls([raw_call], [candidate])
+                self.assertEqual(rejected, [])
                 result = inspect_table_schema(**selected[0]["arguments"])
                 self.assertEqual(result["state_id"], STATE)
                 self.assertEqual(result["table_name"], call["arguments"]["table_name"])

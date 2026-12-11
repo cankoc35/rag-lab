@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
-from rag_workflow_lab.tool_selection import validate_calls
+from rag_workflow_lab.tool_selection import validate_tool_arguments
 from rag_workflow_lab.tools.table_statistics import TOOL_DEFINITION, make_get_table_statistics
 from scripts.import_table_statistics import load_fixture
 
@@ -52,10 +52,11 @@ class TableStatisticsTests(unittest.TestCase):
                     tool(invalid)
 
     def test_selection_grounds_tables_and_rejects_extra_or_guessed_arguments(self):
-        candidates = [{"tool_name": "get_table_statistics", "input_schema": TOOL_DEFINITION["parameters"]}]
-        call = {"name": "get_table_statistics", "call_id": "stats", "arguments": '{"table_name":"atlas_app.orders"}'}
-        self.assertEqual(validate_calls([call], candidates, "Inspect atlas_app.orders.customer_id", [])[0]["name"], call["name"])
+        name, schema = TOOL_DEFINITION["name"], TOOL_DEFINITION["parameters"]
+        raw = '{"table_name":"atlas_app.orders"}'
+        self.assertEqual(validate_tool_arguments(name, raw, schema, "Inspect atlas_app.orders.customer_id"),
+                         {"table_name": "atlas_app.orders"})
         for arguments in ({"table_name": "orders"}, {"table_name": "atlas_app.customers"},
                           {"table_name": "atlas_app.orders", "state_id": "guessed"}):
             with self.subTest(arguments=arguments), self.assertRaises(ValueError):
-                validate_calls([{**call, "arguments": json.dumps(arguments)}], candidates, "Inspect atlas_app.orders", [])
+                validate_tool_arguments(name, json.dumps(arguments), schema, "Inspect atlas_app.orders")

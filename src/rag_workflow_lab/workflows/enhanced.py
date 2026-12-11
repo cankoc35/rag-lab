@@ -107,6 +107,8 @@ def answer_question(connection, embedder, client, generator, index_id: str, ques
                                          "exclude_tools": list(excluded_tools(replica_state_id, schema_state_id, table_index_state_id,
                                                                              plan_state_id, backup_state_id, statistics_state_id)),
                                          "selection": "one_luna_pass", "selector_prompt_version": SELECTOR_PROMPT_VERSION,
+                                         "argument_validation": "candidate_and_schema",
+                                         "tool_failure_policy": "use_available_sources",
                                          "source_context_version": SOURCE_CONTEXT_VERSION if backup_state_id is not None else None,
                                          "document_gate_only": True,
                                          "execution": "one_call_per_tool_in_selection_order"}} if tools_enabled else {})
@@ -134,7 +136,7 @@ def answer_question(connection, embedder, client, generator, index_id: str, ques
         finish_trace(writer, trace_id, error={"type": type(exc).__name__, "message": "Enhanced workflow failed."})
         raise
     error = None if result["ok"] else {
-        "type": "EnhancedOutputError", "message": "Tool selection or answer output was invalid or incomplete.",
+        "type": "EnhancedOutputError", "message": "Answer output was invalid or incomplete.",
     }
     if result["citation_validation"] is not None and not result["citation_validation"]["valid"]:
         error = {"type": "CitationValidationError", "message": "Answer cites labels outside the supplied sources."}
@@ -158,10 +160,6 @@ def _answer_question(connection, embedder, client, generator, index_id, question
                                         table_index_state_id=table_index_state_id, plan_state_id=plan_state_id,
                                         backup_state_id=backup_state_id, statistics_state_id=statistics_state_id,
                                         writer=writer, trace_id=trace_id)
-        if not prepared["tool_selection"]["ok"]:
-            return {**prepared, "ok": False, "outcome": "error", "answer": None,
-                    "sources": [], "generation": None, "citation_validation": None}
-
     prompt, sources = ((prepared["answer_prompt"], prepared["evidence_sources"]) if tools_enabled else
                        build_answer_input(question, prepared["context"]))
     if not sources:

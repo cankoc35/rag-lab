@@ -1,6 +1,6 @@
 # Project context
 
-**Updated:** 2026-12-10. This file records purpose and lasting decisions.
+**Updated:** 2026-12-11. This file records purpose and lasting decisions.
 Use [STATUS](STATUS.md) for progress, [ROADMAP](ROADMAP.md) for sequence,
 [HANDOFF](HANDOFF.md) for code/artifacts and [history](STATUS_HISTORY.md) for
 dated implementation details. Repository: `/Users/cankoc/Desktop/rag-workflow-lab`.
@@ -225,6 +225,13 @@ This is not the MOTIF-RAG evaluation library.
 - **2026-12-10, Router development default:** `router_v2` is the active
   question-only routing prompt after the owner reviewed its six-question live
   check. The final study prompt and evaluation protocol remain open.
+
+- **2026-12-11, Enhanced tool failures:** preserve accepted chunks throughout
+  tool selection and execution. Keep retrieved-candidate and argument-contract
+  checks without requiring a literal match in the question or chunks. Run
+  valid members of a mixed selection and include successful results. Empty
+  evidence yields the existing abstention. `tool_selection_v4` is the Enhanced
+  development default.
 
 The PostgreSQL expansion now has a separate
 [eight-source allowlist](../data/corpus/postgres_expanded_v1.json) and

@@ -17,6 +17,8 @@ from scripts.import_backup_runs import load_fixture as load_backup_fixture
 from scripts.import_table_schema import load_fixture as load_schema_fixture
 from scripts.import_table_statistics import load_fixture as load_statistics_fixture
 from scripts.run_agentic_rag import atlas_tools
+from scripts.run_evaluation import PRICES, build_workflows
+from rag_workflow_lab.evaluation.runner import POLICIES, replay_comparison, run_batch
 from rag_workflow_lab.config import load_database_settings, load_settings
 from rag_workflow_lab import source_context
 from rag_workflow_lab.embeddings import ADAPTER_VERSION, DOCUMENT_PREFIX, NORMALIZATION, QUERY_PREFIX, EmbeddingResult
@@ -206,6 +208,43 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         ])
         self.assertEqual([(name, usage) for name, kind, usage in spans if kind == "llm"],
                          list(zip(names, usages, strict=True)))
+
+    def test_evaluation_batch_records_all_four_real_workflow_paths(self):
+        question = "What is the estimated row count of atlas_app.orders?"
+        answer = "The recorded estimate is 80,000 rows. [S1]"
+        call = {"name": "get_table_statistics", "call_id": "stats",
+                "arguments": '{"table_name":"atlas_app.orders"}'}
+        replies = [response("The documents do not give a row estimate. [S1]"),
+                   response(calls=[call]), response(answer), response(calls=[call]), response(answer),
+                   response('{"workflow":"agentic"}'), response(calls=[call]), response(answer)]
+        for reply in replies:
+            reply.usage = SimpleNamespace(model_dump=lambda mode: {"input_tokens": 10, "output_tokens": 2,
+                                                                  "total_tokens": 12})
+        self.client.responses.create.side_effect = replies
+
+        with (TemporaryDirectory() as directory,
+              patch("scripts.run_evaluation.TOOL_INDEX_ID", "fixture-tools"),
+              patch("scripts.run_agentic_rag.get_embedding_index"),
+              patch("rag_workflow_lab.tracing.retrieve", return_value=self.documents)):
+            workflows = build_workflows(self.reader, self.writer, self.embedder, self.client, self.generator,
+                                        self.scorer, self.reranker)
+            path = run_batch(self.writer, {"P01": question}, workflows, Path(directory) / "batch", {"prices": PRICES})
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            judgments = json.loads(path.with_name("judgments.json").read_text(encoding="utf-8"))
+
+        self.assertEqual(self.client.responses.create.call_count, 8)
+        self.assertEqual(set(saved["policies"]), set(POLICIES))
+        self.assertEqual([saved["policies"][policy]["P01"]["workflow"] for policy in POLICIES],
+                         ["simple", "enhanced", "agentic", "agentic"])
+        self.assertEqual(judgments, {policy: {"P01": None} for policy in POLICIES})
+        for policy in ("enhanced", "agentic", "routed"):
+            record = saved["policies"][policy]["P01"]
+            self.assertEqual((record["status"], record["outcome"], record["answer"]), ("ok", "answered", answer))
+            self.assertEqual(record["tools"][-1]["output"]["estimated_rows"], 80_000)
+            self.assertGreaterEqual(record["tools"][-1]["elapsed_seconds"], 0)
+        self.assertEqual(self.writer.execute("SELECT count(*) FROM traces WHERE run_id='batch'").fetchone(), (4,))
+        scored = {policy: {"P01": int(policy != "simple")} for policy in POLICIES}
+        self.assertEqual(replay_comparison(saved, scored)["router_overhead"]["tokens"], 12)
 
     def prepare_source_metadata(self, support_index="fixture-documents"):
         quote = "Job ATLAS-BACKUP-DAILY covers atlas_telemetry."
@@ -478,7 +517,7 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         trace = self.writer.execute("SELECT status, configuration FROM traces WHERE trace_id=%s", (result["trace_id"],)).fetchone()
         self.assertEqual(trace[0], "ok")
         self.assertTrue(trace[1]["tool_path"]["document_gate_only"])
-        self.assertEqual(trace[1]["tool_path"]["selector_prompt_version"], "tool_selection_v3")
+        self.assertEqual(trace[1]["tool_path"]["selector_prompt_version"], "tool_selection_v4")
         self.assertIn("Examples using a fictional daily report", spans["tool_selection"][1]["instructions"])
         self.assertEqual(trace[1]["workflow_version"], "enhanced_tools_v2")
 
@@ -505,17 +544,47 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         self.assertEqual(self.client.responses.create.call_count, 2)
         self.assertEqual(self.writer.execute("SELECT status FROM traces").fetchone()[0], "ok")
 
-    def test_invalid_repeat_document_call_fails_before_execution_or_answer(self):
-        self.client.responses.create.return_value = response(calls=[{**self.call, "name": "search_documents"}])
+    def test_invalid_repeat_document_call_is_logged_and_answer_uses_documents(self):
+        self.scorer.return_value = .95
+        self.client.responses.create.side_effect = [response(calls=[{**self.call, "name": "search_documents"}]),
+                                                   response("The limit is 5 seconds [S1].")]
         result = self.run_question()
-        self.assertEqual(result["outcome"], "error")
+        self.assertEqual(result["outcome"], "answered")
         self.document_search.assert_called_once()
-        self.client.responses.create.assert_called_once()
+        self.assertEqual(self.client.responses.create.call_count, 2)
         names = dict(self.writer.execute("SELECT name, status FROM spans").fetchall())
         self.assertEqual(names["tool_arguments"], "error")
         self.assertNotIn("get_replica_lag", names)
-        self.assertNotIn("combined_evidence_check", names)
-        self.assertEqual(self.writer.execute("SELECT status FROM traces").fetchone()[0], "error")
+        self.assertEqual(names["answer"], "ok")
+        self.assertEqual(self.writer.execute("SELECT status FROM traces").fetchone()[0], "ok")
+
+    def test_failed_sql_tool_does_not_drop_documents_or_block_the_next_tool(self):
+        self.scorer.return_value = .95
+        stats = {"call_id": "stats", "name": "get_table_statistics", "arguments": '{"table_name":"atlas_app.orders"}'}
+        self.client.responses.create.side_effect = [response(calls=[self.call, stats]),
+                                                   response("Estimated rows: 80,000 [S6].")]
+        with patch("rag_workflow_lab.tools.database.make_get_replica_lag",
+                   return_value=lambda **kwargs: self.reader.execute("SELECT 1 / 0")):
+            result = answer_question(self.reader, self.embedder, self.client, self.generator, "fixture-documents",
+                                     "What do we know about reporting?", self.scorer, mode="threshold",
+                                     writer=self.writer, reranker_settings=self.reranker, tool_index_id="fixture-tools",
+                                     replica_state_id=self.state_id, statistics_state_id="atlas-schema-v1-a")
+        self.assertEqual(result["outcome"], "answered")
+        self.assertEqual([source["kind"] for source in result["sources"]], ["document"] * 5 + ["tool"])
+        self.assertEqual(result["tool_results"][0]["result"]["estimated_rows"], 80_000)
+        spans = dict(self.writer.execute("SELECT name, status FROM spans").fetchall())
+        self.assertEqual(spans["get_replica_lag"], "error")
+        self.assertEqual(spans["get_table_statistics"], "ok")
+
+    def test_failed_selector_request_is_logged_and_answer_uses_documents(self):
+        self.scorer.return_value = .95
+        self.client.responses.create.side_effect = [RuntimeError("Provider failed"), response("The limit is 5 seconds [S1].")]
+        result = self.run_question()
+        self.assertEqual(result["outcome"], "answered")
+        self.assertEqual(result["tool_results"], [])
+        spans = dict(self.writer.execute("SELECT name, status FROM spans").fetchall())
+        self.assertEqual(spans["tool_selection"], "error")
+        self.assertEqual(spans["answer"], "ok")
 
     def test_schema_candidate_runs_real_sql_and_becomes_a_cited_source(self):
         call = {"call_id": "call-schema", "name": "inspect_table_schema", "arguments": '{"table_name":"atlas_app.orders"}'}

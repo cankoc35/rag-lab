@@ -10,8 +10,6 @@ from unittest.mock import Mock, patch
 
 from rag_workflow_lab import source_context
 from rag_workflow_lab.llm import build_answer_input, build_mixed_answer_input
-from rag_workflow_lab.tool_selection import validate_calls
-from rag_workflow_lab.tools.backup_run import TOOL_DEFINITION
 
 
 class SourceContextTests(unittest.TestCase):
@@ -49,18 +47,9 @@ class SourceContextTests(unittest.TestCase):
         self.assertEqual(source_context.attach_source_context(self.connection, "index", []), [])
         self.lookup.assert_not_called()
 
-    def test_identity_reaches_selection_and_answer_and_is_accepted_for_grounding(self):
+    def test_identity_reaches_selection_and_answer(self):
         question = "Did the daily backup finish on 2026-11-29?"
-        candidate = {"tool_name": "get_backup_run", "input_schema": TOOL_DEFINITION["parameters"]}
-        call = {"name": "get_backup_run", "call_id": "backup",
-                "arguments": '{"job_id":"ATLAS-BACKUP-DAILY","run_date":"2026-11-29"}'}
-        with self.assertRaisesRegex(ValueError, "unsupported"):
-            validate_calls([call], [candidate], question, self.matches)
         enriched = source_context.attach_source_context(self.connection, "index", self.matches)
-        validated, = validate_calls([call], [candidate], question, enriched)
-        self.assertEqual(validated["arguments"]["job_id"], "ATLAS-BACKUP-DAILY")
-        with self.assertRaisesRegex(ValueError, "unsupported"):
-            validate_calls([call], [candidate], "Did the daily backup finish?", enriched)
         selector, _ = build_answer_input(question, enriched)
         answer, sources = build_mixed_answer_input(question, enriched, [])
         self.assertEqual(json.loads(selector)["sources"][0]["source_context"], sources[0]["source_context"])

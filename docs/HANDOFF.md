@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-12-10. Use [STATUS](STATUS.md) for the current boundary and
+**Updated:** 2026-12-11. Use [STATUS](STATUS.md) for the current boundary and
 [STATUS_HISTORY](STATUS_HISTORY.md) for dated evidence. Scaffolds are not features.
 
 ## Read first
@@ -24,6 +24,38 @@ the current owner decisions in PROJECT_CONTEXT when their older next-step
 wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
+
+- **20-question batch prepared, 2026-12-11:** `scripts/run_evaluation_20.sh`
+  pins a subset of the expanded development set for all four policies. The
+  background command records a log and the runner checkpoints each attempt.
+  The paid run is pending. Review the resulting raw records and score the
+  separate judgment template after it finishes.
+  [Command](COMMANDS.md#run-the-20-question-development-batch-in-the-background).
+
+- **Three-question live evaluation, 2026-12-11:** the matched batch completed
+  all 12 attempts. Simple scored 1/3, Enhanced 2/3, Agentic 3/3, and Router v2
+  3/3. Enhanced retrieved the table identity and offered table statistics, but
+  chose only the plan tool on the dependent lookup. All four correctly withheld
+  a Boreal limit. The judgments and offline replay are saved with the batch.
+  [Results](STATUS.md#three-question-live-evaluation-batch--2026-12-11).
+
+- **Enhanced evidence after tool failures, 2026-12-11:** `tool_selection_v4`
+  filters calls by retrieved candidates and their contracts. Valid members of
+  mixed selections run, and accepted chunks remain available after any
+  selection or tool execution failure. The recorded P01 selection has been
+  replayed offline. The live P01 rerun selected zero additional tools and
+  answered correctly from the reference chunk.
+  [Live result](STATUS.md#live-enhanced-p01-with-tool-selection-v4--2026-12-11) ·
+  [Offline checks](STATUS.md#enhanced-evidence-after-tool-failures--2026-12-11).
+
+- **Live evaluation batch, 2026-12-11:** the new runner captured all four P01
+  attempts and replayed the separate 0/1 judgments. Simple, Agentic and Router
+  v2 answered completely. Enhanced retrieved the reference chunk and then
+  stopped on an invalid tool argument. Next verify a small matched set covering
+  a tool lookup and an insufficient-evidence case.
+  [Status](STATUS.md#live-evaluation-batch-check-p01--2026-12-11) ·
+  [Batch command](COMMANDS.md#run-an-evaluation-batch) ·
+  [Command](COMMANDS.md#replay-a-saved-evaluation).
 
 - **Router v2 default and matched comparison, 2026-12-10:** v2 is the
   development default. On six matched questions, routed and Always Agentic

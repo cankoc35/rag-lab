@@ -65,19 +65,15 @@ class TableIndexesStoreTests(unittest.TestCase):
                 state = case["runtime_context"]["state_id"]
                 functions = {INDEX_TOOL: table_indexes.make_list_table_indexes(self.connection, state),
                              SCHEMA_TOOL: table_schema.make_inspect_table_schema(self.connection, state)}
-                documents = []
                 if evidence := case.get("expected_document_evidence"):
                     document = (ROOT / sources[evidence["source_id"]]["path"]).read_text()
                     self.assertIn(evidence["quote"], document)
-                    documents.append({"text": evidence["quote"]})
                 calls = [{**call, "call_id": f"{case['id']}-{number}", "arguments": json.dumps(call["arguments"])}
                          for number, call in enumerate(case["expected_tool_calls"], 1)]
-                selected = validate_calls(calls, candidates, case["question"], documents)
+                selected, rejected = validate_calls(calls, candidates)
+                self.assertEqual(rejected, [])
                 if not calls:
                     self.assertEqual(selected, [])
-                    guessed = {"name": INDEX_TOOL, "call_id": case["id"], "arguments": '{"table_name":"atlas_app.orders"}'}
-                    with self.assertRaisesRegex(ValueError, "unsupported"):
-                        validate_calls([guessed], candidates, case["question"], [])
                     continue
                 results = {call["name"]: functions[call["name"]](**call["arguments"]) for call in selected}
                 index_result = results[INDEX_TOOL]

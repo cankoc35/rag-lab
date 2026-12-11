@@ -1,0 +1,143 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#   "sentence-transformers==5.3.0",
+#   "transformers==5.5.0",
+#   "torch==2.10.0",
+#   "tokenizers==0.22.2",
+#   "psycopg[binary]==3.3.8",
+#   "openai==3.51.0",
+# ]
+# ///
+"""Record a matched Simple, Enhanced, Agentic, and Router evaluation batch."""
+
+import argparse
+from datetime import datetime, timezone
+from functools import partial
+from importlib.metadata import version
+import json
+import os
+from pathlib import Path
+import subprocess
+from time import perf_counter
+import tomllib
+
+from rag_workflow_lab.config import load_database_settings, load_settings
+from rag_workflow_lab.embeddings import NomicEmbedder, file_sha256
+from rag_workflow_lab.evaluation.runner import run_batch
+from rag_workflow_lab.qwen_reranker import load_reranker, score
+from rag_workflow_lab.store import get_tool_embedding_index
+from rag_workflow_lab.tool_retrieval import validate_tool_index
+from rag_workflow_lab.tools.retrieval import make_search_documents
+from rag_workflow_lab.workflows import agentic, enhanced, router, simple
+from scripts.check_retrieval import validate_index_scope
+from scripts.run_agentic_rag import DOCUMENT_INDEX_ID, ROOT, STATE_ID, atlas_tools
+from scripts.run_agentic_rag import run_question as run_agentic
+
+
+TOOL_INDEX_ID = "tools-0e44ca7c7454d12a61c4916dd91498090271845c859b7a45617af3350182a9f5"
+DOCUMENT_DATASET = ROOT / "data/evaluation/dev/expanded_questions_v1_8.json"
+PRICES = {"normal": "0.10", "cached": "0.01", "write_30m": "0.125", "write_12h": "0.25", "output": "0.50"}
+PRICING_SOURCES = ["https://developers.openai.com/api/docs/models/gpt-6-luna",
+                   "https://developers.openai.com/api/docs/guides/prompt-caching"]
+
+
+def read_questions(path: Path, question_ids: list[str] | None) -> dict[str, str]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if "cases" in data and not isinstance(data["cases"], dict):
+        raise ValueError("Use a case manifest keyed by question ID for the fixed Atlas state.")
+    rows = (data["cases"].items() if "cases" in data
+            else ((item["question_id"], item) for item in data["questions"]))
+    questions = {}
+    for qid, item in rows:
+        question = item["question"]
+        if qid in questions or not qid.strip() or not isinstance(question, str) or not question.strip():
+            raise ValueError("Questions need distinct IDs and nonempty text.")
+        questions[qid] = question
+    if not questions:
+        raise ValueError("No questions in the input file.")
+    if question_ids:
+        return {qid: questions[qid] for qid in question_ids}
+    return questions
+
+
+def build_workflows(reader, writer, embedder, client, generator, score_passage, reranker) -> dict:
+    """Bind the same warmed models, index, and Atlas state for all four policies."""
+    document_search = make_search_documents(reader, embedder, DOCUMENT_INDEX_ID, score_passage)
+    registry = atlas_tools(reader, embedder.settings, document_search=document_search)
+    options = {"score_passage": score_passage, "reranker_settings": reranker, "tool_index_id": TOOL_INDEX_ID,
+               "replica_state_id": registry["get_replica_lag"]["provenance"]["state_id"],
+               "schema_state_id": STATE_ID, "table_index_state_id": STATE_ID, "plan_state_id": STATE_ID,
+               "backup_state_id": registry["get_backup_run"]["provenance"]["state_id"],
+               "statistics_state_id": STATE_ID}
+    simple_args = (reader, writer, embedder, client, generator, DOCUMENT_INDEX_ID)
+    return {
+        "simple": partial(simple.answer_question, *simple_args),
+        "enhanced": partial(enhanced.answer_question, reader, embedder, client, generator, DOCUMENT_INDEX_ID,
+                            mode="threshold", writer=writer, **options),
+        "agentic": partial(run_agentic, writer, client, generator, registry=registry),
+        "routed": partial(router.answer_question, *simple_args, enhanced_options=options, agentic_registry=registry),
+    }
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("questions", type=Path, help="Development questions JSON or a case manifest keyed by question ID.")
+    parser.add_argument("--question-id", action="append", help="Select one question. Repeat to select a subset.")
+    parser.add_argument("--call-api", action="store_true", help="Allow hosted requests and trace writes.")
+    args = parser.parse_args(argv)
+    if not args.call_api:
+        parser.error("Pass --call-api to allow hosted requests and trace writes.")
+    if not os.environ.get("OPENAI_API_KEY", "").strip():
+        parser.error("Set OPENAI_API_KEY or load .env with uv --env-file.")
+    try:
+        questions = read_questions(args.questions, args.question_id)
+        settings = load_settings(ROOT / "configs/pilot.toml")
+        if settings.embedding is None or settings.generator is None or settings.generator.model_id != "gpt-6-luna":
+            raise ValueError("Evaluation requires the pilot embedding settings and the priced gpt-6-luna model.")
+    except (OSError, KeyError, ValueError) as exc:
+        parser.error(str(exc))
+
+    from openai import OpenAI
+    import psycopg
+
+    os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1",
+                      TOKENIZERS_PARALLELISM="false")
+    reranker_path = ROOT / "configs/reranker.toml"
+    reranker = tomllib.loads(reranker_path.read_text(encoding="utf-8"))["reranker"]
+    model_dir = reranker_path.parent / reranker["models_dir"] / reranker["model_id"].replace("/", "--") / reranker["revision"]
+    database = load_database_settings().connect_kwargs()
+    with (psycopg.connect(**database, options="-c statement_timeout=5000 -c default_transaction_read_only=on",
+                          autocommit=True) as reader,
+          psycopg.connect(**database, options="-c statement_timeout=5000", autocommit=True) as writer,
+          OpenAI(base_url="https://api.openai.com/v1", timeout=30, max_retries=0) as client):
+        reader.read_only = True
+        validate_index_scope(reader, DOCUMENT_INDEX_ID, json.loads(DOCUMENT_DATASET.read_text(encoding="utf-8")))
+        validate_tool_index(get_tool_embedding_index(reader, TOOL_INDEX_ID), settings.embedding)
+        started = perf_counter()
+        embedder = NomicEmbedder.from_local(settings.embedding)
+        model, tokenizer = load_reranker(reranker, model_dir.resolve())
+        workflows = build_workflows(reader, writer, embedder, client, settings.generator,
+                                    partial(score, model, tokenizer, settings=reranker), reranker)
+        metadata = {
+            "prices": PRICES, "pricing_sources": PRICING_SOURCES, "prices_checked_on": "2026-12-11",
+            "model_setup_seconds": perf_counter() - started, "timing": "Models loaded once before all timed attempts.",
+            "questions_sha256": file_sha256(args.questions), "document_dataset_sha256": file_sha256(DOCUMENT_DATASET),
+            "git_head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
+            "git_dirty": bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True)),
+            "libraries": {name: version(name) for name in (
+                "sentence-transformers", "transformers", "torch", "tokenizers", "psycopg", "openai",
+            )},
+            "prompt_sha256": {name: file_sha256(ROOT / f"src/rag_workflow_lab/prompts/{name}.md") for name in (
+                router.PROMPT_VERSION, enhanced.SELECTOR_PROMPT_VERSION, enhanced.STATISTICS_ANSWER_PROMPT_VERSION,
+                agentic.CONTROLLER_PROMPT_VERSION, agentic.ANSWER_PROMPT_VERSION,
+            )},
+        }
+        run_id = datetime.now(timezone.utc).strftime("evaluation-%Y%m%dT%H%M%S%fZ")
+        output = run_batch(writer, questions, workflows, ROOT / "outputs/evaluation" / run_id, metadata)
+    print(output)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

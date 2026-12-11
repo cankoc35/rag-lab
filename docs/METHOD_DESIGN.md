@@ -116,8 +116,13 @@ evidence retain their separate meanings. See the [contract and limits](BACKUP_RU
 
 **Source context, 2026-12-06:** backup-enabled Enhanced v7 attaches versioned,
 verified source identity facts to accepted document chunks. The supporting
-quote is available to both the model and argument grounding. The original
+quote remains available to the selector and answer model. The original
 document ranking and five-chunk selection are retained. See [verification](SOURCE_CONTEXT.md).
+
+**Enhanced selection recovery, 2026-12-11:** the selector uses the retrieved
+candidates and need not copy argument values verbatim. Python enforces the
+candidate set and argument contracts. Accepted chunks and successful tool
+results enter answer generation even when part of the tool path fails.
 
 **Table statistics, 2026-12-06:** the [contract and separate dev
 cases](TABLE_STATISTICS_TOOL.md) distinguish whole-table estimates, filtered

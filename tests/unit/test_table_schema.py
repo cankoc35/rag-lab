@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
-from rag_workflow_lab.tool_selection import validate_calls
+from rag_workflow_lab.tool_selection import validate_tool_arguments
 from rag_workflow_lab.tools.table_schema import TOOL_DEFINITION, TOOL_VERSION, make_inspect_table_schema
 from scripts.import_table_schema import load_fixture
 
@@ -63,16 +63,14 @@ class TableSchemaTests(unittest.TestCase):
 
     def test_selector_rejects_a_grounded_but_unqualified_table_name(self):
         name = TOOL_DEFINITION["name"]
-        call = {"name": name, "call_id": "schema-call", "arguments": '{"table_name":"orders"}'}
-        candidate = {"tool_name": name, "input_schema": TOOL_DEFINITION["parameters"]}
         with self.assertRaisesRegex(ValueError, "invalid or unsupported"):
-            validate_calls([call], [candidate], "What columns are on orders?", [])
+            validate_tool_arguments(name, '{"table_name":"orders"}', TOOL_DEFINITION["parameters"], None)
 
     def test_selector_resolves_the_table_from_a_qualified_column(self):
         name = TOOL_DEFINITION["name"]
-        call = {"name": name, "call_id": "schema-call", "arguments": '{"table_name":"atlas_app.orders"}'}
-        candidate = {"tool_name": name, "input_schema": TOOL_DEFINITION["parameters"]}
-        validated = validate_calls([call], [candidate], "What type is atlas_app.orders.created_at?", [])
-        self.assertEqual(validated[0]["arguments"], {"table_name": "atlas_app.orders"})
+        raw = '{"table_name":"atlas_app.orders"}'
+        schema = TOOL_DEFINITION["parameters"]
+        validated = validate_tool_arguments(name, raw, schema, "What type is atlas_app.orders.created_at?")
+        self.assertEqual(validated, {"table_name": "atlas_app.orders"})
         with self.assertRaisesRegex(ValueError, "invalid or unsupported"):
-            validate_calls([call], [candidate], "What type is atlas_app.orders_archive.created_at?", [])
+            validate_tool_arguments(name, raw, schema, "What type is atlas_app.orders_archive.created_at?")

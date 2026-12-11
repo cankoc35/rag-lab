@@ -1,6 +1,6 @@
 # Current status
 
-**Last updated:** 2026-12-10. This is the current implementation boundary.
+**Last updated:** 2026-12-11. This is the current implementation boundary.
 Detailed dated records are in [STATUS_HISTORY.md](STATUS_HISTORY.md);
 plans are in [ROADMAP](ROADMAP.md), decisions in [PROJECT_CONTEXT](PROJECT_CONTEXT.md),
 and code/artifact paths in [HANDOFF](HANDOFF.md).
@@ -12,6 +12,140 @@ artifact caveats and next live-retrieval increment. Its report/runtime-code hash
 checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
+
+## Prepared 20-question development batch — 2026-12-11
+
+The [background command](COMMANDS.md#run-the-20-question-development-batch-in-the-background)
+runs a fixed subset of the expanded v1.8 questions. The launcher pins 8
+PostgreSQL, 5 Atlas, 3 combined, and 4 insufficient-evidence questions for 80
+attempts across the four policies. All IDs and the launcher arguments were
+verified offline. The live batch is pending. It writes raw comparisons and a
+separate judgment template for review when the run finishes.
+
+## Three-question live evaluation batch — 2026-12-11
+
+Ran the same three development questions through Simple, Enhanced with
+`tool_selection_v4`, Agentic, and Router v2 using the pinned expanded index
+and frozen Atlas states. Each complete answer earned one point. The P19
+reference expects the workflow to report that there is insufficient evidence
+for a Boreal policy. All 12 attempts finished, and answers, tool outputs,
+and token usage matched the PostgreSQL traces.
+
+| Policy | Atlas lag | Atlas lookup | P19 | Total time | API calls | Tokens | Est. API cost (USD) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Simple | 0 | 0 | 1 | 3.74 s | 3 | 5,261 | 0.000704275 |
+| Enhanced | 1 | 0 | 1 | 92.68 s | 5 | 13,708 | 0.00176765 |
+| Agentic | 1 | 1 | 1 | 37.34 s | 7 | 7,932 | 0.000976825 |
+| Router v2 | 1 | 1 | 1 | 45.21 s | 9 | 11,499 | 0.0009503 |
+
+Enhanced and Agentic retrieved the 12-second replica observation. In the
+lookup case, Enhanced's accepted inventory chunk identified `atlas_app.orders`,
+and `get_table_statistics` was among the candidates. The selector chose only
+`explain_query`, so the answer reported the 24-row scan-output estimate and
+omitted the requested 80,000-row whole-table estimate. Agentic called the plan
+tool and then the statistics tool. Router v2 chose Enhanced for lag, Agentic for
+lookup, and Simple for P19. All four correctly withheld a Boreal limit.
+
+Times exclude 14.21 s of shared local model setup. Costs use saved rates and
+recorded cache activity. Router overhead accounts for 3 requests and 992 tokens
+within its totals. Pricing all input tokens as uncached would put Router v2 at
+USD 0.0012515 and Agentic at USD 0.0008796. These are single runs per case.
+
+Artifacts are in `outputs/evaluation/evaluation-20261211T164218775268Z/`.
+The pre-run references are in
+`outputs/evaluation/matched-cases-2026-12-11.wg3mng88/questions.json`.
+Next expand development evaluation with the Enhanced lookup miss recorded.
+
+## Live Enhanced P01 with tool selection v4 — 2026-12-11
+
+The Enhanced-only rerun used the same P01 question, dataset, document and tool
+indexes, Atlas states, generator, retrieval limits, and 0.95 gate as the earlier
+four-policy comparison. The gate retained five chunks (maximum score 0.98647).
+Luna returned zero additional calls with the same three candidates available.
+The answer cited the reference chunk as `[S1]` and met both requirements
+(estimates versus measurements, and `EXPLAIN ANALYZE` executes the query).
+
+The run used two API requests and 7,158 tokens, with estimated cost of
+USD 0.00093435 at the same saved rates as the earlier batch. It took 36.61 s
+excluding model loads, including 30.50 s in reranking. The previous Enhanced
+attempt ended after a rejected tool argument. The live v4 run completed with
+zero additional calls; the recovery path was verified offline below.
+
+Report `outputs/answers/enhanced-tools-20261211T163459090547Z.json` and DB trace
+`f182d36c-28ec-461c-8e44-4bf16f6aaf6e` were checked against each other.
+
+## Enhanced evidence after tool failures — 2026-12-11
+
+Enhanced keeps all chunks accepted by the document gate. The single
+`tool_selection_v4` call may select up to three tools from the retrieved
+candidates. Python keeps candidate and argument-contract checks and no longer
+requires values to appear verbatim in text. It records rejected calls, runs
+valid calls in order, and includes their successful results. A failed
+selector request or failed tool leaves the remaining evidence available.
+
+457 unit tests and 97 PostgreSQL integration tests passed. They cover mixed
+selection, documents after invalid or incomplete selection, and recovery from
+a tool SQL error. An offline replay of the recorded P01 selection, which used
+the old prompt, sent all five original chunks and the actual sandbox plan
+result to a stubbed answer model. The live run with the new selector is recorded
+above.
+
+## Live evaluation batch check (P01) — 2026-12-11
+
+Ran P01 on all four policies with `gpt-6-luna`. The question asks for the
+difference between plain `EXPLAIN` and `EXPLAIN ANALYZE`. A complete answer
+distinguishes estimates from measured rows and timing and states that
+`EXPLAIN ANALYZE` executes the query.
+
+| Policy | Complete answer | API calls | Tokens | Estimated API cost (USD) | Time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Simple | 1/1 | 1 | 2,500 | 0.000332675 | 5.67 s |
+| Enhanced | 0/1 | 1 | 3,530 | 0.00045205 | 33.17 s |
+| Agentic | 1/1 | 2 | 4,556 | 0.00059015 | 36.13 s |
+| Router v2 → Simple | 1/1 | 2 | 2,825 | 0.00008703 | 2.02 s |
+
+Enhanced placed the reference chunk first after reranking and passed its 0.95
+document gate (maximum score 0.98647). The model proposed `explain_query` with
+`Q-ATLAS-CUSTOMER-LOOKUP`, an identifier unsupported by the question and its
+documents. The argument guard rejected the call before execution. Enhanced
+stopped before answer generation. Agentic selected only `search_documents`.
+The routed answer reused 2,443 cached input tokens. Timings exclude 11.73 s of
+shared local model setup. These are observations from one question.
+
+The first launch stopped before tracing or API use because the tool factories
+also require the driver's `read_only` flag. After the setup fix, 454 unit and
+95 PostgreSQL integration tests passed. Read-back matched all four DB traces,
+answers, and token counts against `comparison.json`. The separate manual
+`judgments.json` and offline `summary.json` are in the same local directory,
+`outputs/evaluation/evaluation-20261211T161049620050Z/`. Next check a small
+matched set including a tool lookup and an insufficient-evidence case.
+
+## Matched evaluation batch — 2026-12-11
+
+The [batch command](COMMANDS.md#run-an-evaluation-batch) records each question
+under Simple, Enhanced, Agentic, and Router v2 with one pinned source and tool
+configuration. Each completed trace adds the answer, runtime, tools, and model
+usage to `comparison.json`. Local model setup time is recorded separately.
+Manual 0/1 judgments go in `judgments.json` and the offline replay joins them to
+the raw records. No reference answers are sent to the models.
+
+All 454 unit tests and 95 PostgreSQL integration tests passed. The four-policy
+check used mocked model calls. A separate read-only check verified the actual
+151-chunk document index, tool index, and 120-question input file. Offline
+replay still reproduces the aggregate for the 24 earlier attempts.
+
+## Offline evaluation replay — 2026-12-11
+
+The [evaluation runner](../src/rag_workflow_lab/evaluation/runner.py) now
+rebuilds a matched comparison from scored records. It checks that all four
+policies cover the same question IDs and uses the saved judgments, times,
+token counts, and prices to calculate policy totals and Router overhead.
+
+Replayed the 24 existing attempts and matched every number in the previous
+summary, including the Router's 1,987 tokens. The local output is
+`outputs/answers/router-fixed-comparison-2026-12-10.Njx15D/replay-summary.json`.
+All 452 unit tests passed. The replay uses local files and performs no API or
+database calls.
 
 ## Router v2 default and matched fixed-workflow comparison — 2026-12-10
 

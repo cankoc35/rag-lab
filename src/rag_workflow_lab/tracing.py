@@ -77,7 +77,7 @@ def finish_span(connection, span_id: str, *, outputs=None, usage=None, cost=None
 
 
 def generate_with_trace(writer, trace_id, name, client, generator, *, instructions, prompt,
-                        text_format=None, tools=None, parent_span_id=None) -> dict:
+                        text_format=None, tools=None, parent_span_id=None, return_on_request_error=False) -> dict | None:
     """Persist the exact request before calling the model; retain partial output/usage."""
     inputs = {"instructions": instructions, "prompt": prompt, "generator": asdict(generator),
               "instructions_sha256": sha256(instructions.encode()).hexdigest(),
@@ -94,6 +94,8 @@ def generate_with_trace(writer, trace_id, name, client, generator, *, instructio
         result = generate_text(client, generator, instructions=instructions, prompt=prompt, **options)
     except Exception as exc:
         finish_span(writer, span_id, error={"type": type(exc).__name__, "message": "Model request failed."})
+        if return_on_request_error:
+            return None
         raise
     ok = result["status"] == "completed" and bool(result["answer"].strip() or result.get("tool_calls"))
     error = None if ok else {"type": "IncompleteResponse", "message": "No completed, nonempty response was returned."}

@@ -26,33 +26,35 @@ class ToolSelectionTests(unittest.TestCase):
         self.question = "Read resource-1, resource-2 and resource-3."
 
     def test_three_distinct_calls_execute_once_each_in_validated_order(self):
-        calls = validate_calls(self.calls, self.candidates, self.question, [])
+        calls, rejected = validate_calls(self.calls, self.candidates)
+        self.assertEqual(rejected, [])
         results = execute_selected_tools({"ok": True, "calls": calls}, self.registry)
         self.assertEqual([result["tool_name"] for result in results], ["first", "second", "third"])
         for n, name in enumerate(self.registry, 1):
             self.registry[name]["function"].assert_called_once_with(resource_id=f"resource-{n}")
 
-    def test_rejects_over_budget_duplicate_or_unknown_calls_before_dispatch(self):
-        for calls in (self.calls + [self.calls[0]], [self.calls[0], self.calls[0]],
-                      [{**self.calls[0], "name": "unknown"}],
-                      [self.calls[0], {**self.calls[1], "call_id": self.calls[0]["call_id"]}]):
-            with self.subTest(count=len(calls)), self.assertRaises(ValueError):
-                validate_calls(calls, self.candidates, self.question, [])
+    def test_rejects_over_budget_and_preserves_distinct_valid_calls(self):
+        accepted, rejected = validate_calls(self.calls + [self.calls[0]], self.candidates)
+        self.assertEqual([call["name"] for call in accepted], ["first", "second", "third"])
+        self.assertEqual([item["index"] for item in rejected], [3])
+        for invalid in (self.calls[0], {**self.calls[1], "name": "unknown"},
+                        {**self.calls[1], "call_id": self.calls[0]["call_id"]}):
+            accepted, rejected = validate_calls([self.calls[0], invalid, self.calls[2]], self.candidates)
+            self.assertEqual([call["name"] for call in accepted], ["first", "third"])
+            self.assertEqual([item["index"] for item in rejected], [1])
         for entry in self.registry.values():
             entry["function"].assert_not_called()
 
-    def test_rejects_missing_extra_nonstring_and_ungrounded_arguments(self):
+    def test_rejects_missing_extra_nonstring_and_malformed_arguments(self):
         for arguments in ({}, {"resource_id": "resource-1", "state_id": "arbitrary"},
-                          {"resource_id": None}, {"resource_id": "invented"}, {"resource_id": "resource"}):
-            with self.subTest(arguments=arguments), self.assertRaises(ValueError):
-                validate_calls([{**self.calls[0], "arguments": json.dumps(arguments)}], self.candidates, self.question, [])
-        with self.assertRaises(ValueError):
-            validate_calls([{**self.calls[0], "arguments": "not JSON"}], self.candidates, self.question, [])
-
-    def test_accepted_document_can_ground_a_required_identifier(self):
-        calls = validate_calls([self.calls[0]], self.candidates, "Read the reporting resource.",
-                                [{"text": "The reporting identifier is resource-1."}])
-        self.assertEqual(calls[0]["arguments"], {"resource_id": "resource-1"})
+                          {"resource_id": None}, {"resource_id": " "}):
+            with self.subTest(arguments=arguments):
+                calls, rejected = validate_calls([{**self.calls[0], "arguments": json.dumps(arguments)}], self.candidates)
+                self.assertEqual(calls, [])
+                self.assertEqual(len(rejected), 1)
+        calls, rejected = validate_calls([{**self.calls[0], "arguments": "not JSON"}], self.candidates)
+        self.assertEqual(calls, [])
+        self.assertEqual(len(rejected), 1)
 
     def test_empty_candidates_skip_model_and_invalid_selection_cannot_execute(self):
         client = Mock()

@@ -1,18 +1,19 @@
 """One model selection pass, then validated application-owned function calls."""
 
+from contextlib import nullcontext
 from hashlib import sha256
 from importlib.resources import files
 import json
 import re
 
-from rag_workflow_lab.llm import build_answer_input, evidence_text, generate_text
+from rag_workflow_lab.llm import build_answer_input, generate_text
 from rag_workflow_lab.tool_retrieval import TOOL_LIMIT
 from rag_workflow_lab.tools.backup_run import is_job_id, is_run_date
 from rag_workflow_lab.tools.table_schema import is_table_name
 from rag_workflow_lab.tracing import finish_span, generate_with_trace, start_span
 
 
-PROMPT_VERSION = "tool_selection_v3"
+PROMPT_VERSION = "tool_selection_v4"
 # Keep the two row-estimate descriptions consistent with native Agentic tool calling.
 ROW_ESTIMATE_TOOLS = {"explain_query", "get_table_statistics"}
 
@@ -43,47 +44,54 @@ def select_tools(client, generator, question: str, documents: list[dict], candid
                          "document_gate": document_gate}, ensure_ascii=False, indent=2)
     instructions = files("rag_workflow_lab").joinpath(f"prompts/{PROMPT_VERSION}.md").read_text(encoding="utf-8")
     request = {"instructions": instructions, "prompt": prompt, "tools": definitions}
-    response = (generate_text(client, generator, **request) if writer is None else
-                generate_with_trace(writer, trace_id, "tool_selection", client, generator, **request))
+    if writer is None:
+        try:
+            response = generate_text(client, generator, **request)
+        except Exception:
+            response = None
+    else:
+        response = generate_with_trace(writer, trace_id, "tool_selection", client, generator,
+                                       return_on_request_error=True, **request)
     result = {"ok": False, "calls": [], "prompt_version": PROMPT_VERSION,
               "instructions_sha256": sha256(instructions.encode()).hexdigest(),
               "instructions": instructions, "prompt": prompt, "response": response}
-    if response["status"] != "completed" or not (response["answer"].strip() or response["tool_calls"]):
+    if response is None or response["status"] != "completed" or not (response["answer"].strip() or response["tool_calls"]):
         return {**result, "error": "Tool selection did not return a completed response."}
     span_id = (start_span(writer, trace_id, "validation", "tool_arguments", {
         "candidate_names": [candidate["tool_name"] for candidate in candidates],
         "raw_calls": response["tool_calls"], "limit": TOOL_LIMIT,
     }) if writer is not None else None)
-    try:
-        calls = validate_calls(response["tool_calls"], candidates, question, documents)
-    except (ValueError, KeyError, TypeError) as exc:
-        if writer is not None:
-            finish_span(writer, span_id, outputs={"valid": False},
-                        error={"type": "ToolSelectionError", "message": str(exc)})
-        return {**result, "error": str(exc)}
+    calls, rejected = validate_calls(response["tool_calls"], candidates)
     if writer is not None:
-        finish_span(writer, span_id, outputs={"valid": True, "calls": calls})
-    return {**result, "ok": True, "calls": calls, "decision": "selected" if calls else "no_calls"}
+        error = {"type": "ToolSelectionError", "message": "One or more tool calls were rejected."} if rejected else None
+        finish_span(writer, span_id, outputs={"valid": not rejected, "calls": calls, "rejected": rejected}, error=error)
+    if rejected and not calls:
+        return {**result, "decision": "rejected", "rejected": rejected}
+    return {**result, "ok": True, "calls": calls, "rejected": rejected,
+            "decision": "selected" if calls else "no_calls"}
 
 
-def validate_calls(raw_calls: list[dict], candidates: list[dict], question: str, documents: list[dict]) -> list[dict]:
-    """V1 contracts use required string arguments, grounded literally in question/documents."""
-    if len(raw_calls) > TOOL_LIMIT:
-        raise ValueError("Too many selected tool calls.")
+def validate_calls(raw_calls: list[dict], candidates: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Keep valid calls and describe rejected calls by their index in the selector output."""
     available = {item["tool_name"]: item for item in candidates}
-    known_text = question + "\n" + "\n".join(evidence_text(item) for item in documents)
-    calls, names, ids = [], set(), set()
-    for call in raw_calls:
-        name, call_id = call["name"], call["call_id"]
-        if name not in available or name == "search_documents" or name in names:
-            raise ValueError("Selected tools must be distinct eligible candidates.")
-        if not isinstance(call_id, str) or not call_id.strip() or call_id in ids:
-            raise ValueError("Tool call IDs must be nonempty and unique.")
-        arguments = validate_tool_arguments(name, call["arguments"], available[name]["input_schema"], known_text)
+    calls, rejected, names, ids = [], [], set(), set()
+    for index, call in enumerate(raw_calls):
+        try:
+            name, call_id = call["name"], call["call_id"]
+            if name not in available or name == "search_documents" or name in names:
+                raise ValueError("Selected tools must be distinct eligible candidates.")
+            if not isinstance(call_id, str) or not call_id.strip() or call_id in ids:
+                raise ValueError("Tool call IDs must be nonempty and unique.")
+            if len(calls) == TOOL_LIMIT:
+                raise ValueError("Too many selected tool calls.")
+            arguments = validate_tool_arguments(name, call["arguments"], available[name]["input_schema"], None)
+        except (ValueError, KeyError, TypeError) as exc:
+            rejected.append({"index": index, "error": str(exc)})
+            continue
         calls.append({"call_id": call_id, "name": name, "arguments": arguments})
         names.add(name)
         ids.add(call_id)
-    return calls
+    return calls, rejected
 
 
 def validate_tool_arguments(name: str, raw_arguments: str, schema: dict, known_text: str | None) -> dict:
@@ -100,15 +108,16 @@ def validate_tool_arguments(name: str, raw_arguments: str, schema: dict, known_t
                 or ("enum" in parameter and value not in parameter["enum"])
                 or (table_tool and not is_table_name(value))
                 or (name == "get_backup_run" and key == "job_id" and not is_job_id(value))
-                or (name == "get_backup_run" and key == "run_date" and not is_run_date(value))
-                or (known_text is not None and re.search(
-                    r"(?<![\w.-])" + re.escape(value) + column_suffix + r"(?![\w-]|\.\w)", known_text) is None)):
+                or (name == "get_backup_run" and key == "run_date" and not is_run_date(value))):
+            raise ValueError("Tool argument has an invalid or unsupported value.")
+        if known_text is not None and re.search(
+                r"(?<![\w.-])" + re.escape(value) + column_suffix + r"(?![\w-]|\.\w)", known_text) is None:
             raise ValueError("Tool argument is invalid or unsupported by the question/documents.")
     return arguments
 
 
-def execute_selected_tools(selection: dict, registry: dict, *, writer=None, trace_id=None) -> list[dict]:
-    """Run the validated bounded batch in selection order; tool outputs do not trigger replanning."""
+def execute_selected_tools(selection: dict, registry: dict, *, writer=None, trace_id=None, reader=None) -> list[dict]:
+    """Run validated calls in order, using per-tool transactions for Enhanced recovery."""
     if not selection["ok"]:
         raise ValueError("Cannot execute an invalid tool selection.")
     results = []
@@ -118,11 +127,14 @@ def execute_selected_tools(selection: dict, registry: dict, *, writer=None, trac
                   "arguments": call["arguments"], "provenance": entry["provenance"]}
         span_id = start_span(writer, trace_id, "tool", call["name"], inputs) if writer is not None else None
         try:
-            value = entry["function"](**call["arguments"])
+            with reader.transaction() if reader is not None else nullcontext():
+                value = entry["function"](**call["arguments"])
         except Exception as exc:
             if writer is not None:
                 finish_span(writer, span_id, error={"type": type(exc).__name__, "message": "Selected tool failed."})
-            raise
+            if reader is None:
+                raise
+            continue
         if writer is not None:
             finish_span(writer, span_id, outputs=value)
         results.append({"call_id": call["call_id"], "tool_name": call["name"], "tool_version": entry["version"],
