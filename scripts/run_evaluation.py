@@ -42,23 +42,23 @@ PRICING_SOURCES = ["https://developers.openai.com/api/docs/models/gpt-6-luna",
                    "https://developers.openai.com/api/docs/guides/prompt-caching"]
 
 
-def read_questions(path: Path, question_ids: list[str] | None) -> dict[str, str]:
+def read_question_cases(path: Path, question_ids: list[str] | None) -> dict:
     data = json.loads(path.read_text(encoding="utf-8"))
     if "cases" in data and not isinstance(data["cases"], dict):
         raise ValueError("Use a case manifest keyed by question ID for the fixed Atlas state.")
     rows = (data["cases"].items() if "cases" in data
             else ((item["question_id"], item) for item in data["questions"]))
-    questions = {}
+    cases = {}
     for qid, item in rows:
         question = item["question"]
-        if qid in questions or not qid.strip() or not isinstance(question, str) or not question.strip():
+        if qid in cases or not qid.strip() or not isinstance(question, str) or not question.strip():
             raise ValueError("Questions need distinct IDs and nonempty text.")
-        questions[qid] = question
-    if not questions:
+        cases[qid] = item
+    if not cases:
         raise ValueError("No questions in the input file.")
     if question_ids:
-        return {qid: questions[qid] for qid in question_ids}
-    return questions
+        return {qid: cases[qid] for qid in question_ids}
+    return cases
 
 
 def build_workflows(reader, writer, embedder, client, generator, score_passage, reranker) -> dict:
@@ -91,7 +91,13 @@ def main(argv=None) -> int:
     if not os.environ.get("OPENAI_API_KEY", "").strip():
         parser.error("Set OPENAI_API_KEY or load .env with uv --env-file.")
     try:
-        questions = read_questions(args.questions, args.question_id)
+        cases = read_question_cases(args.questions, args.question_id)
+        questions = {qid: case["question"] for qid, case in cases.items()}
+        labels = {qid: {"group": case["group"], "expected_abstention": case["expected_abstention"]}
+                  for qid, case in cases.items() if "expected_abstention" in case}
+        if labels and (labels.keys() != questions.keys()
+                       or any(type(label["expected_abstention"]) is not bool for label in labels.values())):
+            raise ValueError("A labeled batch requires a Boolean expected_abstention for every question.")
         settings = load_settings(ROOT / "configs/pilot.toml")
         if settings.embedding is None or settings.generator is None or settings.generator.model_id != "gpt-6-luna":
             raise ValueError("Evaluation requires the pilot embedding settings and the priced gpt-6-luna model.")
@@ -122,7 +128,8 @@ def main(argv=None) -> int:
         metadata = {
             "prices": PRICES, "pricing_sources": PRICING_SOURCES, "prices_checked_on": "2026-12-11",
             "model_setup_seconds": perf_counter() - started, "timing": "Models loaded once before all timed attempts.",
-            "questions_sha256": file_sha256(args.questions), "document_dataset_sha256": file_sha256(DOCUMENT_DATASET),
+            "questions_path": str(args.questions), "questions_sha256": file_sha256(args.questions),
+            "document_dataset_sha256": file_sha256(DOCUMENT_DATASET),
             "git_head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
             "git_dirty": bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True)),
             "libraries": {name: version(name) for name in (
@@ -134,7 +141,8 @@ def main(argv=None) -> int:
             )},
         }
         run_id = datetime.now(timezone.utc).strftime("evaluation-%Y%m%dT%H%M%S%fZ")
-        output = run_batch(writer, questions, workflows, ROOT / "outputs/evaluation" / run_id, metadata)
+        output = run_batch(writer, questions, workflows, ROOT / "outputs/evaluation" / run_id, metadata,
+                           case_labels=labels)
     print(output)
     return 0
 

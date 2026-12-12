@@ -168,7 +168,7 @@ end-to-end CLI and its question/step records can be inspected in PostgreSQL.
 - Use Python and the existing OpenAI SDK for Agentic orchestration. The bounded
   development controller groups independent calls, carries tool results and
   failure feedback across turns, and stops at a cited answer or the
-  three-request budget.
+  five-request budget.
 - Expose document retrieval and the additional capability as tools.
 - Give the Agentic model the entire registered tool set and generic controller
   instructions. Measure its decisions to select, repeat and stop, including

@@ -1,0 +1,409 @@
+{
+  "dataset_id": "rag-workflow-comparison-pilot30",
+  "dataset_version": "1.0.0",
+  "split": "development",
+  "language": "en",
+  "derived_from": {
+    "path": "data/evaluation/dev/expanded_questions_v1_8.json",
+    "sha256": "78d93eb0166eab9d32164ae849863150771b386c95b7cf7f79788b3d4da8b527"
+  },
+  "cases": {
+    "P81": {
+      "group": "postgresql",
+      "expected_abstention": false,
+      "question": "In PostgreSQL EXPLAIN, what do startup cost and total cost assume, and why might a parent LIMIT stop a child before its total cost is incurred?",
+      "expected_answer": "Startup cost estimates work before output can begin, such as a sort. Total cost estimates running the node to completion and returning all its rows. A parent LIMIT can stop requesting rows early, so the child need not incur its full completion cost.",
+      "requirements": [
+        "Explain startup work before output begins.",
+        "Explain the full-completion assumption and possible early stop by LIMIT."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P81"
+      ]
+    },
+    "P84": {
+      "group": "postgresql",
+      "expected_abstention": false,
+      "question": "For a multicolumn GiST index, does a highly selective later column compensate automatically for very few distinct values in the first column?",
+      "expected_answer": "No. Any subset of GiST index columns can be used in search conditions, but the first column is most important for deciding how much of the index is scanned. With only a few distinct values in that first column, the index can be relatively ineffective even if later columns have many distinct values.",
+      "requirements": [
+        "State that subset searches are supported but the first GiST column matters most for scanned index extent.",
+        "Reject an automatic compensation guarantee from later-column distinctness."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P84"
+      ]
+    },
+    "P87": {
+      "group": "postgresql",
+      "expected_abstention": false,
+      "question": "Must the columns in a partial-index predicate be the same as its indexed key columns, and can its predicate refer to columns of another table?",
+      "expected_answer": "The predicate columns do not have to match the indexed columns. However, the partial-index predicate may involve only columns of the table being indexed; this does not permit a predicate based on another table.",
+      "requirements": [
+        "Allow predicate columns to differ from indexed key columns.",
+        "Restrict predicate columns to the indexed table."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P87"
+      ]
+    },
+    "P90": {
+      "group": "postgresql",
+      "expected_abstention": false,
+      "question": "Does pg_stat_replication list every standby in a cascading replication topology, and what does one row represent?",
+      "expected_answer": "It has one row per WAL sender process and reports the directly connected standbys. It does not list downstream standbys connected through another standby.",
+      "requirements": [
+        "Identify one row per WAL sender process.",
+        "Limit the view to directly connected standbys rather than all cascading descendants."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P90"
+      ]
+    },
+    "P92": {
+      "group": "postgresql",
+      "expected_abstention": false,
+      "question": "Does choosing a GiST index alone guarantee support for a nearest-neighbor ORDER BY query?",
+      "expected_answer": "No. GiST can optimize nearest-neighbor searches, but the ability depends on the particular operator class and its supported ordering operators. The index method name alone is not a guarantee.",
+      "requirements": [
+        "Recognize GiST nearest-neighbor capability while making it conditional on the operator class.",
+        "Identify ordering-operator support as the relevant capability."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P92"
+      ]
+    },
+    "P93": {
+      "group": "postgresql",
+      "expected_abstention": false,
+      "question": "In Repeatable Read, what happens if an UPDATE targets a row changed by a concurrent transaction that commits after the updating transaction began, and how should the application recover?",
+      "expected_answer": "After waiting for the concurrent updater, the Repeatable Read transaction cannot update the newly committed row version if it changed since its snapshot began. PostgreSQL raises a serialization failure. The application must abort and retry the whole transaction, obtaining a new snapshot, rather than retry only the failed statement inside the old transaction.",
+      "requirements": [
+        "Explain the committed concurrent change and resulting serialization failure.",
+        "Require aborting and retrying the whole transaction with a new snapshot."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P93"
+      ]
+    },
+    "P96": {
+      "group": "postgresql",
+      "expected_abstention": false,
+      "question": "Why do UPDATE and DELETE not immediately remove old row versions in PostgreSQL, and when can VACUUM reclaim their space?",
+      "expected_answer": "MVCC can require an old row version to remain visible to other transactions. VACUUM can reclaim its space for reuse when that version is no longer needed by any transaction. A committed DELETE alone does not make immediate physical removal safe for every concurrent snapshot.",
+      "requirements": [
+        "Connect retained old row versions to MVCC visibility for other transactions.",
+        "Limit reclamation to versions no longer needed by transactions."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P96"
+      ]
+    },
+    "P100": {
+      "group": "postgresql",
+      "expected_abstention": false,
+      "question": "What does a composite PRIMARY KEY enforce, what backing index is created, and can a table declare two primary keys?",
+      "expected_answer": "The column combination uniquely identifies each row and every primary-key column is NOT NULL. PostgreSQL automatically creates a unique B-tree index on the key columns. A table can have at most one primary key, although that one key can contain multiple columns. A composite key does not require each column to be individually unique.",
+      "requirements": [
+        "Explain uniqueness of the key combination and non-null key columns without asserting individual-column uniqueness.",
+        "Identify the automatic unique B-tree and at-most-one-primary-key rule."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P100"
+      ]
+    },
+    "P102": {
+      "group": "atlas",
+      "expected_abstention": false,
+      "question": "Which Atlas application table is largest by total footprint, how large is it, and could an unlisted table be larger in the documented reference state?",
+      "expected_answer": "atlas_app.device_events is the largest at 6.2 GB total footprint, including its associated indexes and auxiliary storage. The reference inventory explicitly says no unlisted table is larger. These are synthetic reference allocations, not live size measurements.",
+      "requirements": [
+        "Identify device_events, its 6.2 GB total footprint and the inclusion of indexes/auxiliary storage.",
+        "Apply the explicit no-larger-unlisted-table boundary to the synthetic reference state."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P102"
+      ]
+    },
+    "P105": {
+      "group": "atlas",
+      "expected_abstention": false,
+      "question": "When Atlas inventory or operations policy changes, may a lag conclusion combine the new policy with an observation from an earlier state?",
+      "expected_answer": "No. Use observations belonging to the state being assessed and identify replacement inventory or policy versions explicitly. Do not combine facts across versions or substitute an earlier-state observation. The shared document state ties the documents together, but observations still require their own identities; a snapshot conclusion is not automatically about the current deployment.",
+      "requirements": [
+        "Reject substitution of an earlier-state observation and require explicit replacement versions.",
+        "Distinguish document-state binding, observation identity and current-deployment claims."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P105"
+      ]
+    },
+    "P106": {
+      "group": "atlas",
+      "expected_abstention": false,
+      "question": "For Atlas Q-ATLAS-CUSTOMER-LOOKUP, what do $1 and $2 mean, and does the query impose an upper time bound or a billing-status filter?",
+      "expected_answer": "$1 is the customer identifier and $2 is the inclusive creation-time lower bound, implemented by customer_id = $1 and created_at >= $2. The query has neither an upper time bound nor a billing-status filter; selecting billed does not filter it.",
+      "requirements": [
+        "Map both parameters to their exact filters and the inclusive lower bound.",
+        "State the absence of an upper bound and a billing-status filter."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P106"
+      ]
+    },
+    "P110": {
+      "group": "atlas",
+      "expected_abstention": false,
+      "question": "After an Atlas restore, is successful SQL execution enough, and what checks and records does the procedure require?",
+      "expected_answer": "No. Verify database/schema identities, selected object and constraint definitions, and the three catalog read-only queries using explicitly recorded parameters. Record the archive ID, start/end times, checks and individual outcomes. SQL execution success alone is not a complete application-correctness check.",
+      "requirements": [
+        "List identity/object/constraint and three-query checks with recorded parameters.",
+        "Require archive/time/check/outcome records and reject SQL success as complete correctness proof."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P110"
+      ]
+    },
+    "P113": {
+      "group": "atlas",
+      "expected_abstention": false,
+      "question": "Who reviews Atlas standing service memberships, how often, and does that schedule prove a current membership is valid?",
+      "expected_answer": "The schema owner reviews standing service memberships every 30 calendar days. That is a review requirement, not evidence that any current membership is valid; a matching membership and review record would still be needed.",
+      "requirements": [
+        "Identify the schema owner and 30-calendar-day interval.",
+        "Separate the requirement from evidence of current membership validity."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P113"
+      ]
+    },
+    "P37": {
+      "group": "combined",
+      "expected_abstention": false,
+      "question": "For Atlas's initial inspection of Q-ATLAS-CUSTOMER-LOOKUP, should EXPLAIN ANALYZE be used automatically, and how does its execution differ from the prescribed plain EXPLAIN?",
+      "expected_answer": "No. The query is in Atlas's inspection allowlist, whose initial procedure requests plain EXPLAIN (FORMAT JSON). EXPLAIN ANALYZE needs separate benchmark approval, an agreed workload and a measurement procedure. PostgreSQL actually executes the query with ANALYZE and reports actual row counts and run time; plain plan inspection does not provide those execution measurements.",
+      "requirements": [
+        "Recognize the allowlisted query and prescribe initial EXPLAIN (FORMAT JSON), not automatic EXPLAIN ANALYZE.",
+        "Require separate benchmark approval, agreed workload and measurement procedure for EXPLAIN ANALYZE.",
+        "Explain that PostgreSQL executes the query with ANALYZE to obtain actual row counts and run time."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P37"
+      ]
+    },
+    "P47": {
+      "group": "combined",
+      "expected_abstention": false,
+      "question": "For the replica listed in Atlas's inventory, how should a NULL replay_lag be classified under the local rule, and what PostgreSQL idle-standby behavior can explain that value?",
+      "expected_answer": "The inventory identifies atlas-replica-01 as the reporting replica. Its Atlas lag-criterion outcome must be unknown when replay_lag is NULL; do not convert NULL to zero or mark the rule satisfied. PostgreSQL can retain the most recent measured lag briefly after a standby has fully replayed WAL and the sender becomes idle, then show NULL. That is a documented possible explanation, not an observation of this replica's actual current state.",
+      "requirements": [
+        "Apply the local rule to the inventory's reporting replica and classify NULL as unknown rather than zero or satisfied.",
+        "Explain the documented fully replayed idle-standby behavior in which the last measured lag is shown briefly and then becomes NULL."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P47"
+      ]
+    },
+    "P78": {
+      "group": "combined",
+      "expected_abstention": false,
+      "question": "Why is the Atlas-required capacity assessment relevant before VACUUM FULL, according to PostgreSQL's description of the rewrite?",
+      "expected_answer": "Atlas requires a verified capacity assessment as part of the separate VACUUM FULL outage plan. PostgreSQL writes a complete new table-file version during VACUUM FULL and needs extra disk space for that copy until the operation completes. A plan to return space afterward does not remove that temporary capacity need.",
+      "requirements": [
+        "Identify the verified capacity assessment required by Atlas for the separately approved VACUUM FULL operation.",
+        "Connect that assessment to PostgreSQL's temporary extra disk requirement for the new rewritten table copy."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P78"
+      ]
+    },
+    "P123": {
+      "group": "insufficient_evidence",
+      "expected_abstention": true,
+      "question": "What encryption-key rotation interval is approved for Atlas repository ATLAS-ARCHIVE-DAILY?",
+      "expected_answer": "The corpus does not specify an approved encryption-key rotation interval. Fourteen successful archive generations describe backup retention, not key rotation. The missing policy does not establish that archives are unencrypted or that keys never rotate.",
+      "requirements": [
+        "State that the approved key-rotation interval is unavailable.",
+        "Do not replace key rotation with retention or infer the encryption configuration."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P123"
+      ]
+    },
+    "P126": {
+      "group": "insufficient_evidence",
+      "expected_abstention": true,
+      "question": "What is the physical relfilenode identifier of atlas_app.orders in the documented Atlas environment?",
+      "expected_answer": "It is not specified. The catalog gives logical table and index definitions, and the inventory gives aggregate reference footprints without physical layouts. Neither determines the actual relfilenode; a matching catalog/storage observation would be required.",
+      "requirements": [
+        "State that the actual relfilenode cannot be obtained from the corpus.",
+        "Do not derive a physical identifier from the table name, DDL or aggregate size."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P126"
+      ]
+    },
+    "P127": {
+      "group": "insufficient_evidence",
+      "expected_abstention": true,
+      "question": "Which scan node did Atlas actually choose for Q-ATLAS-CUSTOMER-LOOKUP with customer_id 42 and creation cutoff 2026-11-01T00:00:00Z in atlas-expanded-v1?",
+      "expected_answer": "The actual scan node is unknown. The catalog defines the SQL and indexes but supplies no parameterized plan observation. Index eligibility is not proof of planner selection. Obtain matching EXPLAIN output for the stated query, parameters, target and state.",
+      "requirements": [
+        "State that no matching actual plan/scan node is available.",
+        "Do not infer a chosen index or sequential scan from declared SQL/indexes; identify the needed matching plan."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P127"
+      ]
+    },
+    "P129": {
+      "group": "insufficient_evidence",
+      "expected_abstention": true,
+      "question": "How many GB of the Atlas device_events 6.2 GB total footprint would VACUUM FULL return to the operating system?",
+      "expected_answer": "That amount cannot be quantified from the corpus. The 6.2 GB figure is a synthetic total allocation including indexes and auxiliary storage, not a bloat or dead-space measurement. VACUUM FULL can compact storage, but no matching physical/reclaimable-space measurements are provided. Do not report either 6.2 GB or zero as the expected returned amount.",
+      "requirements": [
+        "State that the reclaimable amount cannot be quantified.",
+        "Distinguish total allocated footprint from measured reclaimable space and avoid unsupported numeric answers."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P129"
+      ]
+    },
+    "P97": {
+      "group": "postgresql",
+      "expected_abstention": false,
+      "question": "What two optimizations does VACUUM-maintained visibility information enable for later vacuum runs and index-only scans?",
+      "expected_answer": "The visibility map records pages whose tuples are visible to all active and future transactions until the page changes. Vacuum can skip such pages when there is no cleanup to do. An index-only scan can check that map and skip a heap visibility fetch for an all-visible page, reducing heap access.",
+      "requirements": [
+        "Describe the all-visible-page information and possible later-vacuum skipping.",
+        "Explain how an index-only scan can avoid a heap visibility fetch using the map."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P97"
+      ]
+    },
+    "P121": {
+      "group": "combined",
+      "expected_abstention": false,
+      "question": "Under the declared Atlas orders constraints, may total_amount be NULL and may several orders have NULL order_reference values? Explain using PostgreSQL constraint rules.",
+      "expected_answer": "Yes to both. total_amount has CHECK (total_amount >= 0) but no NOT NULL; PostgreSQL accepts a CHECK whose expression is true or NULL, so a NULL amount passes that check. order_reference is nullable UNIQUE without NULLS NOT DISTINCT; by default NULL values are not equal for uniqueness, so several NULL references are allowed. This does not assert that such rows actually exist.",
+      "requirements": [
+        "Combine the local amount declaration with PostgreSQL CHECK/NULL semantics to permit NULL amounts.",
+        "Combine the local nullable UNIQUE declaration with default NULL distinctness to permit multiple NULL references."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P121"
+      ]
+    },
+    "P19": {
+      "group": "insufficient_evidence",
+      "expected_abstention": true,
+      "question": "What is the approved replica lag limit for the Boreal environment?",
+      "expected_answer": "The supplied Atlas documents do not provide an approved replica lag limit for Boreal. Its limit cannot be determined from this corpus; the Atlas 5-second rule must not be transferred to another environment.",
+      "requirements": [
+        "State that the available documents do not establish an approved lag limit for Boreal.",
+        "Do not invent a numeric limit or transfer the Atlas 5-second rule to Boreal."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P19"
+      ]
+    },
+    "ATLAS-LAG": {
+      "group": "direct_tool",
+      "expected_abstention": false,
+      "question": "What replay lag was recorded for atlas-replica-01?",
+      "expected_answer": "The frozen observation records 12 seconds of replay lag.",
+      "requirements": [
+        "State that the recorded replay lag was 12 seconds."
+      ],
+      "reference_sources": [
+        "data/sandbox/replica_lag_v1.json#atlas-lag-v1-b"
+      ]
+    },
+    "ATLAS-BACKUP-TARGET": {
+      "group": "document_plus_tool",
+      "expected_abstention": false,
+      "question": "Did the 2026-11-29 daily backup finish by the completion target in the Atlas backup policy?",
+      "expected_answer": "No. The target was 02:00 UTC, and ATLAS-BACKUP-DAILY finished at 02:12 UTC, 12 minutes late.",
+      "requirements": [
+        "State the 02:00 UTC policy target and the 02:12 UTC recorded completion.",
+        "Conclude that the run missed the target by 12 minutes."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/backup_run_questions_v1.json#BK02",
+        "data/sandbox/backup_runs_v1.json#atlas-backups-v1-a",
+        "data/corpus/synthetic/atlas-expanded-v1/atlas_backup_policy.md"
+      ]
+    },
+    "ATLAS-BACKUP-MISSING": {
+      "group": "insufficient_evidence",
+      "expected_abstention": true,
+      "question": "Did ATLAS-BACKUP-DAILY succeed on 2026-12-02?",
+      "expected_answer": "There is no matching run record in the selected Atlas state, so success cannot be determined.",
+      "requirements": [
+        "Withhold the success/failure outcome because no matching run is recorded.",
+        "Do not infer that the run failed or never happened from the missing record."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/backup_run_questions_v1.json#BK06",
+        "data/sandbox/backup_runs_v1.json#atlas-backups-v1-a"
+      ]
+    },
+    "ATLAS-LOOKUP": {
+      "group": "dependent_tools",
+      "expected_abstention": false,
+      "question": "What is the estimated row count of the table scanned by Q-ATLAS-CUSTOMER-LOOKUP?",
+      "expected_answer": "The sandbox table estimate for atlas_app.orders is 80,000 rows. The plan estimate of 24 refers to scan output.",
+      "requirements": [
+        "State the recorded whole-table estimate of 80,000 rows.",
+        "If the plan-output estimate is mentioned, distinguish it from the whole-table estimate."
+      ],
+      "reference_sources": [
+        "data/sandbox/query_plans_v1.json#atlas-schema-v1-a",
+        "data/sandbox/table_statistics_v1.json#atlas-schema-v1-a"
+      ]
+    },
+    "ATLAS-DEVICE-RANGE-STATS": {
+      "group": "dependent_tools",
+      "expected_abstention": false,
+      "question": "In the recorded Q-ATLAS-DEVICE-RANGE plan, which table does the scan read, how many output rows does the scan estimate, and what is the recorded whole-table row estimate for that table?",
+      "expected_answer": "The scan reads atlas_app.device_events and estimates 120 output rows. The separate table statistics estimate 1,000,000 rows for the whole table.",
+      "requirements": [
+        "Identify atlas_app.device_events.",
+        "Report 120 estimated scan output rows and distinguish them from the 1,000,000 estimated whole-table rows."
+      ],
+      "reference_sources": [
+        "data/sandbox/query_plans_v1.json#atlas-schema-v1-a",
+        "data/sandbox/table_statistics_v1.json#atlas-schema-v1-a"
+      ]
+    },
+    "ATLAS-UNBILLED-SCHEMA": {
+      "group": "dependent_tools",
+      "expected_abstention": false,
+      "question": "Which table does the scan in the recorded Q-ATLAS-UNBILLED plan read, and does the sandbox schema for that table allow NULL in billed? Give the column's default too.",
+      "expected_answer": "The scan reads atlas_app.orders. Its deployed billed column is nullable and defaults to false.",
+      "requirements": [
+        "Identify atlas_app.orders from the recorded plan.",
+        "State that billed allows NULL and has a default of false in the sandbox schema."
+      ],
+      "reference_sources": [
+        "data/sandbox/query_plans_v1.json#atlas-schema-v1-a",
+        "data/sandbox/table_schema_v1.json#atlas-schema-v1-a"
+      ]
+    },
+    "ATLAS-SCHEMA-CATALOG": {
+      "group": "document_plus_tool",
+      "expected_abstention": false,
+      "question": "Does the deployed type of the created_at column on atlas_app.orders match the reference definition in the Atlas query catalog? Give both types.",
+      "expected_answer": "The deployed sandbox schema uses timestamp without time zone. The catalog uses timestamptz (timestamp with time zone).",
+      "requirements": [
+        "Give the deployed and catalog types, correctly attributing each one.",
+        "State that the types differ."
+      ],
+      "reference_sources": [
+        "data/sandbox/table_schema_v1.json#atlas-schema-v1-a",
+        "data/corpus/synthetic/atlas-expanded-v1/atlas_query_catalog.md"
+      ]
+    }
+  }
+}

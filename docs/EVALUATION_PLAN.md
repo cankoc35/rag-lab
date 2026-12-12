@@ -603,6 +603,41 @@ change. No result or target percentage is assumed here.
 Include technical insufficient-evidence cases to assess abstention. Greetings
 and casual conversation are outside the evaluation datasets and runtime requirements.
 
+## 30-question workflow development comparison
+
+Run Simple, Enhanced, Agentic (five model calls at most), and Router v2
+against the same [30-question manifest](../data/evaluation/dev/workflow_pilot30_v1.json),
+document index, and frozen Atlas tool states. Keep the original 20 in order
+for paired comparison with the earlier pilot. Ten additions cover PostgreSQL
+and combined document evidence, a direct tool lookup, two document-plus-tool
+comparisons, three dependent tool scenarios, and two insufficient-evidence
+cases. The full batch has 24 answerable and six insufficient-evidence cases.
+Compare the old and new runs on the original 20 IDs, and report the 30-question
+result for the new sample separately. The run remains development evidence.
+
+- **Answer quality:** review each response against the listed requirements.
+  A complete answer or correctly explained abstention earns 1. Partial,
+  unsupported, incorrect or failed responses earn 0. Accept alternative
+  evidence when it supports the same requirements. Report accuracy overall and
+  counts by question group.
+- **Abstention:** the positive class is insufficient evidence. Judge whether the
+  response withholds the requested unknown fact from its text, even if the
+  trace says it answered. Count failed attempts as neither correct answers
+  nor abstentions. Report precision, recall, and F1 using the manifest labels.
+- **Runtime:** report median and nearest-rank p95 end-to-end latency per policy
+  after shared model setup. Report recorded model, retrieval, reranking, and
+  sandbox tool span durations as diagnostics. Span durations describe measured
+  steps and can overlap with the wall-clock timing and Router overhead.
+- **Cost and tool behavior:** report model request counts and distribution,
+  token usage, recorded-price and uncached API estimates, tool calls by name,
+  validation rejections, execution errors, and failed workflow attempts.
+  Report Router selections and its separate model-call time and cost. The
+  routed totals already include the Router.
+
+The six chunk-ranking metrics apply to the separate annotated document
+retrieval comparison. The 30-case batch evaluates answer and routing behavior,
+including cases whose reference evidence comes from sandbox records.
+
 ## Per-run result record
 
 The [offline evaluation replay](COMMANDS.md#replay-a-saved-evaluation) derives

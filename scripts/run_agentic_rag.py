@@ -104,7 +104,8 @@ def run_question(writer, client, generator, question, registry, *, run_id=None, 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--question", required=True, help="One English question about the frozen Atlas sandbox.")
-    parser.add_argument("--call-api", action="store_true", help="Allow up to three paid requests and local trace writes.")
+    parser.add_argument("--call-api", action="store_true",
+                        help=f"Allow up to {agentic.MAX_MODEL_CALLS} paid requests and local trace writes.")
     args = parser.parse_args(argv)
     if not args.call_api:
         parser.error("Pass --call-api to allow hosted requests and trace writes.")

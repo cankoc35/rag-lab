@@ -377,7 +377,9 @@ PYTHONPATH=src uv run --offline --locked --no-project --env-file .env --python 3
   --call-api
 ```
 
-`--call-api` authorizes up to three hosted model requests and local trace writes.
+`--call-api` authorizes up to five hosted model requests for Agentic and local
+trace writes. Agentic has up to four tool decision turns. Its fifth model
+request, if needed, is reserved for the final answer.
 The JSON output includes the answer, trace ID, total elapsed seconds, model
 request count and each model or tool span. Each span reports its elapsed seconds.
 Model spans also include the provider's reported token usage when available.
@@ -1209,6 +1211,44 @@ RAG_EVAL_RUN_DIR='outputs/evaluation/<run-directory>'
 PYTHONPATH=src .venv/bin/python -m rag_workflow_lab.evaluation.runner \
   "$RAG_EVAL_RUN_DIR/comparison.json" --judgments "$RAG_EVAL_RUN_DIR/judgments.json"
 ```
+
+### Run the 30-question development batch in the background
+
+Run from the repository root on macOS with PostgreSQL running. The
+[versioned manifest](../data/evaluation/dev/workflow_pilot30_v1.json) keeps
+the original 20 questions first and adds 10. Simple, Enhanced, Agentic, and
+Router v2 each get all 30 questions (120 workflow attempts). The command
+sends paid API requests and uses the locally cached retrieval models.
+
+```sh
+mkdir -p outputs/evaluation
+log=$(mktemp outputs/evaluation/pilot30-log.XXXXXXXX)
+nohup caffeinate -i bash scripts/run_evaluation_30.sh --call-api >"$log" 2>&1 < /dev/null &
+printf 'PID: %s\nLog: %s\n' "$!" "$log"
+```
+
+Follow progress with `tail -f "$log"`. Press Ctrl+C to stop following the log
+while the batch continues. The final log line prints the path to the
+checkpointed `comparison.json`; `runtime_summary.json` in the same directory
+contains latency (median and p95), trace errors, tool calls and failures,
+model calls, tokens, estimated API cost, and Router choices and overhead.
+
+Review every answer against its manifest requirements and fill the generated
+`judgments.json`. For each attempt, record `full_correctness` as 1 or 0 and
+`abstained` as true or false. A partial answer can correctly withhold the
+requested fact. A failed attempt has score 0 and `abstained: false`. The runner
+uses these separate judgments to report accuracy overall and by question
+group, plus abstention precision, recall, and F1.
+
+```sh
+RAG_EVAL_RUN_DIR='outputs/evaluation/<run-directory>'
+PYTHONPATH=src .venv/bin/python -m rag_workflow_lab.evaluation.runner \
+  "$RAG_EVAL_RUN_DIR/comparison.json" --judgments "$RAG_EVAL_RUN_DIR/judgments.json" \
+  > "$RAG_EVAL_RUN_DIR/summary.json"
+```
+
+Use `--runtime-only` in place of `--judgments PATH` to rebuild the runtime report
+from a completed comparison. See the [scoring protocol](EVALUATION_PLAN.md#30-question-workflow-development-comparison).
 
 ## Replay a saved evaluation
 

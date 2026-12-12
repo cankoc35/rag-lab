@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-12-11. Use [STATUS](STATUS.md) for the current boundary and
+**Updated:** 2026-12-12. Use [STATUS](STATUS.md) for the current boundary and
 [STATUS_HISTORY](STATUS_HISTORY.md) for dated evidence. Scaffolds are not features.
 
 ## Read first
@@ -25,10 +25,23 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
+- **30-question workflow batch ready, 2026-12-12:** the first 20 questions and
+  references are preserved; ten additions broaden document, tool, dependency,
+  and abstention coverage. The [launcher](COMMANDS.md#run-the-30-question-development-batch-in-the-background)
+  runs all four policies and saves a runtime summary. Live execution is
+  pending. Then use the manifest to review 120 answers and replay the quality
+  metrics with the separate judgments.
+
+- **Agentic five-request budget, 2026-12-12:** the direct, batch, and routed
+  Agentic paths use the larger budget. Live rechecks of P47, P102, and P129
+  delivered answers after initial argument errors. P47 and P129 met their
+  full references, and P102 omitted a required footprint detail. Two cases
+  used four calls. [Live results](STATUS.md#agentic-five-request-budget-and-live-recheck--2026-12-12).
+
 - **Agentic tool error feedback, 2026-12-11:** `agentic_controller_v4` returns
   rejected arguments and execution errors to the next decision turn while
   preserving successful results as evidence. All three previously failed
-  first decisions were replayed offline. Next rerun P47, P102, and P129 live.
+  first decisions were replayed offline.
   [Status](STATUS.md#agentic-tool-error-feedback--2026-12-11).
 
 - **20-question batch complete, 2026-12-11:** all 80 checkpoints were matched

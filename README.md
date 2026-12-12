@@ -31,7 +31,7 @@ The [November materials](docs/presentations/2026-11-23/README.md) remain histori
 | Tracing | Applied `0002`; the Router and selected RAG workflow share one trace | Broader reporting |
 | Generation | Simple/Enhanced share versioned citation-label validation; prior live P07/P30/P19 results preserved | Semantic grounding and broader evaluation |
 | Router | `router_v2` is the development default for question-only routing under one trace | Broader quality and cost evaluation |
-| Evaluation | 120 development references, retrieval rescoring, [matched batch capture](docs/COMMANDS.md#run-an-evaluation-batch), offline replay, and a [live P01 check](docs/STATUS.md#live-evaluation-batch-check-p01--2026-12-11) | Broader development comparison, held-out set, and final protocol |
+| Evaluation | 120 development references, retrieval rescoring, a completed [20-question pilot](docs/STATUS.md#completed-20-question-development-batch--2026-12-11), and a [30-question launcher](docs/COMMANDS.md#run-the-30-question-development-batch-in-the-background) | 30-question live run and review, held-out set, and final protocol |
 
 The [tool-enabled Enhanced path](docs/ENHANCED_TOOLS.md) applies **0.95 only to
 documents**. Document search runs once and tool discovery continues even when
@@ -47,7 +47,7 @@ The development defaults are [`tool_selection_v4`](src/rag_workflow_lab/prompts/
 for Enhanced and [`agentic_controller_v4`](src/rag_workflow_lab/prompts/agentic_controller_v4.md)
 for Agentic. Enhanced uses examples to distinguish similar tool outputs. Agentic
 checks evidence coverage before stopping and can recover from tool errors
-within its three-request budget.
+within its five-request budget.
 
 Simple and Enhanced now check completed answers with
 [`citation_labels_v1`](src/rag_workflow_lab/validation.py). Unknown source labels
@@ -243,7 +243,7 @@ See [STATUS](docs/STATUS.md).
 - **Enhanced:** dense + PostgreSQL full-text search, RRF merge/deduplication,
   reranking and the same answer setup. Relevant tools follow fixed Python steps.
 - **Agentic:** the [Python controller](docs/AGENTIC_ARCHITECTURE_OPTIONS.md#bounded-python-controller)
-  exposes the full registered tool set to the model and uses up to three model
+  exposes the full registered tool set to the model and uses up to five model
   requests. It groups independent calls in one turn and uses earlier tool
   results for dependent calls and cited answers. The
   [Atlas runner](docs/COMMANDS.md#agentic-rag) offers all seven tools and prints
