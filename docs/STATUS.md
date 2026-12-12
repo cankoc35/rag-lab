@@ -1,6 +1,6 @@
 # Current status
 
-**Last updated:** 2026-12-11. This is the current implementation boundary.
+**Last updated:** 2026-12-12. This is the current implementation boundary.
 Detailed dated records are in [STATUS_HISTORY.md](STATUS_HISTORY.md);
 plans are in [ROADMAP](ROADMAP.md), decisions in [PROJECT_CONTEXT](PROJECT_CONTEXT.md),
 and code/artifact paths in [HANDOFF](HANDOFF.md).
@@ -12,6 +12,49 @@ artifact caveats and next live-retrieval increment. Its report/runtime-code hash
 checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
+
+## 30-question workflow comparison ready — 2026-12-12
+
+The owner requested a broader development comparison for Simple, Enhanced,
+Agentic, and Router v2. The [manifest](../data/evaluation/dev/workflow_pilot30_v1.json)
+preserves the first 20 question texts and requirements and adds 10 cases,
+including three dependent-tool scenarios and two additional insufficient-evidence
+cases. The [background launcher](COMMANDS.md#run-the-30-question-development-batch-in-the-background)
+will record 120 attempts and write a runtime summary. Correctness and semantic
+abstention are reviewed separately and scored offline.
+
+The pinned document and tool indexes and seven added Atlas tool cases were
+checked against PostgreSQL with read-only calls. The original 20-question
+report replays with the same correctness totals. All 462 unit and 98 integration
+tests passed. Next run the paid batch from the owner terminal and review the
+saved answers under the [scoring protocol](EVALUATION_PLAN.md#30-question-workflow-development-comparison).
+
+## Agentic five-request budget and live recheck — 2026-12-12
+
+The development controller allows five model calls, including up to four
+tool decision turns and a final answer request. The direct, batch, and routed
+Agentic paths use this budget. The Router has its own preceding call.
+
+Rechecked P47, P102, and P129 against the same generator, document index, Atlas
+states, and reference requirements. Each run originally ended on an invalid
+tool argument. In the recheck, all three initial calls were rejected again,
+the controller returned error feedback, and the model switched to document
+search. All three produced a response.
+
+| Case | Previous score | New score | Model calls | Outcome |
+| --- | ---: | ---: | ---: | --- |
+| P47 | 0 | 1 | 4 | Explained the local unknown classification and the idle-standby behavior. |
+| P102 | 0 | 0 | 3 | Identified the largest table and its 6.2 GB footprint, with the index and auxiliary-storage inclusion missing. |
+| P129 | 0 | 1 | 4 | Withheld a reclaimable-space estimate and explained why the total footprint was insufficient. |
+
+The recheck combines `agentic_controller_v4` error feedback with the larger
+budget and does not isolate their effects. Each CLI run includes lazy local
+model loading, while the 20-question pilot preloaded the models. The three
+reports and reproducibility summary are in
+`outputs/evaluation/agentic-five-call-recheck-2026-12-12.9b7eIAZH/`.
+The traces show 11 model calls and an estimated API cost of USD 0.00262884
+using the pilot's saved rates. All 459 unit and 98 PostgreSQL integration
+tests passed. Next broaden the development evaluation with the new limit recorded.
 
 ## Agentic tool error feedback — 2026-12-11
 
@@ -26,7 +69,7 @@ All 459 unit tests and 98 PostgreSQL integration tests passed. An offline
 replay reused the recorded first decisions for P47, P102, and P129 with model
 stubs. Rejected calls produced feedback, document evidence reached the answer
 stage, and all three paths stayed within the budget. The completed 20-question
-pilot used v3. The next check is a matched live v4 rerun of the three failures.
+pilot used v3. The live v4 recheck is recorded above.
 
 ## Completed 20-question development batch — 2026-12-11
 

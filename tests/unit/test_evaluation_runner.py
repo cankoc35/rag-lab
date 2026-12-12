@@ -1,5 +1,6 @@
 """Checks for offline aggregation of completed and incomplete records."""
 
+from hashlib import sha256
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -33,7 +34,8 @@ class EvaluationReplayTests(unittest.TestCase):
         routed = result["summary"]["routed"]
         self.assertEqual((routed["model_requests"], routed["total_tokens"], routed["estimate_usd"]),
                          (2, 48, "0.00000644"))
-        self.assertEqual(result["router_overhead"], {"api_requests": 1, "tokens": 24, "estimate_usd": "0.00000322"})
+        self.assertEqual(result["router_overhead"],
+                         {"api_requests": 1, "tokens": 24, "estimate_usd": "0.00000322", "total_seconds": 0})
 
     def test_missing_usage_leaves_policy_cost_unknown(self):
         self.saved["policies"]["enhanced"]["P01"]["model_calls"].append({"name": "failed_answer", "usage": None})
@@ -57,11 +59,72 @@ class EvaluationReplayTests(unittest.TestCase):
         self.assertEqual(self.saved["policies"]["simple"]["P01"]["full_correctness"], 1)
 
     def test_question_inputs_support_the_existing_dataset_and_case_manifest(self):
-        from scripts.run_evaluation import read_questions
+        from scripts.run_evaluation import read_question_cases
 
         case = {"question": "What does EXPLAIN do?", "expected_answer": "A private reference"}
         with TemporaryDirectory() as directory:
             path = Path(directory) / "questions.json"
             for dataset in ({"cases": {"P01": case}}, {"questions": [{"question_id": "P01", **case}]}):
                 path.write_text(json.dumps(dataset), encoding="utf-8")
-                self.assertEqual(read_questions(path, ["P01"]), {"P01": case["question"]})
+                selected = read_question_cases(path, ["P01"])
+                self.assertEqual(list(selected), ["P01"])
+                self.assertEqual(selected["P01"]["question"], case["question"])
+
+    def test_labeled_batch_reports_semantic_abstention_separately_from_correctness(self):
+        self.saved["questions"]["P01"].update(group="document", expected_abstention=False)
+        self.saved["questions"]["P02"] = {"question": "Is this known?", "group": "missing", "expected_abstention": True}
+        for policy, records in self.saved["policies"].items():
+            records["P02"] = {**records["P01"], "trace_id": f"{policy}-second", "outcome": "answered",
+                              "elapsed_seconds": 8}
+        judgments = {policy: {"P01": {"full_correctness": 0, "abstained": True},
+                              "P02": {"full_correctness": 0, "abstained": True}} for policy in POLICIES}
+        result = replay_comparison(self.saved, judgments)["summary"]["simple"]
+        self.assertEqual(result["complete_answers"], 0)
+        self.assertEqual(result["by_group"]["missing"], {"complete_answers": 0, "questions": 1})
+        self.assertEqual((result["median_seconds"], result["p95_seconds"]), (5, 8))
+        self.assertEqual(result["abstention"]["true_positives"], 1)
+        self.assertEqual(result["abstention"]["false_positives"], 1)
+        self.assertAlmostEqual(result["abstention"]["f1"], 2 / 3)
+        self.saved["policies"]["simple"]["P02"]["status"] = "error"
+        with self.assertRaisesRegex(ValueError, "errors cannot count as abstentions"):
+            replay_comparison(self.saved, judgments)
+        judgments["simple"]["P02"]["abstained"] = False
+        abstention = replay_comparison(self.saved, judgments)["summary"]["simple"]["abstention"]
+        self.assertEqual((abstention["false_negatives"], abstention["f1"]), (1, 0.0))
+
+    def test_runtime_summary_does_not_infer_quality_and_reports_routes_and_failures(self):
+        self.saved["policies"]["routed"]["P01"].update(
+            workflow="agentic", status="error", rejected_tool_calls=2,
+            tools=[{"name": "explain_query", "status": "error", "elapsed_seconds": 0.5}],
+            stage_seconds={"retrieval": 0.25},
+        )
+        result = replay_comparison(self.saved, runtime_only=True)
+        routed = result["summary"]["routed"]
+        self.assertNotIn("complete_answers", routed)
+        self.assertEqual(result["router_routes"], {"agentic": 1})
+        self.assertEqual(routed["model_requests_histogram"], {2: 1})
+        self.assertEqual(routed["failed_attempts"], 1)
+        self.assertEqual(routed["tool_execution_errors"], 1)
+        self.assertEqual(routed["rejected_tool_calls"], 2)
+        self.assertEqual(routed["component_seconds"],
+                         {"retrieval": 0.25, "document_search_tools": 0, "sandbox_tools": 0.5})
+
+    def test_pilot30_preserves_the_original_twenty_questions_and_rubrics(self):
+        root = Path(__file__).resolve().parents[2]
+        launcher = (root / "scripts/run_evaluation_20.sh").read_text()
+        original_ids = launcher.split("questions=(\n")[1].split("\n)")[0]
+        original_ids = [qid for line in original_ids.splitlines() for qid in line.split("#")[0].split()]
+        manifest = json.loads((root / "data/evaluation/dev/workflow_pilot30_v1.json").read_text())
+        cases = manifest["cases"]
+        source = (root / manifest["derived_from"]["path"]).read_bytes()
+        self.assertEqual(sha256(source).hexdigest(), manifest["derived_from"]["sha256"])
+        self.assertEqual(list(cases)[:20], original_ids)
+        self.assertEqual(len(cases), 30)
+        self.assertEqual(len({case["question"] for case in cases.values()}), 30)
+        self.assertEqual(sum(case["expected_abstention"] for case in cases.values()), 6)
+        for row in json.loads(source)["questions"]:
+            if row["question_id"] in original_ids:
+                case = cases[row["question_id"]]
+                self.assertEqual(case["question"], row["question"])
+                self.assertEqual(case["expected_answer"], row["expected_answer"])
+                self.assertEqual(case["requirements"], [item["statement"] for item in row["answer_requirements"]])

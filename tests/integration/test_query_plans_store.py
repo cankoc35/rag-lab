@@ -91,7 +91,7 @@ class QueryPlanStoreTests(unittest.TestCase):
                             usage=None, incomplete_details=None)
             for item in (call, next_call)
         ] + [SimpleNamespace(id="resp_answer", model="gpt-6-luna", status="completed", output_text=answer,
-                             usage=None, incomplete_details=None)]
+                             output=[], usage=None, incomplete_details=None)]
 
         generator = GeneratorSettings("gpt-6-luna")
         final = answer_question(client, generator, question, registry)
@@ -124,10 +124,8 @@ class QueryPlanStoreTests(unittest.TestCase):
             "recorded_at": "2026-12-05T00:00:00Z",
         })
 
-        self.assertNotIn("tools", final_request)
-        prompt = json.loads(final_request["input"])
-        self.assertEqual(prompt["question"], question)
-        self.assertEqual(prompt["sources"], final["sources"])
+        self.assertEqual(final_request["input"][0], {"role": "user", "content": question})
+        self.assertEqual(json.loads(final_request["input"][-1]["output"]), {"label": "S2", **statistics})
         self.assertEqual([source["label"] for source in final["sources"]], ["S1", "S2"])
         self.assertEqual([json.loads(source["text"]) for source in final["sources"]], [observation, statistics])
         self.assertTrue(final["ok"])

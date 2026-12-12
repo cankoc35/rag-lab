@@ -15,6 +15,12 @@ preserves all earlier records and completes the approved target:
 **120 unique development questions, 100 answerable + 20 unanswerable**.
 All topic budgets are met; this is not a held-out thesis set or a quality result.
 
+[workflow_pilot30_v1.json](workflow_pilot30_v1.json) is the 30-question
+workflow comparison manifest. It preserves the original 20 pilot cases and
+adds ten checks covering document evidence, sandbox tools, and abstention.
+Each case records its answer requirements and reference sources for offline
+review. See the [background launcher](../../../docs/COMMANDS.md#run-the-30-question-development-batch-in-the-background).
+
 ## Separate replica-lag cases — 2026-11-29
 
 [replica_lag_questions_v1.json](replica_lag_questions_v1.json) prepares five

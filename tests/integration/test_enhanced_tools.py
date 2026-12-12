@@ -165,7 +165,7 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         plan_call = {"name": "explain_query", "call_id": "plan", "arguments": json.dumps({"query_id": query_id})}
         statistics_call = {"name": "get_table_statistics", "call_id": "stats",
                            "arguments": json.dumps({"table_name": table_name})}
-        names = ("router_decision", "agentic_turn_1", "agentic_turn_2", "answer")
+        names = ("router_decision", "agentic_turn_1", "agentic_turn_2", "agentic_turn_3")
         usages = [{"total_tokens": value} for value in (31, 80, 120, 100)]
         replies = (response('{"workflow":"agentic"}'), response(calls=[plan_call]),
                    response(calls=[statistics_call]), response(answer))
@@ -190,7 +190,7 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
             self.assertEqual({tool["name"] for tool in turn["tools"]}, set(registry))
             self.assertEqual(len(turn["tools"]), 7)
         self.assertEqual(json.loads(second["input"][-1]["output"]), {"label": "S1", **plan})
-        self.assertNotIn("tools", final)
+        self.assertEqual(json.loads(final["input"][-1]["output"]), {"label": "S2", **statistics})
         self.document_search.assert_not_called()
 
         traces = self.writer.execute("SELECT workflow, status, final_answer, configuration FROM traces").fetchall()
@@ -199,12 +199,13 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         self.assertEqual((workflow, status, final_answer), ("routed", "ok", answer))
         self.assertEqual(config["router"]["selected_workflow"], "agentic")
         self.assertEqual(config["controller_prompt_version"], "agentic_controller_v4")
+        self.assertEqual(config["max_model_calls"], 5)
         self.assertEqual(set(config["tools"]), set(registry))
         spans = self.writer.execute("""
             SELECT name, kind, usage FROM spans WHERE trace_id = %s ORDER BY started_at
             """, (result["trace_id"],)).fetchall()
         self.assertEqual([span[0] for span in spans], [
-            "router_decision", "agentic_turn_1", "explain_query", "agentic_turn_2", "get_table_statistics", "answer",
+            "router_decision", "agentic_turn_1", "explain_query", "agentic_turn_2", "get_table_statistics", "agentic_turn_3",
         ])
         self.assertEqual([(name, usage) for name, kind, usage in spans if kind == "llm"],
                          list(zip(names, usages, strict=True)))
@@ -228,23 +229,35 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
               patch("rag_workflow_lab.tracing.retrieve", return_value=self.documents)):
             workflows = build_workflows(self.reader, self.writer, self.embedder, self.client, self.generator,
                                         self.scorer, self.reranker)
-            path = run_batch(self.writer, {"P01": question}, workflows, Path(directory) / "batch", {"prices": PRICES})
+            labels = {"P01": {"group": "direct_tool", "expected_abstention": False}}
+            path = run_batch(self.writer, {"P01": question}, workflows, Path(directory) / "batch",
+                             {"prices": PRICES}, case_labels=labels)
             saved = json.loads(path.read_text(encoding="utf-8"))
             judgments = json.loads(path.with_name("judgments.json").read_text(encoding="utf-8"))
+            runtime = json.loads(path.with_name("runtime_summary.json").read_text(encoding="utf-8"))
 
         self.assertEqual(self.client.responses.create.call_count, 8)
         self.assertEqual(set(saved["policies"]), set(POLICIES))
         self.assertEqual([saved["policies"][policy]["P01"]["workflow"] for policy in POLICIES],
                          ["simple", "enhanced", "agentic", "agentic"])
-        self.assertEqual(judgments, {policy: {"P01": None} for policy in POLICIES})
+        self.assertEqual(judgments, {policy: {"P01": {"full_correctness": None, "abstained": None}}
+                                     for policy in POLICIES})
+        self.assertEqual(saved["questions"]["P01"], {"question": question, **labels["P01"]})
+        self.assertEqual(runtime["router_routes"], {"agentic": 1})
+        self.assertEqual(runtime["router_overhead"]["tokens"], 12)
+        self.assertIn("llm", runtime["summary"]["routed"]["component_seconds"])
+        self.assertNotIn("accuracy", runtime["summary"]["routed"])
         for policy in ("enhanced", "agentic", "routed"):
             record = saved["policies"][policy]["P01"]
             self.assertEqual((record["status"], record["outcome"], record["answer"]), ("ok", "answered", answer))
             self.assertEqual(record["tools"][-1]["output"]["estimated_rows"], 80_000)
             self.assertGreaterEqual(record["tools"][-1]["elapsed_seconds"], 0)
         self.assertEqual(self.writer.execute("SELECT count(*) FROM traces WHERE run_id='batch'").fetchone(), (4,))
-        scored = {policy: {"P01": int(policy != "simple")} for policy in POLICIES}
-        self.assertEqual(replay_comparison(saved, scored)["router_overhead"]["tokens"], 12)
+        scored = {policy: {"P01": {"full_correctness": int(policy != "simple"), "abstained": policy == "simple"}}
+                  for policy in POLICIES}
+        summary = replay_comparison(saved, scored)["summary"]
+        self.assertEqual(summary["simple"]["abstention"]["false_positives"], 1)
+        self.assertEqual(summary["routed"]["accuracy"], 1)
 
     def prepare_source_metadata(self, support_index="fixture-documents"):
         quote = "Job ATLAS-BACKUP-DAILY covers atlas_telemetry."

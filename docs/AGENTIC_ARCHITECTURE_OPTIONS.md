@@ -181,22 +181,23 @@ and checks the completed response with `citation_labels_v1`.
 
 `answer_question()` exposes the caller's full tool registry. Each turn can
 propose up to three calls with already known inputs.
-Python validates the whole batch against the question and earlier evidence
-before execution. It then runs the calls in order and returns the results to
-the model with stable citation labels. A completed answer can finish that
-turn. After two tool selection turns, the third request uses `answer_v1`
-to finish from the evidence already collected.
+Python validates the proposed calls against the question and earlier evidence.
+It runs valid calls in order, labels successful results for citation, and
+returns rejected calls and execution failures as feedback. A completed answer
+can finish a decision turn. After four tool decision turns, the fifth request
+uses `answer_v1` to finish from the evidence already collected.
 
 The independent schema/statistics check used two model requests. The dependent
 plan/statistics check used three because the table was identified by the first
 tool. Both checks used mocked model responses and real read-only Atlas data.
-The three-request budget applies to the development controller. Final study
+The current development controller has a five-request budget. Final study
 limits remain open.
 
 The owner chose full tool visibility for Agentic selection. Model choices to
 call, repeat or finish are part of the behavior being measured. Tool definitions
 give each callable tool's name, description and input schema. The controller
-uses generic `agentic_controller_v3` instructions that check whether the
-evidence covers the requested facts before stopping. The tool-specific Atlas
+uses generic `agentic_controller_v4` instructions that check whether the
+evidence covers the requested facts and guide recovery after tool errors.
+The tool-specific Atlas
 guidance in `agentic_controller_v2` is preserved as a diagnostic. See the
 [live checks](STATUS.md#row-estimate-tool-descriptions-and-agentic-stop-rule-check--2026-12-10).

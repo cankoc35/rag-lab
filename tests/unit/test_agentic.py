@@ -208,7 +208,7 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(bad["call_id"], ungrounded["call_id"])
         self.assertEqual(json.loads(bad["output"])["status"], "error")
         self.assertEqual([item["call_id"] for item in result["tool_results"]], [self.calls[0]["call_id"], "corrected-stats"])
-        self.assertNotIn("tools", final)
+        self.assertEqual(json.loads(final["input"][-1]["output"])["label"], "S2")
         self.registry["get_table_statistics"]["function"].assert_called_once_with(table_name="atlas_app.orders")
 
     def test_oversized_batch_still_stops_before_execution(self):
@@ -221,12 +221,13 @@ class ControllerTests(unittest.TestCase):
 
     def test_exhausted_recovery_with_no_evidence_abstains(self):
         invalid = {**self.calls[0], "arguments": "{}"}
-        self.client.responses.create.side_effect = [model_response(invalid),
-                                                   model_response({**invalid, "call_id": "second-invalid"})]
+        self.client.responses.create.side_effect = [
+            model_response({**invalid, "call_id": f"invalid-{turn}"}) for turn in range(4)
+        ]
         result = answer_question(self.client, self.generator, self.question, self.registry)
         self.assertEqual(result["outcome"], "abstained")
         self.assertEqual(result["sources"], [])
-        self.assertEqual(self.client.responses.create.call_count, 2)
+        self.assertEqual(self.client.responses.create.call_count, 4)
 
     def test_no_tool_and_no_evidence_stops_after_one_call(self):
         self.client.responses.create.return_value = model_response(answer="The recorded tool evidence is unavailable.")
@@ -237,19 +238,18 @@ class ControllerTests(unittest.TestCase):
 
     def test_repeated_valid_calls_run_until_the_answer_budget(self):
         schema_call = self.calls[0]
-        repeat = {**schema_call, "call_id": "call_schema_again"}
+        call_ids = [f"call_schema_{turn}" for turn in range(4)]
         self.client.responses.create.side_effect = [
-            model_response(schema_call), model_response(repeat),
+            *(model_response({**schema_call, "call_id": call_id}) for call_id in call_ids),
             model_response(answer="The recorded schema includes order_id [S1]."),
         ]
 
         result = answer_question(self.client, self.generator, self.question, self.registry)
 
-        self.assertEqual(self.client.responses.create.call_count, 3)
+        self.assertEqual(self.client.responses.create.call_count, 5)
         self.assertNotIn("tools", self.client.responses.create.call_args.kwargs)
-        self.assertEqual([item["call_id"] for item in result["tool_results"]],
-                         [schema_call["call_id"], repeat["call_id"]])
-        self.assertEqual(self.registry["inspect_table_schema"]["function"].call_count, 2)
+        self.assertEqual([item["call_id"] for item in result["tool_results"]], call_ids)
+        self.assertEqual(self.registry["inspect_table_schema"]["function"].call_count, 4)
         self.registry["get_table_statistics"]["function"].assert_not_called()
 
 
