@@ -1,6 +1,6 @@
 # Current status
 
-**Last updated:** 2026-12-12. This is the current implementation boundary.
+**Last updated:** 2026-12-13. This is the current implementation boundary.
 Detailed dated records are in [STATUS_HISTORY.md](STATUS_HISTORY.md);
 plans are in [ROADMAP](ROADMAP.md), decisions in [PROJECT_CONTEXT](PROJECT_CONTEXT.md),
 and code/artifact paths in [HANDOFF](HANDOFF.md).
@@ -13,21 +13,251 @@ checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
 
-## 30-question workflow comparison ready — 2026-12-12
+## Combined 200-question manifest prepared — 2026-12-13
 
-The owner requested a broader development comparison for Simple, Enhanced,
-Agentic, and Router v2. The [manifest](../data/evaluation/dev/workflow_pilot30_v1.json)
-preserves the first 20 question texts and requirements and adds 10 cases,
-including three dependent-tool scenarios and two additional insufficient-evidence
-cases. The [background launcher](COMMANDS.md#run-the-30-question-development-batch-in-the-background)
-will record 120 attempts and write a runtime summary. Correctness and semantic
-abstention are reviewed separately and scored offline.
+The [combined manifest](../data/evaluation/workflow_comparison_200_v1.json)
+keeps the original texts, IDs and reference requirements for all 120
+development and 80 held-out cases, with scoped clarifications in the
+development abstention references. Overall there are 165 answerable cases
+and 35 with insufficient evidence. P29 now distinguishes the recorded
+estimate from an exact row count, and P127 distinguishes the recorded plan
+from the requested parameters. The 20 development abstention labels are
+unchanged after the sandbox review.
 
-The pinned document and tool indexes and seven added Atlas tool cases were
-checked against PostgreSQL with read-only calls. The original 20-question
-report replays with the same correctness totals. All 462 unit and 98 integration
-tests passed. Next run the paid batch from the owner terminal and review the
-saved answers under the [scoring protocol](EVALUATION_PLAN.md#30-question-workflow-development-comparison).
+Read-only PostgreSQL checks confirmed the pinned index, 264 document
+references, 91 tool references, and 30 expected absent tool fields. The
+evaluation runner preserves split labels and replays the aggregate and
+split reports from the same attempts. The [200-question launcher](COMMANDS.md#run-the-200-question-workflow-comparison)
+is ready and was checked without hosted requests. The 800-attempt hosted run
+remains pending. All 465 unit tests and 98 PostgreSQL integration tests
+passed during manifest preparation.
+
+## All 80 new workflow questions prepared — 2026-12-13
+
+The [final batch](../data/evaluation/heldout/workflow_expansion_batch_04.json)
+adds `N061`–`N080` with English reference answers, grading requirements,
+and evidence. Read-only PostgreSQL verification confirmed 16 indexed
+document references, 19 frozen tool references, and seven absent fields
+in this batch. The four batches meet the planned allocation and share
+the same frozen source scope.
+
+The 80 new cases and the 120 existing v1.8 cases contain 200 distinct
+question texts and IDs with reference answers. The combined audit and run
+manifest are recorded above.
+
+## Third 20 new workflow questions prepared — 2026-12-13
+
+The [third batch](../data/evaluation/heldout/workflow_expansion_batch_03.json)
+adds `N041`–`N060` with English answers, grading requirements, and source
+references. It includes a case with two independent statistics lookups and
+cases in which a recorded plan determines subsequent tool arguments.
+Read-only PostgreSQL verification confirmed 17 indexed document references,
+22 frozen tool references, and six absent fields for this batch. All three
+batches load through the evaluation runner's question reader and share the
+same frozen document and tool scope.
+
+This brought the set to 60 prepared additions. The final batch is recorded
+above.
+
+## Second 20 new workflow questions prepared — 2026-12-13
+
+Rechecked [`N001`–`N020`](../data/evaluation/heldout/workflow_expansion_batch_01.json)
+against the indexed documents and frozen Atlas files and tool outputs.
+The [second batch](../data/evaluation/heldout/workflow_expansion_batch_02.json)
+adds `N021`–`N040` with English answers, grading requirements, and evidence
+in the same source scope. Read-only PostgreSQL verification confirmed 16
+document references, 19 tool references, and eight absent fields in the
+second batch. Both batches loaded through the evaluation runner's question
+reader and passed normalized question duplicate checks.
+
+This brought the set to 40 prepared additions. The third batch is recorded
+above.
+
+## First 20 new workflow questions prepared — 2026-12-12
+
+The [first 20 of the planned 80 additions](../data/evaluation/heldout/workflow_expansion_batch_01.json)
+have English reference answers and scoring requirements. The existing v1.8
+questions remain the 120-question development set. The new batch covers
+all six evidence categories, including four dependent-tool cases and four
+insufficient-evidence cases. A read-only PostgreSQL check found all 13
+document references in the pinned index and verified 19 tool references
+and nine absent fields against the frozen records.
+
+The questions are ready for evaluation once the protocol is fixed. The next
+batch is recorded above.
+
+## Router v5 development default — 2026-12-12
+
+The owner selected [`router_v5`](../src/rag_workflow_lab/prompts/router_v5.md)
+after the matched development comparison below. The normal Router entry point
+loads v5 and records the version in the workflow trace. The archived prompt
+comparisons remain reproducible through their version-specific runner options.
+
+The owner confirmed that the existing
+[120 development questions](../data/evaluation/dev/expanded_questions_v1_8.json)
+belong in the broader workflow evaluation. All 120 have retrieval results,
+and 23 appeared in the completed 30-question workflow pilot. Next audit their
+answerability and reference requirements against the frozen document and tool
+state, then prepare the same 120 cases for all four policies with Router v5.
+The owner proposed extending the final workflow comparison to 200 questions.
+The [draft allocation](EVALUATION_PLAN.md#proposed-200-question-final-comparison)
+adds 80 new cases and calls for combined and separate results by question split.
+
+## Router v3 and v5 Enhanced-rule comparison — 2026-12-12
+
+[Router v5](../src/rag_workflow_lab/prompts/router_v5.md) narrows v3's
+Enhanced rule for document-only questions. One direct lookup can justify
+Simple even when the question combines local policy and PostgreSQL behavior.
+The examples and other routing rules are identical. Both versions ran on the
+same [six development questions](../data/evaluation/dev/router_v3_v5_dev_v1.json).
+One reviewer scored the answers, and all 12 attempts matched PostgreSQL traces.
+
+| Prompt | Complete answers | Target routes | Median decision | Median end to end | Est. API cost |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| v3 | 6/6 | 4/6 | 0.61 s | 37.06 s | $0.00327 |
+| v5 | 6/6 | 5/6 | 0.59 s | 18.12 s | $0.00270 |
+
+The only route change was the routine VACUUM policy question. V5 chose Simple
+and answered in 1.43 s; v3 chose Enhanced and answered in 46.17 s. Both
+correctly named the command and the explicit transaction restriction. Both
+selected Enhanced for the initial-inspection question that Simple answered in
+an earlier run. Both also completed the direct recorded lookup and the two
+dependent tool cases. Wall-clock measures also varied among cases with the
+same route.
+
+Comparison artifacts are in
+`outputs/evaluation/evaluation-20261212T203037314432Z/`. The
+[paired command](COMMANDS.md#compare-the-narrower-enhanced-rule-with-router-v3)
+runs the same questions. All 464 unit and 98 PostgreSQL integration tests
+passed.
+
+## Router v2, v3, and v4 live comparison — 2026-12-12
+
+Ran all three versions on the same [six development questions](../data/evaluation/dev/router_v2_v3_v4_dev_v1.json),
+with three previously used questions and three new ones. The runner rotated
+the order, and all 18 answer and decision traces were verified in PostgreSQL.
+One reviewer applied the saved answer requirements.
+
+| Prompt | Complete answers | New cases | Target route matches | Median decision | Median end to end | Est. API cost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| v2 | 4/6 | 3/3 | 5/6 | 0.48 s | 12.84 s | $0.00207 |
+| v3 | 5/6 | 3/3 | 6/6 | 0.52 s | 2.72 s | $0.00186 |
+| v4 | 4/6 | 2/3 | 4/6 | 0.61 s | 1.37 s | $0.00160 |
+
+V4 chose Simple for the Device Range estimates and for the new dated backup
+integrity question. Both answers withheld the requested recorded values. It
+used Agentic successfully on the new plan-to-index lookup. V3 answered both
+dependent cases using Agentic. On the late-backup case all three correctly
+reported that the run missed its deadline and gave the two times. The strict
+rubric also required the explicit 12-minute margin, which only v4 stated.
+Accepting the timestamps and late conclusion alone gives v2, v3, and v4
+scores of 5/6, 6/6, and 4/6.
+
+V4's faster end-to-end median coincided with four Simple routes, including
+the two missed lookup cases. The six-case diagnostic compares prompt versions
+whose wording and use of examples differ. Artifacts are in
+`outputs/evaluation/evaluation-20261212T201920556399Z/`. The
+[comparison command](COMMANDS.md#compare-router-v2-v3-and-v4) can replay the
+same question selection. Next review how the example-free rule handles
+requests for recorded sandbox facts before selecting the study prompt.
+
+## Example-free Router v4 — 2026-12-12
+
+[Router v4](../src/rag_workflow_lab/prompts/router_v4.md) was the development
+default during this check. Its ordered rules route dependent lookups to Agentic, direct tool
+lookups or independent evidence gathering to Enhanced, and single document
+lookups to Simple. The Router classifies the raw question in one request.
+The integration test verifies that the shared trace records v4.
+
+The [three-version development comparison](#router-v2-v3-and-v4-live-comparison--2026-12-12)
+reports route and answer quality for the initial live check.
+
+## Router v2 and v3 live comparison — 2026-12-12
+
+Compared the [Router v3 candidate](../src/rag_workflow_lab/prompts/router_v3.md)
+with v2 on [nine development cases](../data/evaluation/dev/router_v2_v3_dev_v1.json):
+three prior misses and six new cases. Each version received the same raw
+question, then executed its chosen workflow. First execution alternated per
+question. One reviewer scored final answers, and all 18 attempts were
+verified against their database traces.
+
+| Prompt | Complete answers | Prior misses | New cases | Target route matches | Median decision | Median end to end | Est. API cost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| v2 | 6/9 | 1/3 | 5/6 | 6/9 | 0.59 s | 4.20 s | $0.00252 |
+| v3 | 8/9 | 3/3 | 5/6 | 9/9 | 0.69 s | 21.77 s | $0.00503 |
+
+V3 routed P37 to Enhanced and the device-range plan/statistics case to
+Agentic. Both changes recovered a full answer. Agentic answered the latter
+in 2.96 s, compared with 37.07 s for v2's incomplete Enhanced answer.
+Both versions answered the original late-backup question correctly in this
+run. On the new initial-inspection case, both gave a full answer, with
+Simple at 1.34 s for v2 and Enhanced at 38.14 s for v3.
+
+Both missed the new November 28 backup case. The Enhanced tool returned
+01:42 UTC, and the retrieved chunk supplied the 02:00 UTC policy deadline.
+That chunk had the highest reranker score, 0.941223. The 0.95 document gate
+removed it from the final answer context. The required answer
+was that the backup finished 18 minutes early.
+
+The candidate remains available through the
+[paired runner](COMMANDS.md#compare-router-v2-and-v3-on-the-development-cases).
+V2 was the development default for that comparison. All artifacts are in
+`outputs/evaluation/evaluation-20261212T200317843936Z/`. All 464 unit tests
+and 98 PostgreSQL integration tests passed.
+
+## 30-question workflow comparison complete — 2026-12-12
+
+The owner ran the [30-question development manifest](../data/evaluation/dev/workflow_pilot30_v1.json)
+through all four policies. All 120 checkpoints matched their PostgreSQL
+traces, and one reviewer scored the saved answers against the versioned
+[requirements](EVALUATION_PLAN.md#30-question-workflow-development-comparison).
+All attempts completed. Costs are API estimates from recorded token usage.
+Median and p95 exclude shared model setup.
+
+| Policy | Complete | Abstention F1 | Median | p95 | API calls | Est. API cost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Simple | 20/30 | 0.625 | 0.89 s | 2.23 s | 30 | $0.00862 |
+| Enhanced | 26/30 | 0.857 | 53.86 s | 68.91 s | 58 | $0.02237 |
+| Agentic | 29/30 | 1.000 | 53.94 s | 136.88 s | 79 | $0.01854 |
+| Router v2 | 26/30 | 0.857 | 1.63 s | 49.01 s | 74 | $0.01205 |
+
+On the original 20 questions, Simple moved from 16 to 17 complete answers,
+Enhanced stayed at 18, Agentic moved from 16 to 19, and Router v2 moved from
+17 to 18. Agentic completed and fully answered P47, P102, and P129, which
+previously ended on argument rejections. Four Agentic calls were rejected in
+the new batch and all their attempts completed. Agentic used more than three
+model calls on six questions and reached five on P126. The paired comparison
+measures the controller and call-budget changes together; latency and cache
+activity varied between the two runs.
+
+Agentic answered all three dependent-tool cases, versus two for Router v2,
+one for Enhanced, and zero for Simple. Router selected Simple 20 times,
+Enhanced six times, and Agentic four times. Its decision calls cost an
+estimated $0.00118, included in its total. Router sent the late-backup question
+to Simple and the device-range table-statistics question to Enhanced; both
+answers omitted the required runtime value. P105 was incomplete across all
+four policies because each omitted the independent observation identity and
+limits of a current-deployment inference.
+
+Raw checkpoints, the runtime summary, 120 judgments, the scored summary, and
+the paired review are in `outputs/evaluation/evaluation-20261212T183957097517Z/`.
+
+The failure review identified three questions with a complete answer in at
+least one separately run fixed workflow. P37 needs both Atlas policy and
+PostgreSQL behavior; the routed Simple answer received a runtime caveats
+chunk and omitted actual row counts. Enhanced answered both parts.
+`ATLAS-BACKUP-TARGET` asks about a dated run against a policy deadline;
+Enhanced retrieved the policy and called the backup tool. For
+`ATLAS-DEVICE-RANGE-STATS`, both Enhanced traces offered table statistics
+and query plans as candidates, then selected the plan alone. Agentic used
+the returned table identity to call table statistics. For P105, the routed
+prompt contained the missing policy details, and all fixed workflows scored
+zero under the current rubric.
+
+The [Router prompt follow-up](#router-v2-and-v3-live-comparison--2026-12-12)
+tests these route boundaries with six new cases. Review P105's question and
+requirements together before changing the answer prompt or the held-out
+protocol.
 
 ## Agentic five-request budget and live recheck — 2026-12-12
 

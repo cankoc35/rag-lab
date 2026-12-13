@@ -1167,7 +1167,7 @@ file (default `configs/pilot.toml`). Text, status and usage print to stdout.
 ## Run an evaluation batch
 
 Run the same development question through Simple, Enhanced, Agentic, and
-Router v2. The runner uses the pinned expanded document index, tool index, and
+the current Router. The runner uses the pinned expanded document index, tool index, and
 frozen Atlas states. This command sends hosted requests and writes DB traces.
 
 ```sh
@@ -1180,6 +1180,33 @@ Repeat `--question-id` to select more questions. Omitting the option runs every
 question in the supplied file. The runner also accepts a `cases` object keyed by
 question ID for cases that use the same pinned state. Each model receives the
 question text, and reference answers are kept for offline review.
+
+### Run the 200-question workflow comparison
+
+The [combined manifest](../data/evaluation/workflow_comparison_200_v1.json)
+contains 120 development and 80 held-out questions. Run from the repository
+root on macOS with PostgreSQL active. The
+[launcher](../scripts/run_evaluation_200.sh) sends paid API requests for 800
+workflow attempts across Simple, Enhanced, Agentic, and Router v5.
+
+```sh
+mkdir -p outputs/evaluation
+log=$(mktemp outputs/evaluation/workflow200-log.XXXXXXXX)
+nohup caffeinate -i bash scripts/run_evaluation_200.sh --call-api >"$log" 2>&1 < /dev/null &
+printf 'PID %s | Log %s\n' "$!" "$log"
+```
+
+Use `tail -f "$log"` to follow progress. Ctrl+C stops following the log.
+The run continues in the background and stores `comparison.json`,
+`runtime_summary.json`, and `judgments.json` under
+`outputs/evaluation/evaluation-*/`. The final log line gives the exact
+comparison path. For a foreground run, use
+`bash scripts/run_evaluation_200.sh --call-api`.
+
+Review the answers against the combined manifest and replay the saved judgments
+as shown in the [30-question instructions](#run-the-30-question-development-batch-in-the-background).
+The replay's `by_split` section reports runtime and, after grading, answer
+quality for each split independently.
 
 ### Run the 20-question development batch in the background
 
@@ -1217,7 +1244,7 @@ PYTHONPATH=src .venv/bin/python -m rag_workflow_lab.evaluation.runner \
 Run from the repository root on macOS with PostgreSQL running. The
 [versioned manifest](../data/evaluation/dev/workflow_pilot30_v1.json) keeps
 the original 20 questions first and adds 10. Simple, Enhanced, Agentic, and
-Router v2 each get all 30 questions (120 workflow attempts). The command
+the current Router each get all 30 questions (120 workflow attempts). The command
 sends paid API requests and uses the locally cached retrieval models.
 
 ```sh
@@ -1250,11 +1277,59 @@ PYTHONPATH=src .venv/bin/python -m rag_workflow_lab.evaluation.runner \
 Use `--runtime-only` in place of `--judgments PATH` to rebuild the runtime report
 from a completed comparison. See the [scoring protocol](EVALUATION_PLAN.md#30-question-workflow-development-comparison).
 
+### Compare Router v2 and v3 on the development cases
+
+Run the same nine [development cases](../data/evaluation/dev/router_v2_v3_dev_v1.json)
+through both Router versions. Each choice executes its selected workflow and
+gets its own trace. The runner alternates which version goes first and loads
+the local models once. The command makes paid API requests.
+
+```sh
+PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python 3.11 \
+  scripts/run_evaluation.py data/evaluation/dev/router_v2_v3_dev_v1.json --compare-routers --call-api
+```
+
+The runtime report gives target route matches, decision latency and end-to-end
+latency. Review each final answer against the manifest requirements, then use
+the same `--judgments` replay command to add answer correctness. Target routes
+are development expectations and answer correctness accepts other successful
+routes.
+
+### Compare Router v2, v3, and v4
+
+Run the same six [development cases](../data/evaluation/dev/router_v2_v3_v4_dev_v1.json)
+through all three versions. The runner rotates their order so each version
+runs first on two questions and executes the workflow selected by each Router
+decision. This command makes paid API requests.
+
+```sh
+PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python 3.11 \
+  scripts/run_evaluation.py data/evaluation/dev/router_v2_v3_v4_dev_v1.json \
+  --compare-routers v2-v3-v4 --call-api
+```
+
+Review and replay the saved answers with the same `--judgments` command.
+
+### Compare the narrower Enhanced rule with Router v3
+
+Run [six development cases](../data/evaluation/dev/router_v3_v5_dev_v1.json)
+with v3 and the v5 candidate. The two prompts differ in the document-only
+boundary of the Enhanced rule. This command makes paid API requests.
+
+```sh
+PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python 3.11 \
+  scripts/run_evaluation.py data/evaluation/dev/router_v3_v5_dev_v1.json \
+  --compare-routers v3-v5 --call-api
+```
+
+Check route choices and end-to-end timing, then use the same `--judgments`
+replay command to score the saved responses.
+
 ## Replay a saved evaluation
 
-Rebuild the four-policy summary from a local comparison JSON with per-question
+Rebuild a saved summary from a local comparison JSON with per-question
 judgments and per-call usage. The command prints answer counts, timings, tokens,
-estimated API costs, and separate Router usage. It reads local files offline.
+and estimated API costs. It reads local files offline.
 
 ```sh
 PYTHONPATH=src .venv/bin/python -m rag_workflow_lab.evaluation.runner \

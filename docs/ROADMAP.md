@@ -214,11 +214,12 @@ overhead in routed-policy results.
 
 ## 6. Evaluate the adaptive routing hypothesis
 
-The development Router uses `router_v2` and records the decision and usage in
-the same trace as the selected workflow. Its first six-question matched
-comparison preserved the Always Agentic score with lower total latency and
-higher estimated API cost. Repeat and broaden this comparison before freezing
-the protocol.
+The development Router uses `router_v5` and records the decision and usage in
+the same trace as the selected workflow. The matched v3/v5 development run
+supports the owner's choice. Next prepare the held-out question allocation
+and scoring protocol alongside the broader development comparison. Start by
+auditing the existing 120 v1.8 questions for the shared frozen document and
+tool scope, then compare all four policies on them.
 
 Compare always-simple, always-enhanced, always-agentic, and routed policies on
 the same held-out questions. Report answer quality, cost, and latency by

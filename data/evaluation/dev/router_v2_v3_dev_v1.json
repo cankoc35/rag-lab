@@ -1,0 +1,143 @@
+{
+  "dataset_id": "router-v2-v3-dev",
+  "dataset_version": "1.0.0",
+  "split": "development",
+  "known_regressions": [
+    "P37",
+    "ATLAS-BACKUP-TARGET",
+    "ATLAS-DEVICE-RANGE-STATS"
+  ],
+  "cases": {
+    "P37": {
+      "group": "combined",
+      "expected_abstention": false,
+      "question": "For Atlas's initial inspection of Q-ATLAS-CUSTOMER-LOOKUP, should EXPLAIN ANALYZE be used automatically, and how does its execution differ from the prescribed plain EXPLAIN?",
+      "expected_answer": "No. The query is in Atlas's inspection allowlist, whose initial procedure requests plain EXPLAIN (FORMAT JSON). EXPLAIN ANALYZE needs separate benchmark approval, an agreed workload and a measurement procedure. PostgreSQL actually executes the query with ANALYZE and reports actual row counts and run time; plain plan inspection does not provide those execution measurements.",
+      "requirements": [
+        "Recognize the allowlisted query and prescribe initial EXPLAIN (FORMAT JSON), not automatic EXPLAIN ANALYZE.",
+        "Require separate benchmark approval, agreed workload and measurement procedure for EXPLAIN ANALYZE.",
+        "Explain that PostgreSQL executes the query with ANALYZE to obtain actual row counts and run time."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P37"
+      ],
+      "target_workflow": "enhanced"
+    },
+    "ATLAS-BACKUP-TARGET": {
+      "group": "document_plus_tool",
+      "expected_abstention": false,
+      "question": "Did the 2026-11-29 daily backup finish by the completion target in the Atlas backup policy?",
+      "expected_answer": "No. The target was 02:00 UTC, and ATLAS-BACKUP-DAILY finished at 02:12 UTC, 12 minutes late.",
+      "requirements": [
+        "State the 02:00 UTC policy target and the 02:12 UTC recorded completion.",
+        "Conclude that the run missed the target by 12 minutes."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/backup_run_questions_v1.json#BK02",
+        "data/sandbox/backup_runs_v1.json#atlas-backups-v1-a",
+        "data/corpus/synthetic/atlas-expanded-v1/atlas_backup_policy.md"
+      ],
+      "target_workflow": "enhanced"
+    },
+    "ATLAS-DEVICE-RANGE-STATS": {
+      "group": "dependent_tools",
+      "expected_abstention": false,
+      "question": "In the recorded Q-ATLAS-DEVICE-RANGE plan, which table does the scan read, how many output rows does the scan estimate, and what is the recorded whole-table row estimate for that table?",
+      "expected_answer": "The scan reads atlas_app.device_events and estimates 120 output rows. The separate table statistics estimate 1,000,000 rows for the whole table.",
+      "requirements": [
+        "Identify atlas_app.device_events.",
+        "Report 120 estimated scan output rows and distinguish them from the 1,000,000 estimated whole-table rows."
+      ],
+      "reference_sources": [
+        "data/sandbox/query_plans_v1.json#atlas-schema-v1-a",
+        "data/sandbox/table_statistics_v1.json#atlas-schema-v1-a"
+      ],
+      "target_workflow": "agentic"
+    },
+    "R3-BACKUP-POLICY": {
+      "group": "atlas",
+      "expected_abstention": false,
+      "target_workflow": "simple",
+      "question": "What is the Atlas daily backup's same-day completion deadline in UTC?",
+      "expected_answer": "The daily backup's same-day completion target is 02:00 UTC.",
+      "requirements": [
+        "State the 02:00 UTC same-day completion target."
+      ],
+      "reference_sources": [
+        "data/corpus/synthetic/atlas-expanded-v1/atlas_backup_policy.md"
+      ]
+    },
+    "R3-BACKUP-OBSERVED": {
+      "group": "document_plus_tool",
+      "expected_abstention": false,
+      "target_workflow": "enhanced",
+      "question": "Was the 2026-11-28 Atlas daily backup completed by its same-day policy deadline, and what was the margin?",
+      "expected_answer": "Yes. The recorded completion was at 01:42 UTC, 18 minutes before the 02:00 UTC target.",
+      "requirements": [
+        "Give the recorded completion and the policy deadline.",
+        "State that it finished 18 minutes early."
+      ],
+      "reference_sources": [
+        "data/corpus/synthetic/atlas-expanded-v1/atlas_backup_policy.md",
+        "data/sandbox/backup_runs_v1.json#atlas-backups-v1-a"
+      ]
+    },
+    "R3-PLAN-ONLY": {
+      "group": "direct_tool",
+      "expected_abstention": false,
+      "target_workflow": "enhanced",
+      "question": "Which scan node appears under the Sort in the recorded Q-ATLAS-UNBILLED plan?",
+      "expected_answer": "The Sort node is above a sequential scan.",
+      "requirements": [
+        "Identify the sequential scan under Sort."
+      ],
+      "reference_sources": [
+        "data/sandbox/query_plans_v1.json#atlas-schema-v1-a"
+      ]
+    },
+    "R3-PLAN-STATS": {
+      "group": "dependent_tools",
+      "expected_abstention": false,
+      "target_workflow": "agentic",
+      "question": "What are the scan node's output-row estimate and the separate whole-table row estimate for the relation scanned by the recorded Q-ATLAS-UNBILLED plan?",
+      "expected_answer": "The scan of atlas_app.orders estimates 1,800 output rows. The separate table-statistics record estimates 80,000 rows for the whole table.",
+      "requirements": [
+        "State 1,800 estimated scan output rows and 80,000 estimated whole-table rows.",
+        "Attribute each estimate to its proper scope."
+      ],
+      "reference_sources": [
+        "data/sandbox/query_plans_v1.json#atlas-schema-v1-a",
+        "data/sandbox/table_statistics_v1.json#atlas-schema-v1-a"
+      ]
+    },
+    "R3-ENGINE": {
+      "group": "postgresql",
+      "expected_abstention": false,
+      "target_workflow": "simple",
+      "question": "In PostgreSQL, which EXPLAIN option makes the statement actually run, and what row and timing information does it add?",
+      "expected_answer": "ANALYZE runs the statement and adds actual row counts and execution times to the planner's estimates.",
+      "requirements": [
+        "Identify ANALYZE as executing the statement.",
+        "Identify observed row counts and times."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P01"
+      ]
+    },
+    "R3-LOCAL-ENGINE": {
+      "group": "combined",
+      "expected_abstention": false,
+      "target_workflow": "enhanced",
+      "question": "For initial inspection of Atlas Q-ATLAS-UNBILLED, which EXPLAIN form is prescribed, and would that form supply measured row counts and execution times?",
+      "expected_answer": "Atlas requests plain EXPLAIN (FORMAT JSON). It gives an estimated plan without executing the query, so it gives no measured row counts or execution times.",
+      "requirements": [
+        "Identify the initial plain EXPLAIN (FORMAT JSON) requirement.",
+        "Say that the requested form does not measure row counts or execution times."
+      ],
+      "reference_sources": [
+        "data/corpus/synthetic/atlas-expanded-v1/atlas_maintenance_policy.md",
+        "data/evaluation/dev/expanded_questions_v1_8.json#P01"
+      ]
+    }
+  }
+}

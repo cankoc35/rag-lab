@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-12-12. Use [STATUS](STATUS.md) for the current boundary and
+**Updated:** 2026-12-13. Use [STATUS](STATUS.md) for the current boundary and
 [STATUS_HISTORY](STATUS_HISTORY.md) for dated evidence. Scaffolds are not features.
 
 ## Read first
@@ -25,12 +25,51 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
-- **30-question workflow batch ready, 2026-12-12:** the first 20 questions and
-  references are preserved; ten additions broaden document, tool, dependency,
-  and abstention coverage. The [launcher](COMMANDS.md#run-the-30-question-development-batch-in-the-background)
-  runs all four policies and saves a runtime summary. Live execution is
-  pending. Then use the manifest to review 120 answers and replay the quality
-  metrics with the separate judgments.
+- **Combined 200-question manifest prepared, 2026-12-13:** The
+  [manifest](../data/evaluation/workflow_comparison_200_v1.json) preserves
+  all 120 development and 80 held-out questions with common document and
+  tool scope. Use its split labels for offline replay and its case
+  requirements for answer review. The
+  [launcher](COMMANDS.md#run-the-200-question-workflow-comparison) is ready
+  for the pending 800-attempt benchmark. The final judgment procedure and
+  run settings still need confirmation.
+  [Status](STATUS.md#combined-200-question-manifest-prepared--2026-12-13).
+
+- **All 80 new questions prepared, 2026-12-13:** `N001`–`N080` have verified
+  document and tool references, answers, and grading requirements in the
+  same frozen scope. With the existing 120 cases there are 200 distinct
+  question texts and IDs. The combined audit is recorded above.
+  [Status](STATUS.md#all-80-new-workflow-questions-prepared--2026-12-13).
+
+- **Router v5 default, 2026-12-12:** the owner selected v5 after a single edit narrowed the v3 Enhanced
+  rule. Both versions scored 6/6, and v5 avoided one unnecessary Enhanced
+  route. Next audit the existing 120 questions for a matched end-to-end
+  development run. [Evaluation plan](EVALUATION_PLAN.md#full-120-question-development-comparison).
+  [Comparison](STATUS.md#router-v3-and-v5-enhanced-rule-comparison--2026-12-12).
+
+- **Router v2/v3/v4 live comparison, 2026-12-12:** the three versions used
+  the same six questions. Strict full-answer scores were 4/6, 5/6, and
+  4/6. V3 matched all six target routes. V4 misrouted two recorded-fact
+  cases to Simple. [Results](STATUS.md#router-v2-v3-and-v4-live-comparison--2026-12-12).
+
+- **Router v4 development check, 2026-12-12:** the example-free prompt selects Simple,
+  Enhanced, or Agentic based on the required evidence and its dependencies.
+  The updated default and trace are tested locally.
+  [Status](STATUS.md#example-free-router-v4--2026-12-12).
+
+- **Router v3 candidate tested, 2026-12-12:** v3 scored 8/9 against v2's
+  6/9; both scored 5/6 on the new cases. Median end-to-end time rose from
+  4.20 s to 21.77 s. Both missed the new backup case when the document
+  gate excluded the deadline. The v2/v3 benchmark is available through
+  `--compare-routers`. [Results](STATUS.md#router-v2-and-v3-live-comparison--2026-12-12).
+
+- **30-question workflow batch complete, 2026-12-12:** all 120 trace-linked
+  answers were reviewed. Simple scored 20/30, Enhanced 26/30, Agentic 29/30,
+  and Router v2 26/30. On the original 20 questions, Agentic improved from
+  16 to 19 complete answers and its failed attempts fell from three to zero.
+  Review and matched metrics are in
+  `outputs/evaluation/evaluation-20261212T183957097517Z/`.
+  [Results and follow-up](STATUS.md#30-question-workflow-comparison-complete--2026-12-12).
 
 - **Agentic five-request budget, 2026-12-12:** the direct, batch, and routed
   Agentic paths use the larger budget. Live rechecks of P47, P102, and P129

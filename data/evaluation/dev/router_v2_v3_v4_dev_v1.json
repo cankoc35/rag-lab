@@ -1,0 +1,97 @@
+{
+  "dataset_id": "router-v2-v3-v4-dev",
+  "dataset_version": "1.0.0",
+  "split": "development",
+  "reused_question_ids": [
+    "R3-BACKUP-POLICY",
+    "ATLAS-BACKUP-TARGET",
+    "ATLAS-DEVICE-RANGE-STATS"
+  ],
+  "cases": {
+    "R3-BACKUP-POLICY": {
+      "group": "atlas",
+      "expected_abstention": false,
+      "target_workflow": "simple",
+      "question": "What is the Atlas daily backup's same-day completion deadline in UTC?",
+      "expected_answer": "The daily backup's same-day completion target is 02:00 UTC.",
+      "requirements": [
+        "State the 02:00 UTC same-day completion target."
+      ],
+      "reference_sources": [
+        "data/corpus/synthetic/atlas-expanded-v1/atlas_backup_policy.md"
+      ]
+    },
+    "ATLAS-BACKUP-TARGET": {
+      "group": "document_plus_tool",
+      "expected_abstention": false,
+      "question": "Did the 2026-11-29 daily backup finish by the completion target in the Atlas backup policy?",
+      "expected_answer": "No. The target was 02:00 UTC, and ATLAS-BACKUP-DAILY finished at 02:12 UTC, 12 minutes late.",
+      "requirements": [
+        "State the 02:00 UTC policy target and the 02:12 UTC recorded completion.",
+        "Conclude that the run missed the target by 12 minutes."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/backup_run_questions_v1.json#BK02",
+        "data/sandbox/backup_runs_v1.json#atlas-backups-v1-a",
+        "data/corpus/synthetic/atlas-expanded-v1/atlas_backup_policy.md"
+      ],
+      "target_workflow": "enhanced"
+    },
+    "ATLAS-DEVICE-RANGE-STATS": {
+      "group": "dependent_tools",
+      "expected_abstention": false,
+      "question": "In the recorded Q-ATLAS-DEVICE-RANGE plan, which table does the scan read, how many output rows does the scan estimate, and what is the recorded whole-table row estimate for that table?",
+      "expected_answer": "The scan reads atlas_app.device_events and estimates 120 output rows. The separate table statistics estimate 1,000,000 rows for the whole table.",
+      "requirements": [
+        "Identify atlas_app.device_events.",
+        "Report 120 estimated scan output rows and distinguish them from the 1,000,000 estimated whole-table rows."
+      ],
+      "reference_sources": [
+        "data/sandbox/query_plans_v1.json#atlas-schema-v1-a",
+        "data/sandbox/table_statistics_v1.json#atlas-schema-v1-a"
+      ],
+      "target_workflow": "agentic"
+    },
+    "R4-EXPLAIN-UNITS": {
+      "group": "postgresql",
+      "expected_abstention": false,
+      "target_workflow": "simple",
+      "question": "Can I interpret EXPLAIN ANALYZE's planner cost and measured time values as the same unit? Give the units for each.",
+      "expected_answer": "No. Planner costs use arbitrary planner cost units, while actual times are in milliseconds.",
+      "requirements": [
+        "Identify planner cost units as arbitrary.",
+        "Identify measured times as milliseconds."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P31"
+      ]
+    },
+    "R4-BACKUP-INTEGRITY": {
+      "group": "direct_tool",
+      "expected_abstention": false,
+      "target_workflow": "enhanced",
+      "question": "What exit status and integrity-check result were recorded for ATLAS-BACKUP-DAILY on 2026-11-30?",
+      "expected_answer": "The backup returned exit status 0, and its archive integrity check failed.",
+      "requirements": [
+        "State exit status 0 and that the archive integrity check failed."
+      ],
+      "reference_sources": [
+        "data/sandbox/backup_runs_v1.json#atlas-backups-v1-a"
+      ]
+    },
+    "R4-PLAN-UNIQUE-INDEXES": {
+      "group": "dependent_tools",
+      "expected_abstention": false,
+      "target_workflow": "agentic",
+      "question": "Which indexes are marked unique in the frozen sandbox index inventory for the relation scanned by the recorded Q-ATLAS-UNBILLED plan?",
+      "expected_answer": "The plan scans atlas_app.orders. Its recorded unique indexes are orders_order_reference_key and orders_pkey.",
+      "requirements": [
+        "Name orders_order_reference_key and orders_pkey and do not list non-unique indexes as unique."
+      ],
+      "reference_sources": [
+        "data/sandbox/query_plans_v1.json#atlas-schema-v1-a",
+        "data/sandbox/table_indexes_v1.json#atlas-schema-v1-a"
+      ]
+    }
+  }
+}

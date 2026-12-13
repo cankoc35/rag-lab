@@ -10,17 +10,18 @@ from rag_workflow_lab.tracing import finish_trace, generate_with_trace, start_tr
 from rag_workflow_lab.workflows import agentic, enhanced, simple
 
 
-PROMPT_VERSION = "router_v2"
+PROMPT_VERSION = "router_v5"
 WORKFLOWS = ("simple", "enhanced", "agentic")
 
 
-def choose_workflow(client, generator: GeneratorSettings, question: str, *, writer=None, trace_id=None) -> dict:
+def choose_workflow(client, generator: GeneratorSettings, question: str, *, writer=None, trace_id=None,
+                    prompt_version: str = PROMPT_VERSION) -> dict:
     """Return the chosen workflow and the overhead of the routing decision."""
     if not question.strip():
         raise ValueError("The router requires a nonempty question.")
 
     started = perf_counter()
-    instructions = files("rag_workflow_lab").joinpath(f"prompts/{PROMPT_VERSION}.md").read_text(encoding="utf-8")
+    instructions = files("rag_workflow_lab").joinpath(f"prompts/{prompt_version}.md").read_text(encoding="utf-8")
     text_format = {
         "type": "json_schema",
         "name": "workflow_choice",
@@ -44,7 +45,7 @@ def choose_workflow(client, generator: GeneratorSettings, question: str, *, writ
         raise ValueError("The router did not return a supported workflow.")
     return {
         "workflow": choice["workflow"],
-        "prompt_version": PROMPT_VERSION,
+        "prompt_version": prompt_version,
         "model": response["model"],
         "usage": response["usage"],
         "elapsed_seconds": perf_counter() - started,
@@ -53,7 +54,7 @@ def choose_workflow(client, generator: GeneratorSettings, question: str, *, writ
 
 def answer_question(connection, writer, embedder, client, generator: GeneratorSettings, index_id: str,
                     question: str, *, run_id=None, question_id=None, enhanced_options: dict | None = None,
-                    agentic_registry: dict | None = None) -> dict:
+                    agentic_registry: dict | None = None, prompt_version: str = PROMPT_VERSION) -> dict:
     """Run the Router and selected workflow under the same trace.
 
     Enhanced options supply its scorer, reranker settings and any tool state bindings.
@@ -63,9 +64,10 @@ def answer_question(connection, writer, embedder, client, generator: GeneratorSe
         raise ValueError("Tracing requires a separate autocommit writer connection.")
 
     trace_id = start_trace(writer, question, "routed", run_id=run_id, question_id=question_id,
-                           configuration={"router": {"prompt_version": PROMPT_VERSION}})
+                           configuration={"router": {"prompt_version": prompt_version}})
     try:
-        decision = choose_workflow(client, generator, question, writer=writer, trace_id=trace_id)
+        decision = choose_workflow(client, generator, question, writer=writer, trace_id=trace_id,
+                                   prompt_version=prompt_version)
     except Exception as exc:
         finish_trace(writer, trace_id, error={"type": type(exc).__name__, "message": "Router decision failed."})
         raise

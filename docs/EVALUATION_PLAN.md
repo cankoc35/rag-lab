@@ -605,7 +605,7 @@ and casual conversation are outside the evaluation datasets and runtime requirem
 
 ## 30-question workflow development comparison
 
-Run Simple, Enhanced, Agentic (five model calls at most), and Router v2
+Run Simple, Enhanced, Agentic (five model calls at most), and the current Router
 against the same [30-question manifest](../data/evaluation/dev/workflow_pilot30_v1.json),
 document index, and frozen Atlas tool states. Keep the original 20 in order
 for paired comparison with the earlier pilot. Ten additions cover PostgreSQL
@@ -614,6 +614,7 @@ comparisons, three dependent tool scenarios, and two insufficient-evidence
 cases. The full batch has 24 answerable and six insufficient-evidence cases.
 Compare the old and new runs on the original 20 IDs, and report the 30-question
 result for the new sample separately. The run remains development evidence.
+The first completed 30-question run used `router_v2`.
 
 - **Answer quality:** review each response against the listed requirements.
   A complete answer or correctly explained abstention earns 1. Partial,
@@ -637,6 +638,128 @@ result for the new sample separately. The run remains development evidence.
 The six chunk-ranking metrics apply to the separate annotated document
 retrieval comparison. The 30-case batch evaluates answer and routing behavior,
 including cases whose reference evidence comes from sandbox records.
+
+## Router v2 and v3 prompt comparison
+
+The [development manifest](../data/evaluation/dev/router_v2_v3_dev_v1.json)
+combines three previously missed questions with six new contrast cases.
+Measure target-route agreement and final-answer correctness separately, since
+multiple workflows can answer a question completely. Measure decision latency
+and full request latency separately, excluding shared model setup. Both versions
+use the raw question, the same model, the same frozen source states, and the
+same downstream workflows. Alternate which version runs first within a pair.
+These nine answerable cases focus on routing and provide no abstention-positive
+sample.
+
+The [three-version development manifest](../data/evaluation/dev/router_v2_v3_v4_dev_v1.json)
+uses two questions for each routing pattern: single document lookup, an
+independent tool or evidence lookup, and dependent lookups. It includes
+three reused cases and three new questions. Run all three Router versions
+with the same frozen state and rotate their order per question. Record route
+agreement, full answer correctness, decision latency, end-to-end latency,
+and estimated API cost. Score the reused cases and new cases separately
+when interpreting results.
+
+## Narrower Enhanced rule comparison
+
+Compare v3 and v5 on six common development questions with the same models,
+sources, and downstream workflows. V5 changes only the document-only
+boundary of the Enhanced rule. Keep v3's examples for this comparison.
+The [manifest](../data/evaluation/dev/router_v3_v5_dev_v1.json) includes two
+single document lookup cases, one case that needs two distinct document facts,
+one direct recorded-fact lookup, and two dependent tool cases. The
+initial-inspection case targets Simple in this comparison because the earlier
+live Simple answer met all its requirements. Trace and score both prompts
+with alternating order; report selected routes, full answer correctness,
+decision timing, and end-to-end latency. The two new questions are development
+checks.
+
+## Full 120-question development comparison
+
+The owner confirmed that the [existing v1.8 questions](../data/evaluation/dev/expanded_questions_v1_8.json)
+are part of the broader workflow evaluation. The set has 100 answerable and
+20 unanswerable questions under its annotated document scope. All 120 have
+retrieval results. The completed 30-question workflow pilot used 23 of these
+questions and seven supplemental sandbox cases.
+
+First audit the requirements and answerability against the common frozen
+document index and tool states. Record alternate or additional tool evidence
+in a separate workflow reference manifest when the available evidence changes
+what a complete answer can establish. Keep the v1.8 questions and document
+references versioned for the retrieval comparison.
+
+Then compare Simple, Enhanced, Agentic, and Router v5 on the same 120
+questions. Report final-answer correctness, abstention, latency, and estimated
+API cost by workflow and question group. Report specialized tool and dependent
+cases alongside this development comparison. A later held-out set measures
+generalization beyond the development material.
+
+## Proposed 200-question final comparison
+
+The owner proposed adding 80 questions to the existing 120 and reporting
+metrics across all 200. Use the same questions and frozen source states
+for Simple, Enhanced, Agentic, and Router v5, for 800 workflow attempts.
+Compute the combined metrics from the per-question results. Also report
+the existing 120 and the new 80 separately, so the new cases show how the
+workflows generalize. Reserve the new cases for evaluation after fixing
+the prompts and grading rules.
+
+Proposed allocation for the 80 additions:
+
+| Evidence requirement | Questions |
+| --- | ---: |
+| Single document lookup | 10 |
+| Evidence across documents | 10 |
+| Direct sandbox tool lookup | 15 |
+| Document evidence and tool result | 15 |
+| Dependent tool or retrieval steps | 15 |
+| Insufficient evidence in the fixed document and tool scope | 15 |
+
+Write the answer requirements and verify their evidence against the common
+frozen source state before running the workflows.
+
+Prepare the additions in batches of 20. The
+[first batch](../data/evaluation/heldout/workflow_expansion_batch_01.json)
+contains `N001`–`N020`, with three single document, two multi-document,
+four direct tool, three document-plus-tool, four dependent-tool, and four
+insufficient-evidence questions. The
+[second batch](../data/evaluation/heldout/workflow_expansion_batch_02.json)
+contains `N021`–`N040`, with two single document, three multi-document,
+four direct tool, four document-plus-tool, four dependent-tool, and three
+insufficient-evidence questions. The
+[third batch](../data/evaluation/heldout/workflow_expansion_batch_03.json)
+contains `N041`–`N060`, with three single document, two multi-document,
+three direct tool, four document-plus-tool, four dependent-tool, and four
+insufficient-evidence questions. The
+[final batch](../data/evaluation/heldout/workflow_expansion_batch_04.json)
+contains `N061`–`N080`, with two single document, three multi-document,
+four direct tool, four document-plus-tool, three dependent-tool, and four
+insufficient-evidence questions. The four batches meet the full allocation
+and complete the 80 additions.
+
+Each case carries a reference answer and explicit scoring requirements.
+Document evidence points to an indexed snapshot and chunk. Tool evidence
+identifies a call and the fields verified against the frozen state. The
+manifest pins the shared source scope. These annotations are for scoring;
+only the question is passed into the workflow. The batch uses the same
+corpus and sandbox states as development, with new questions reserved for
+the final comparison.
+
+The [combined manifest](../data/evaluation/workflow_comparison_200_v1.json)
+contains all 200 original question texts and IDs. It pins the shared document
+index, the state and fixture checksum for each of the six sandbox tools, and
+the five input manifests by checksum. Each case carries its split and grading
+requirements. The audit retained all 20 development abstention labels. P29 accepts the documented
+planner estimate as additional context while requiring acknowledgment that
+the exact count is unknown. P127 distinguishes a recorded plan for customer
+42017 from the requested plan for customer 42. Negative cases record the gap
+in the combined source scope.
+
+Replay reports overall and per-split correctness, abstention, API usage, cost,
+latency, and Router overhead from the saved attempts. Recompute each split
+from its own attempts, including percentile and F1 calculations. Before the full
+run, confirm the final judgment procedure on saved answers and freeze prompts,
+settings, and reference versions.
 
 ## Per-run result record
 

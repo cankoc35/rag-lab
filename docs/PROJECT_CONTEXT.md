@@ -222,9 +222,26 @@ This is not the MOTIF-RAG evaluation library.
   evidence coverage before stopping within the existing request budget.
   These defaults apply to development runs. The final thesis protocol remains open.
 
-- **2026-12-10, Router development default:** `router_v2` is the active
+- **2026-12-10, Router development default:** `router_v2` became the
   question-only routing prompt after the owner reviewed its six-question live
-  check. The final study prompt and evaluation protocol remain open.
+  check.
+
+- **2026-12-12, Router prompt rules:** the example-free `router_v4` used
+  ordered rules for dependent, independent, and single document lookups.
+  The three-version development comparison found missed recorded facts
+  when v4 chose Simple.
+
+- **2026-12-12, Router development default:** the owner selected `router_v5`
+  after the matched v3/v5 development check. V5 keeps v3's rules for
+  recorded sandbox facts and dependent lookups while allowing Simple for
+  questions a single document lookup can answer completely. The final
+  evaluation protocol remains open.
+
+- **2026-12-12, reuse the 120 development questions:** include the existing
+  v1.8 question set in the broader workflow evaluation. Keep its document
+  references and retrieval results available, and audit answerability with
+  the frozen tools before scoring the end-to-end runs. Supplemental tool
+  scenarios and future held-out questions have their own results.
 
 - **2026-12-11, Enhanced tool failures:** preserve accepted chunks throughout
   tool selection and execution. Keep retrieved-candidate and argument-contract

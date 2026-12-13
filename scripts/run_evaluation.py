@@ -24,7 +24,7 @@ import tomllib
 
 from rag_workflow_lab.config import load_database_settings, load_settings
 from rag_workflow_lab.embeddings import NomicEmbedder, file_sha256
-from rag_workflow_lab.evaluation.runner import run_batch
+from rag_workflow_lab.evaluation.runner import ROUTER_COMPARISONS, run_batch
 from rag_workflow_lab.qwen_reranker import load_reranker, score
 from rag_workflow_lab.store import get_tool_embedding_index
 from rag_workflow_lab.tool_retrieval import validate_tool_index
@@ -84,6 +84,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("questions", type=Path, help="Development questions JSON or a case manifest keyed by question ID.")
     parser.add_argument("--question-id", action="append", help="Select one question. Repeat to select a subset.")
+    parser.add_argument("--compare-routers", nargs="?", const="v2-v3", choices=ROUTER_COMPARISONS,
+                        help="Compare the selected Router prompts on every question (default v2-v3).")
     parser.add_argument("--call-api", action="store_true", help="Allow hosted requests and trace writes.")
     args = parser.parse_args(argv)
     if not args.call_api:
@@ -95,6 +97,11 @@ def main(argv=None) -> int:
         questions = {qid: case["question"] for qid, case in cases.items()}
         labels = {qid: {"group": case["group"], "expected_abstention": case["expected_abstention"]}
                   for qid, case in cases.items() if "expected_abstention" in case}
+        for qid, label in labels.items():
+            if "split" in cases[qid]:
+                label["split"] = cases[qid]["split"]
+            if args.compare_routers:
+                label["target_workflow"] = cases[qid]["target_workflow"]
         if labels and (labels.keys() != questions.keys()
                        or any(type(label["expected_abstention"]) is not bool for label in labels.values())):
             raise ValueError("A labeled batch requires a Boolean expected_abstention for every question.")
@@ -125,6 +132,9 @@ def main(argv=None) -> int:
         model, tokenizer = load_reranker(reranker, model_dir.resolve())
         workflows = build_workflows(reader, writer, embedder, client, settings.generator,
                                     partial(score, model, tokenizer, settings=reranker), reranker)
+        router_prompts = ROUTER_COMPARISONS.get(args.compare_routers, (router.PROMPT_VERSION,))
+        if args.compare_routers:
+            workflows = {name: partial(workflows["routed"], prompt_version=name) for name in router_prompts}
         metadata = {
             "prices": PRICES, "pricing_sources": PRICING_SOURCES, "prices_checked_on": "2026-12-11",
             "model_setup_seconds": perf_counter() - started, "timing": "Models loaded once before all timed attempts.",
@@ -136,7 +146,7 @@ def main(argv=None) -> int:
                 "sentence-transformers", "transformers", "torch", "tokenizers", "psycopg", "openai",
             )},
             "prompt_sha256": {name: file_sha256(ROOT / f"src/rag_workflow_lab/prompts/{name}.md") for name in (
-                router.PROMPT_VERSION, enhanced.SELECTOR_PROMPT_VERSION, enhanced.STATISTICS_ANSWER_PROMPT_VERSION,
+                *router_prompts, enhanced.SELECTOR_PROMPT_VERSION, enhanced.STATISTICS_ANSWER_PROMPT_VERSION,
                 agentic.CONTROLLER_PROMPT_VERSION, agentic.ANSWER_PROMPT_VERSION,
             )},
         }

@@ -209,7 +209,7 @@ class TracingStoreTests(unittest.TestCase):
         self.assertEqual(rows[0][:5], ("routed", "ok", answer, "demo", "atlas-size"))
         configuration = rows[0][5]
         self.assertEqual(configuration["router"]["selected_workflow"], "simple")
-        self.assertEqual(configuration["router"]["prompt_version"], "router_v2")
+        self.assertEqual(configuration["router"]["prompt_version"], "router_v5")
         self.assertGreaterEqual(configuration["router"]["elapsed_seconds"], 0)
         self.assertEqual(configuration["retrieval"]["method"], "dense")
         spans = self.writer.execute("""

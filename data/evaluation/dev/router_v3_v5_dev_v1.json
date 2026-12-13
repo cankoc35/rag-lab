@@ -1,0 +1,94 @@
+{
+  "dataset_id": "router-v3-v5-dev",
+  "dataset_version": "1.0.0",
+  "split": "development",
+  "cases": {
+    "R3-LOCAL-ENGINE": {
+      "group": "combined",
+      "expected_abstention": false,
+      "target_workflow": "simple",
+      "question": "For initial inspection of Atlas Q-ATLAS-UNBILLED, which EXPLAIN form is prescribed, and would that form supply measured row counts and execution times?",
+      "expected_answer": "Atlas requests plain EXPLAIN (FORMAT JSON). It gives an estimated plan without executing the query, so it gives no measured row counts or execution times.",
+      "requirements": [
+        "Identify the initial plain EXPLAIN (FORMAT JSON) requirement.",
+        "Say that the requested form does not measure row counts or execution times."
+      ],
+      "reference_sources": [
+        "data/corpus/synthetic/atlas-expanded-v1/atlas_maintenance_policy.md",
+        "data/evaluation/dev/expanded_questions_v1_8.json#P01"
+      ]
+    },
+    "P37": {
+      "group": "combined",
+      "expected_abstention": false,
+      "question": "For Atlas's initial inspection of Q-ATLAS-CUSTOMER-LOOKUP, should EXPLAIN ANALYZE be used automatically, and how does its execution differ from the prescribed plain EXPLAIN?",
+      "expected_answer": "No. The query is in Atlas's inspection allowlist, whose initial procedure requests plain EXPLAIN (FORMAT JSON). EXPLAIN ANALYZE needs separate benchmark approval, an agreed workload and a measurement procedure. PostgreSQL actually executes the query with ANALYZE and reports actual row counts and run time; plain plan inspection does not provide those execution measurements.",
+      "requirements": [
+        "Recognize the allowlisted query and prescribe initial EXPLAIN (FORMAT JSON), not automatic EXPLAIN ANALYZE.",
+        "Require separate benchmark approval, agreed workload and measurement procedure for EXPLAIN ANALYZE.",
+        "Explain that PostgreSQL executes the query with ANALYZE to obtain actual row counts and run time."
+      ],
+      "reference_sources": [
+        "data/evaluation/dev/expanded_questions_v1_8.json#P37"
+      ],
+      "target_workflow": "enhanced"
+    },
+    "ATLAS-DEVICE-RANGE-STATS": {
+      "group": "dependent_tools",
+      "expected_abstention": false,
+      "question": "In the recorded Q-ATLAS-DEVICE-RANGE plan, which table does the scan read, how many output rows does the scan estimate, and what is the recorded whole-table row estimate for that table?",
+      "expected_answer": "The scan reads atlas_app.device_events and estimates 120 output rows. The separate table statistics estimate 1,000,000 rows for the whole table.",
+      "requirements": [
+        "Identify atlas_app.device_events.",
+        "Report 120 estimated scan output rows and distinguish them from the 1,000,000 estimated whole-table rows."
+      ],
+      "reference_sources": [
+        "data/sandbox/query_plans_v1.json#atlas-schema-v1-a",
+        "data/sandbox/table_statistics_v1.json#atlas-schema-v1-a"
+      ],
+      "target_workflow": "agentic"
+    },
+    "R5-ROUTINE-VACUUM": {
+      "group": "atlas",
+      "target_workflow": "simple",
+      "expected_abstention": false,
+      "question": "Under Atlas maintenance policy, which command is approved when routine cleanup also needs fresh planner statistics, and may it run inside an explicit transaction block?",
+      "expected_answer": "Run VACUUM (ANALYZE) outside an explicit transaction block.",
+      "requirements": [
+        "Identify routine VACUUM (ANALYZE).",
+        "State that it runs outside an explicit transaction block."
+      ],
+      "reference_sources": [
+        "data/corpus/synthetic/atlas-expanded-v1/atlas_maintenance_policy.md"
+      ]
+    },
+    "R4-BACKUP-INTEGRITY": {
+      "group": "direct_tool",
+      "expected_abstention": false,
+      "target_workflow": "enhanced",
+      "question": "What exit status and integrity-check result were recorded for ATLAS-BACKUP-DAILY on 2026-11-30?",
+      "expected_answer": "The backup returned exit status 0, and its archive integrity check failed.",
+      "requirements": [
+        "State exit status 0 and that the archive integrity check failed."
+      ],
+      "reference_sources": [
+        "data/sandbox/backup_runs_v1.json#atlas-backups-v1-a"
+      ]
+    },
+    "R5-PLAN-ORDER-REFERENCE": {
+      "group": "dependent_tools",
+      "target_workflow": "agentic",
+      "expected_abstention": false,
+      "question": "For the table scanned by the recorded Q-ATLAS-UNBILLED plan, what are the sandbox data type and nullability of its order_reference column?",
+      "expected_answer": "The recorded plan scans atlas_app.orders, whose sandbox order_reference column is text and allows NULL.",
+      "requirements": [
+        "Identify the scanned table as atlas_app.orders.",
+        "State that order_reference is text and nullable."
+      ],
+      "reference_sources": [
+        "data/sandbox/query_plans_v1.json#atlas-schema-v1-a",
+        "data/sandbox/table_schema_v1.json#atlas-schema-v1-a"
+      ]
+    }
+  }
+}

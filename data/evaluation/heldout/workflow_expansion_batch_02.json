@@ -1,0 +1,623 @@
+{
+  "dataset_id": "workflow-expansion-heldout",
+  "dataset_version": "1.0.0",
+  "split": "heldout",
+  "status": "prepared",
+  "language": "en",
+  "batch": 2,
+  "document_scope": {
+    "source_state_id": "postgresql18-atlas-expanded-v1-section-blocks-v1",
+    "reference_dataset": "data/evaluation/dev/expanded_questions_v1_8.json",
+    "reference_dataset_sha256": "78d93eb0166eab9d32164ae849863150771b386c95b7cf7f79788b3d4da8b527",
+    "embedding_index_id": "nomic-b2793fdf4ef7869c0589851fb5ee19da961118e251066311e0219f79d534c3d1"
+  },
+  "tool_scope": {
+    "get_replica_lag": {
+      "path": "data/sandbox/replica_lag_v1.json",
+      "state_id": "atlas-lag-v1-b",
+      "sha256": "d635d1cc63b4767299b23283f6bbd43f326211d097d0fe700a3426799756b31e"
+    },
+    "get_backup_run": {
+      "path": "data/sandbox/backup_runs_v1.json",
+      "state_id": "atlas-backups-v1-a",
+      "sha256": "044fce6aa00fd7dc93826575934c21a003a7e77e6a59e0d67b0a0ba52c821724"
+    },
+    "inspect_table_schema": {
+      "path": "data/sandbox/table_schema_v1.json",
+      "state_id": "atlas-schema-v1-a",
+      "sha256": "3f55d3ccf2bd1735587eb00e3d7b44135379fa7abbc5bac9c2c2809fc4c33d11"
+    },
+    "list_table_indexes": {
+      "path": "data/sandbox/table_indexes_v1.json",
+      "state_id": "atlas-schema-v1-a",
+      "sha256": "d4ad485e5f9c42d5d2c47191523e785b4dfaa913eec3c1a0eaf8ed045acac556"
+    },
+    "get_table_statistics": {
+      "path": "data/sandbox/table_statistics_v1.json",
+      "state_id": "atlas-schema-v1-a",
+      "sha256": "74834b5c91058fe8efb8ad64dc616eea45a738ebfc9423dc5226116daf3db9d1"
+    },
+    "explain_query": {
+      "path": "data/sandbox/query_plans_v1.json",
+      "state_id": "atlas-schema-v1-a",
+      "sha256": "558b8b7a59bf2feb3c768e3ec23361d867ca59947c903ebb780cbf7c79f74abf"
+    }
+  },
+  "cases": {
+    "N021": {
+      "group": "single_document",
+      "expected_abstention": false,
+      "question": "In PostgreSQL pg_stat_replication, which sync_state value denotes a standby that could take over when a current synchronous standby fails, and which value denotes a candidate for quorum standbys?",
+      "expected_answer": "potential denotes the currently asynchronous standby that could become synchronous if a current synchronous standby fails. quorum denotes a candidate for quorum standbys.",
+      "requirements": [
+        "Match potential to a possible synchronous replacement.",
+        "Match quorum to a candidate for quorum standbys."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "PG-STATS",
+          "snapshot_id": "PG-STATS-20261105T191715Z-zm7b259y",
+          "chunk_id": "PG-STATS-9599f69d674cf991fbdf32f0a3f471043b4d0baf1daae82def8483da98f91c36",
+          "anchor_text": "potential: This standby server is now asynchronous"
+        }
+      ]
+    },
+    "N022": {
+      "group": "single_document",
+      "expected_abstention": false,
+      "question": "With a two-column PostgreSQL foreign key declared MATCH FULL, what happens when one referencing column is NULL and the other has a value? When do NULLs allow the row to bypass the match?",
+      "expected_answer": "A mix of NULL and non-NULL values fails a MATCH FULL foreign key. The row bypasses the match only when both referencing columns are NULL.",
+      "requirements": [
+        "State that mixed NULL and non-NULL values fail.",
+        "State that both referencing columns must be NULL to skip the match."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "PG-CONSTRAINTS",
+          "snapshot_id": "PG-CONSTRAINTS-20261123T175403Z-5w4qbo7f",
+          "chunk_id": "PG-CONSTRAINTS-46bbd0f436430cfd848e11023cfee933aba5e96f286200ab19a52484fc87bb2b",
+          "anchor_text": "If MATCH FULL is added to the foreign key declaration, a referencing row escapes satisfying the constraint only if all its referencing columns are null"
+        }
+      ]
+    },
+    "N023": {
+      "group": "multi_document",
+      "expected_abstention": false,
+      "question": "Can an analyst using the Atlas atlas_report_reader role create an index on atlas_app.orders during a query investigation? Explain the role's intended access and the policy requirement for index creation.",
+      "expected_answer": "The role has read-only SELECT access on the Atlas reporting replica. It cannot authorize or perform index creation under that role. Index creation requires its own approved DDL change.",
+      "requirements": [
+        "Describe the report reader's read-only SELECT scope on the reporting replica.",
+        "Say this role cannot create the index and that index creation needs separately approved DDL."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "LOCAL-ACCESS",
+          "snapshot_id": "LOCAL-ACCESS-8206771d2a7ea5a3",
+          "chunk_id": "LOCAL-ACCESS-aca14836edf595b850f5ceb79477d8dc821d6b54437efcea08e041ff55ab9c22",
+          "anchor_text": "Reporting replica; read-only sessions, no primary write access"
+        },
+        {
+          "source_id": "LOCAL-MAINTENANCE",
+          "snapshot_id": "LOCAL-MAINTENANCE-913bdddf1eb94c40",
+          "chunk_id": "LOCAL-MAINTENANCE-bf607d115882a971a9e03ab1c1a4a4663dab1479a072bd163fa9e81842b20a82",
+          "anchor_text": "Index creation, deletion and other DDL also require their own approved change"
+        }
+      ]
+    },
+    "N024": {
+      "group": "multi_document",
+      "expected_abstention": false,
+      "question": "The Atlas reference schema declares a UNIQUE constraint on customers.external_code. If the catalog DDL were applied, would an additional manually created unique B-tree index be needed just to enforce that constraint, and why?",
+      "expected_answer": "No. The catalog declares external_code as text NOT NULL UNIQUE. Applying the UNIQUE constraint automatically creates a unique B-tree index on external_code.",
+      "requirements": [
+        "Explain that PostgreSQL automatically creates its supporting unique B-tree, so a separate index is unnecessary for that constraint."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "LOCAL-QUERY-CATALOG",
+          "snapshot_id": "LOCAL-QUERY-CATALOG-5040c4097f291207",
+          "chunk_id": "LOCAL-QUERY-CATALOG-da85646669bf4d6bb93d8581a5f53180002da95a122a20d0567d2d6a1bc7db1b",
+          "anchor_text": "external_code text NOT NULL UNIQUE"
+        },
+        {
+          "source_id": "PG-CONSTRAINTS",
+          "snapshot_id": "PG-CONSTRAINTS-20261123T175403Z-5w4qbo7f",
+          "chunk_id": "PG-CONSTRAINTS-b692d3af07bbf3b2d0e4c5e86eaab90b2dca5bd64328635ee78ff95c1410474a",
+          "anchor_text": "Adding a unique constraint will automatically create a unique B-tree index"
+        }
+      ]
+    },
+    "N025": {
+      "group": "multi_document",
+      "expected_abstention": false,
+      "question": "Atlas maintenance is scheduled for Sunday at 02:00 UTC. The previous Sunday's restore drill succeeded and finished at 05:15 UTC. How old is that result at the planned start, and can the same Sunday's scheduled 03:30 UTC drill instead count as evidence?",
+      "expected_answer": "The previous successful result is 6 days 20 hours 45 minutes old, within the seven-day prerequisite. The same Sunday's 03:30 UTC drill is scheduled after the maintenance start and its schedule supplies no completed result.",
+      "requirements": [
+        "Calculate 6 days 20 hours 45 minutes and say the previous successful drill is within seven days.",
+        "Explain that the 03:30 UTC schedule occurs after the planned start and supplies no success record."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "LOCAL-MAINTENANCE",
+          "snapshot_id": "LOCAL-MAINTENANCE-913bdddf1eb94c40",
+          "chunk_id": "LOCAL-MAINTENANCE-389889a2c650157dd1f20d6b65f4d04671922228569a22fcdc9993c8e10e201b",
+          "anchor_text": "a successful restore-drill record no older than seven days"
+        },
+        {
+          "source_id": "LOCAL-BACKUP",
+          "snapshot_id": "LOCAL-BACKUP-680206816dba1b08",
+          "chunk_id": "LOCAL-BACKUP-680f8c41fcd3444d933ecd577a7726497f40fbd182f70b90eeef24e994ae196b",
+          "anchor_text": "every Sunday at **03:30 UTC**"
+        }
+      ]
+    },
+    "N026": {
+      "group": "direct_tool",
+      "expected_abstention": false,
+      "question": "In the frozen Q-ATLAS-UNBILLED plan, what creation-time lower-bound value is bound to $1, and what billing test appears in the Seq Scan filter?",
+      "expected_answer": "The stored $1 is 2026-11-01T00:00:00, with no time-zone offset recorded. The scan filter includes billed IS NOT TRUE.",
+      "requirements": [
+        "Give the recorded lower bound 2026-11-01 at 00:00.",
+        "Report billed IS NOT TRUE from the scan filter."
+      ],
+      "tool_evidence": [
+        {
+          "tool": "explain_query",
+          "arguments": {
+            "query_id": "Q-ATLAS-UNBILLED"
+          },
+          "expected_fields": {
+            "/parameters/$1": "2026-11-01T00:00:00",
+            "/plan/0/Plan/Plans/0/Filter": "((billed IS NOT TRUE) AND (created_at >= '2026-11-01 00:00:00'::timestamp without time zone))"
+          }
+        }
+      ]
+    },
+    "N027": {
+      "group": "direct_tool",
+      "expected_abstention": false,
+      "question": "What archive size in bytes and SHA-256 checksum does the frozen ATLAS-BACKUP-DAILY record for 2026-11-29 report?",
+      "expected_answer": "It reports 4,300,000,000 bytes and SHA-256 97b30e430579eb86890266ead097c20f28d5abdef115355124fe6f6284a49929.",
+      "requirements": [
+        "Give exactly 4,300,000,000 bytes.",
+        "Give the recorded SHA-256 checksum in full."
+      ],
+      "tool_evidence": [
+        {
+          "tool": "get_backup_run",
+          "arguments": {
+            "job_id": "ATLAS-BACKUP-DAILY",
+            "run_date": "2026-11-29"
+          },
+          "expected_fields": {
+            "/archive_bytes": 4300000000,
+            "/archive_sha256": "97b30e430579eb86890266ead097c20f28d5abdef115355124fe6f6284a49929"
+          }
+        }
+      ]
+    },
+    "N028": {
+      "group": "direct_tool",
+      "expected_abstention": false,
+      "question": "What page estimate and UTC capture timestamp are recorded in the frozen statistics for atlas_app.device_events?",
+      "expected_answer": "The record has 25,000 pages and a capture timestamp of 2026-12-05 00:00:00 UTC.",
+      "requirements": [
+        "Give the 25,000-page estimate.",
+        "Give the recorded capture time of 2026-12-05 00:00 UTC."
+      ],
+      "tool_evidence": [
+        {
+          "tool": "get_table_statistics",
+          "arguments": {
+            "table_name": "atlas_app.device_events"
+          },
+          "expected_fields": {
+            "/pages": 25000,
+            "/recorded_at": "2026-12-05T00:00:00Z"
+          }
+        }
+      ]
+    },
+    "N029": {
+      "group": "direct_tool",
+      "expected_abstention": false,
+      "question": "According to the frozen sandbox schema for atlas_app.devices, which columns are marked non-nullable and what types are recorded for them?",
+      "expected_answer": "Both device_id and customer_id are recorded as bigint and non-nullable.",
+      "requirements": [
+        "Identify device_id and customer_id as non-nullable.",
+        "Give bigint for both columns."
+      ],
+      "tool_evidence": [
+        {
+          "tool": "inspect_table_schema",
+          "arguments": {
+            "table_name": "atlas_app.devices"
+          },
+          "expected_fields": {
+            "/columns/0": {
+              "name": "device_id",
+              "data_type": "bigint",
+              "nullable": false,
+              "default": null
+            },
+            "/columns/1": {
+              "name": "customer_id",
+              "data_type": "bigint",
+              "nullable": false,
+              "default": null
+            }
+          }
+        }
+      ]
+    },
+    "N030": {
+      "group": "document_plus_tool",
+      "expected_abstention": false,
+      "question": "Assume an Atlas order with billed = NULL meets the creation-time filter of the catalog's Q-ATLAS-UNBILLED query. Can it qualify for the query, and is it included in the partial billed index actually recorded for atlas_app.orders?",
+      "expected_answer": "Yes, the catalog uses billed IS NOT TRUE and includes NULL. The frozen partial billed index uses billed = false, which does not include a row with billed = NULL.",
+      "requirements": [
+        "Say the row qualifies for the catalog query under billed IS NOT TRUE.",
+        "Give the recorded index predicate billed = false and explain why it excludes NULL."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "LOCAL-QUERY-CATALOG",
+          "snapshot_id": "LOCAL-QUERY-CATALOG-5040c4097f291207",
+          "chunk_id": "LOCAL-QUERY-CATALOG-114a4a3153984585698d5c9d1ec543111ec8dc933dc5b1c35b3557806ca3206d",
+          "anchor_text": "The queue includes both false and NULL billing states."
+        }
+      ],
+      "tool_evidence": [
+        {
+          "tool": "list_table_indexes",
+          "arguments": {
+            "table_name": "atlas_app.orders"
+          },
+          "expected_fields": {
+            "/indexes/0/name": "idx_atlas_orders_billed_false_created",
+            "/indexes/0/predicate": "billed = false"
+          }
+        }
+      ]
+    },
+    "N031": {
+      "group": "document_plus_tool",
+      "expected_abstention": false,
+      "question": "At a planned Atlas maintenance start of 2026-11-29 02:20 UTC, does that day's ATLAS-BACKUP-DAILY run meet the backup prerequisite? Use its completion time and give its age at that planned start. Assess only the backup prerequisite.",
+      "expected_answer": "Yes. The successful backup completed at 02:12 UTC and passed its integrity check. It is eight minutes old at 02:20 UTC, within the 24-hour limit.",
+      "requirements": [
+        "Give the successful run's 02:12 UTC completion and passed integrity check.",
+        "Calculate eight minutes and say the backup meets the 24-hour prerequisite."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "LOCAL-MAINTENANCE",
+          "snapshot_id": "LOCAL-MAINTENANCE-913bdddf1eb94c40",
+          "chunk_id": "LOCAL-MAINTENANCE-389889a2c650157dd1f20d6b65f4d04671922228569a22fcdc9993c8e10e201b",
+          "anchor_text": "obtain a successful backup record no older than 24 hours with a passed archive-integrity check"
+        }
+      ],
+      "tool_evidence": [
+        {
+          "tool": "get_backup_run",
+          "arguments": {
+            "job_id": "ATLAS-BACKUP-DAILY",
+            "run_date": "2026-11-29"
+          },
+          "expected_fields": {
+            "/status": "succeeded",
+            "/completed_at": "2026-11-29T02:12:00Z",
+            "/integrity_check": "passed"
+          }
+        }
+      ]
+    },
+    "N032": {
+      "group": "document_plus_tool",
+      "expected_abstention": false,
+      "question": "Does the frozen index inventory for atlas_app.devices contain an index on customer_id? Under PostgreSQL's foreign-key rules, does declaring a foreign key automatically create an index on its referencing column?",
+      "expected_answer": "No. The frozen inventory lists devices_pkey on device_id and no index on customer_id. PostgreSQL does not automatically index the referencing columns when a foreign key is declared.",
+      "requirements": [
+        "Say the frozen inventory has no index on customer_id.",
+        "Explain that PostgreSQL does not automatically index the referencing column."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "PG-CONSTRAINTS",
+          "snapshot_id": "PG-CONSTRAINTS-20261123T175403Z-5w4qbo7f",
+          "chunk_id": "PG-CONSTRAINTS-46bbd0f436430cfd848e11023cfee933aba5e96f286200ab19a52484fc87bb2b",
+          "anchor_text": "does not automatically create an index on the referencing columns"
+        }
+      ],
+      "tool_evidence": [
+        {
+          "tool": "list_table_indexes",
+          "arguments": {
+            "table_name": "atlas_app.devices"
+          },
+          "expected_fields": {
+            "/indexes/0/name": "devices_pkey",
+            "/indexes/0/key_columns": [
+              "device_id"
+            ]
+          },
+          "absent_fields": [
+            "/indexes/1"
+          ]
+        }
+      ]
+    },
+    "N033": {
+      "group": "document_plus_tool",
+      "expected_abstention": false,
+      "question": "For the fixed inputs in the recorded Q-ATLAS-DEVICE-RANGE plan, give the upper-bound timestamp. If a matching device event occurred exactly at that timestamp, would it be eligible under the documented time filter?",
+      "expected_answer": "The recorded upper bound is 2026-11-24 00:00:00 UTC. The event would be excluded because the catalog uses recorded_at < $3, so the upper bound is exclusive.",
+      "requirements": [
+        "Give 2026-11-24 at 00:00 UTC as the recorded upper bound.",
+        "Explain that an event at that exact time fails the exclusive upper bound."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "LOCAL-QUERY-CATALOG",
+          "snapshot_id": "LOCAL-QUERY-CATALOG-5040c4097f291207",
+          "chunk_id": "LOCAL-QUERY-CATALOG-4e082f9a60f20fc7994f642d9da86d16dd4118de76a4329e92098ebf6db6751b",
+          "anchor_text": "`$3` is the exclusive end timestamp"
+        }
+      ],
+      "tool_evidence": [
+        {
+          "tool": "explain_query",
+          "arguments": {
+            "query_id": "Q-ATLAS-DEVICE-RANGE"
+          },
+          "expected_fields": {
+            "/parameters/$3": "2026-11-24T00:00:00Z"
+          }
+        }
+      ]
+    },
+    "N034": {
+      "group": "dependent_tools",
+      "expected_abstention": false,
+      "question": "Find the table scanned by the recorded Q-ATLAS-CUSTOMER-LOOKUP plan, then follow its customer_id foreign key. Which table is referenced, and how many pages are recorded in that referenced table's frozen statistics?",
+      "expected_answer": "The plan scans atlas_app.orders. Its customer_id foreign key references atlas_app.customers.customer_id. The frozen statistics for atlas_app.customers record 128 pages.",
+      "requirements": [
+        "Identify the scanned table as atlas_app.orders and the referenced table as atlas_app.customers.",
+        "Give the referenced table's recorded page count of 128."
+      ],
+      "tool_evidence": [
+        {
+          "tool": "explain_query",
+          "arguments": {
+            "query_id": "Q-ATLAS-CUSTOMER-LOOKUP"
+          },
+          "expected_fields": {
+            "/plan/0/Plan/Schema": "atlas_app",
+            "/plan/0/Plan/Relation Name": "orders"
+          }
+        },
+        {
+          "tool": "inspect_table_schema",
+          "arguments": {
+            "table_name": "atlas_app.orders"
+          },
+          "expected_fields": {
+            "/constraints/0/definition": "FOREIGN KEY (customer_id) REFERENCES atlas_app.customers(customer_id)"
+          }
+        },
+        {
+          "tool": "get_table_statistics",
+          "arguments": {
+            "table_name": "atlas_app.customers"
+          },
+          "expected_fields": {
+            "/pages": 128
+          }
+        }
+      ]
+    },
+    "N035": {
+      "group": "dependent_tools",
+      "expected_abstention": false,
+      "question": "Identify the server assigned to reporting reads in the Atlas inventory. For that server, what replay lag and observation ID are recorded in the selected frozen observation?",
+      "expected_answer": "The reporting server is atlas-replica-01. Its matching observation, atlas-lag-v1-b-01, records 12 seconds of replay lag.",
+      "requirements": [
+        "Identify atlas-replica-01 as the reporting server.",
+        "Give 12 seconds and observation ID atlas-lag-v1-b-01."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "LOCAL-INVENTORY",
+          "snapshot_id": "LOCAL-INVENTORY-fe15d4078bde0d46",
+          "chunk_id": "LOCAL-INVENTORY-890413ce6566972eceb72e061625b8a8ad0123f3f7fc1fa84ac17a15cfe28902",
+          "anchor_text": "`atlas-replica-01`, serves reporting reads"
+        }
+      ],
+      "tool_evidence": [
+        {
+          "tool": "get_replica_lag",
+          "arguments": {
+            "replica_id": "atlas-replica-01"
+          },
+          "expected_fields": {
+            "/observation_id": "atlas-lag-v1-b-01",
+            "/replay_lag_seconds": 12
+          }
+        }
+      ]
+    },
+    "N036": {
+      "group": "dependent_tools",
+      "expected_abstention": false,
+      "question": "Which job does the Atlas policy assign to back up atlas_telemetry? For that job's frozen 2026-11-30 record, give the snapshot reference time and reported archive size in bytes.",
+      "expected_answer": "The policy assigns ATLAS-BACKUP-DAILY. Its selected 2026-11-30 run records a snapshot reference time of 01:01 UTC and an archive size of 4,280,000,000 bytes.",
+      "requirements": [
+        "Identify ATLAS-BACKUP-DAILY from the policy.",
+        "Give 2026-11-30 01:01 UTC and 4,280,000,000 bytes from that job's record."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "LOCAL-BACKUP",
+          "snapshot_id": "LOCAL-BACKUP-680206816dba1b08",
+          "chunk_id": "LOCAL-BACKUP-8d97505281ad3d4f493daee186848dbae48b8b394e8bad73fdea02563f2afc0f",
+          "anchor_text": "ATLAS-BACKUP-DAILY` covers database `atlas_telemetry`"
+        }
+      ],
+      "tool_evidence": [
+        {
+          "tool": "get_backup_run",
+          "arguments": {
+            "job_id": "ATLAS-BACKUP-DAILY",
+            "run_date": "2026-11-30"
+          },
+          "expected_fields": {
+            "/snapshot_reference_time": "2026-11-30T01:01:00Z",
+            "/archive_bytes": 4280000000
+          }
+        }
+      ]
+    },
+    "N037": {
+      "group": "dependent_tools",
+      "expected_abstention": false,
+      "question": "Which table does the child Seq Scan in the recorded Q-ATLAS-DEVICE-RANGE plan read? Does that relation have an entry in the selected frozen schema inventory?",
+      "expected_answer": "The Seq Scan reads atlas_app.device_events. The selected schema inventory has no entry for it. That missing entry does not establish that the table is absent from Atlas.",
+      "requirements": [
+        "Identify atlas_app.device_events.",
+        "State that its schema inventory entry is missing without declaring the table absent."
+      ],
+      "tool_evidence": [
+        {
+          "tool": "explain_query",
+          "arguments": {
+            "query_id": "Q-ATLAS-DEVICE-RANGE"
+          },
+          "expected_fields": {
+            "/plan/0/Plan/Plans/0/Node Type": "Seq Scan",
+            "/plan/0/Plan/Plans/0/Schema": "atlas_app",
+            "/plan/0/Plan/Plans/0/Relation Name": "device_events"
+          }
+        },
+        {
+          "tool": "inspect_table_schema",
+          "arguments": {
+            "table_name": "atlas_app.device_events"
+          },
+          "expected_fields": {
+            "/status": "not_found"
+          }
+        }
+      ]
+    },
+    "N038": {
+      "group": "insufficient_evidence",
+      "expected_abstention": true,
+      "question": "What was the peak archive-write throughput in bytes per second during the 2026-11-28 ATLAS-BACKUP-DAILY run?",
+      "expected_answer": "Peak archive-write throughput is unknown. The frozen record has elapsed-run timestamps and a final archive size, but no sampled write rates or other peak-throughput measurement.",
+      "requirements": [
+        "Withhold a numeric peak throughput.",
+        "Explain that total archive bytes and elapsed time cannot determine a peak rate."
+      ],
+      "tool_evidence": [
+        {
+          "tool": "get_backup_run",
+          "arguments": {
+            "job_id": "ATLAS-BACKUP-DAILY",
+            "run_date": "2026-11-28"
+          },
+          "expected_fields": {
+            "/started_at": "2026-11-28T01:00:00Z",
+            "/completed_at": "2026-11-28T01:42:00Z",
+            "/archive_bytes": 4294967296
+          },
+          "absent_fields": [
+            "/peak_write_bytes_per_second",
+            "/write_samples"
+          ]
+        }
+      ],
+      "scope_gap": "The backup state records one aggregate byte count and the run timestamps. The document scope supplies the procedure but no time series or peak-rate observation."
+    },
+    "N039": {
+      "group": "insufficient_evidence",
+      "expected_abstention": true,
+      "question": "What physical bloat percentage was measured for idx_atlas_orders_total_amount in the selected Atlas sandbox?",
+      "expected_answer": "The measured bloat percentage is unknown. The frozen inventory marks the index invalid, which supplies no physical bloat measurement. The orders table's aggregate statistics cannot supply a value for this specific index.",
+      "requirements": [
+        "Say the index's physical bloat percentage is unavailable.",
+        "Do not equate an invalid index flag or whole-table storage figure with measured index bloat."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "LOCAL-INVENTORY",
+          "snapshot_id": "LOCAL-INVENTORY-fe15d4078bde0d46",
+          "chunk_id": "LOCAL-INVENTORY-c8a13c42995072bbd59ccb3f7d078d9492f688fbd45fe5a5b68d5c9e85acbf6c",
+          "anchor_text": "individual index sizes and physical layouts are not specified"
+        }
+      ],
+      "tool_evidence": [
+        {
+          "tool": "list_table_indexes",
+          "arguments": {
+            "table_name": "atlas_app.orders"
+          },
+          "expected_fields": {
+            "/indexes/2/name": "idx_atlas_orders_total_amount",
+            "/indexes/2/valid": false
+          },
+          "absent_fields": [
+            "/indexes/2/bloat_percent",
+            "/indexes/2/size_bytes"
+          ]
+        },
+        {
+          "tool": "get_table_statistics",
+          "arguments": {
+            "table_name": "atlas_app.orders"
+          },
+          "expected_fields": {
+            "/total_bytes": 50331648
+          },
+          "absent_fields": [
+            "/index_bloat_percent"
+          ]
+        }
+      ],
+      "scope_gap": "The frozen index inventory has validity and definition metadata. The table statistics aggregate space and omit per-index physical measurements."
+    },
+    "N040": {
+      "group": "insufficient_evidence",
+      "expected_abstention": true,
+      "question": "What transaction isolation level was actually used to execute Q-ATLAS-DEVICE-RANGE when its recorded plan was captured?",
+      "expected_answer": "The actual isolation level cannot be determined. The stored artifact is an authored plan with no session or execution isolation metadata. Atlas's documented transaction profiles are policy and cannot establish what ran for this plan.",
+      "requirements": [
+        "Withhold an actual isolation level.",
+        "Distinguish Atlas transaction policy from a recorded execution or session setting."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "LOCAL-MAINTENANCE",
+          "snapshot_id": "LOCAL-MAINTENANCE-913bdddf1eb94c40",
+          "chunk_id": "LOCAL-MAINTENANCE-5b82ca46dfff8d68f3b4178f178319b50df6708db656ca99a55d277c2fc69c1b",
+          "anchor_text": "not a claim that every active connection has the stated setting"
+        }
+      ],
+      "tool_evidence": [
+        {
+          "tool": "explain_query",
+          "arguments": {
+            "query_id": "Q-ATLAS-DEVICE-RANGE"
+          },
+          "expected_fields": {
+            "/status": "available"
+          },
+          "absent_fields": [
+            "/isolation_level",
+            "/plan/0/Plan/Actual Total Time"
+          ]
+        }
+      ],
+      "scope_gap": "The runtime scope exposes a synthetic plan and prescribed transaction profiles. It provides no corresponding execution or session isolation record."
+    }
+  }
+}

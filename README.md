@@ -30,8 +30,8 @@ The [November materials](docs/presentations/2026-11-23/README.md) remain histori
 | Evidence checks | 0.95 document gate, direct generation from assembled sources, and citation-label validation | Broader live evaluation |
 | Tracing | Applied `0002`; the Router and selected RAG workflow share one trace | Broader reporting |
 | Generation | Simple/Enhanced share versioned citation-label validation; prior live P07/P30/P19 results preserved | Semantic grounding and broader evaluation |
-| Router | `router_v2` is the development default for question-only routing under one trace | Broader quality and cost evaluation |
-| Evaluation | 120 development references, retrieval rescoring, a completed [20-question pilot](docs/STATUS.md#completed-20-question-development-batch--2026-12-11), and a [30-question launcher](docs/COMMANDS.md#run-the-30-question-development-batch-in-the-background) | 30-question live run and review, held-out set, and final protocol |
+| Router | [`router_v5`](docs/STATUS.md#router-v5-development-default--2026-12-12) routes by evidence dependencies and uses Simple when one document lookup can answer the question | Held-out evaluation and final protocol |
+| Evaluation | [200-question manifest](data/evaluation/workflow_comparison_200_v1.json) with 120 development and 80 held-out cases, plus a completed [30-question pilot](docs/STATUS.md#30-question-workflow-comparison-complete--2026-12-12) | Final judgment review and 200-question run |
 
 The [tool-enabled Enhanced path](docs/ENHANCED_TOOLS.md) applies **0.95 only to
 documents**. Document search runs once and tool discovery continues even when

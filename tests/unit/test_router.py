@@ -1,5 +1,6 @@
 """Verify the router boundary with a stubbed Responses client."""
 
+from importlib.resources import files
 import json
 from types import SimpleNamespace
 import unittest
@@ -24,6 +25,7 @@ class RouterTests(unittest.TestCase):
         )
 
     def test_returns_each_workflow_with_usage_from_one_question_only_request(self):
+        instructions = files("rag_workflow_lab").joinpath("prompts/router_v5.md").read_text(encoding="utf-8")
         for workflow in ("simple", "enhanced", "agentic"):
             with self.subTest(workflow=workflow):
                 self.client.reset_mock()
@@ -31,13 +33,13 @@ class RouterTests(unittest.TestCase):
                 result = choose_workflow(self.client, self.generator, self.question)
 
                 self.assertEqual(result["workflow"], workflow)
-                self.assertEqual(result["prompt_version"], "router_v2")
+                self.assertEqual(result["prompt_version"], "router_v5")
                 self.assertEqual(result["usage"], {"input_tokens": 120, "output_tokens": 7})
                 self.assertGreaterEqual(result["elapsed_seconds"], 0)
                 self.client.responses.create.assert_called_once()
                 request = self.client.responses.create.call_args.kwargs
                 self.assertEqual(request["input"], self.question)
-                self.assertIn("Apply these rules in order", request["instructions"])
+                self.assertEqual(request["instructions"], instructions)
                 self.assertNotIn("tools", request)
                 self.assertEqual(request["text"]["format"]["schema"]["properties"]["workflow"]["enum"],
                                  ["simple", "enhanced", "agentic"])
@@ -48,6 +50,16 @@ class RouterTests(unittest.TestCase):
             with self.subTest(answer=answer, status=status), self.assertRaises(ValueError):
                 self.set_response(answer, status)
                 choose_workflow(self.client, self.generator, self.question)
+
+    def test_candidate_uses_its_own_prompt_with_the_same_question_only_input(self):
+        self.set_response('{"workflow":"enhanced"}')
+        result = choose_workflow(self.client, self.generator, self.question, prompt_version="router_v3")
+        self.assertEqual(result["prompt_version"], "router_v3")
+        self.client.responses.create.assert_called_once()
+        request = self.client.responses.create.call_args.kwargs
+        self.assertIn("must come from an earlier tool result", request["instructions"])
+        self.assertEqual(request["input"], self.question)
+        self.assertNotIn("tools", request)
 
     def test_rejects_blank_question_before_calling_model(self):
         with self.assertRaises(ValueError):

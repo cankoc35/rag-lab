@@ -15,13 +15,28 @@ from rag_workflow_lab.evaluation.records import read_attempt
 
 
 POLICIES = ("simple", "enhanced", "agentic", "routed")
+ROUTER_PAIR = ("router_v2", "router_v3")
+ROUTER_COMPARISONS = {
+    "v2-v3": ROUTER_PAIR,
+    "v2-v3-v4": (*ROUTER_PAIR, "router_v4"),
+    "v3-v5": ("router_v3", "router_v5"),
+}
+
+
+def policy_order(available: dict) -> tuple[str, ...]:
+    for policies in (POLICIES, *ROUTER_COMPARISONS.values()):
+        if available.keys() == set(policies):
+            return policies
+    raise ValueError("Expected all four workflows or a supported set of Router versions.")
 
 
 def run_batch(writer, questions: dict[str, str], workflows: dict, directory: Path, metadata: dict,
               *, case_labels: dict | None = None) -> Path:
-    """Run the four policies for each question and save finalized attempts."""
-    if not questions or set(workflows) != set(POLICIES):
-        raise ValueError("Expected questions and all four workflows.")
+    """Run a matched batch and save each finalized attempt."""
+    policies = policy_order(workflows)
+    router_comparison = policies != POLICIES
+    if not questions:
+        raise ValueError("Expected at least one evaluation question.")
     directory.mkdir(parents=True)
     output = directory / "comparison.json"
     temporary = directory / "comparison.tmp"
@@ -29,7 +44,7 @@ def run_batch(writer, questions: dict[str, str], workflows: dict, directory: Pat
         **metadata, "run_id": directory.name,
         "questions": {qid: {"question": question, **(case_labels or {}).get(qid, {})}
                       for qid, question in questions.items()},
-        "policies": {policy: {} for policy in POLICIES},
+        "policies": {policy: {} for policy in policies},
     }
 
     def checkpoint() -> None:
@@ -38,24 +53,32 @@ def run_batch(writer, questions: dict[str, str], workflows: dict, directory: Pat
 
     checkpoint()
     judgments = {policy: {qid: {"full_correctness": None, "abstained": None} if case_labels else None
-                          for qid in questions} for policy in POLICIES}
+                          for qid in questions} for policy in policies}
     (directory / "judgments.json").write_text(json.dumps(judgments, indent=2) + "\n", encoding="utf-8")
-    for policy in POLICIES:
-        for qid, question in questions.items():
-            print(f"{policy} {qid}", file=sys.stderr, flush=True)
-            started = perf_counter()
-            result = {}
-            error = None
-            try:
-                result = workflows[policy](question, run_id=directory.name, question_id=qid)
-            except Exception as exc:
-                error = exc
-            attempt = read_attempt(writer, directory.name, policy, qid, perf_counter() - started)
-            if attempt is None or attempt["status"] == "running":
-                raise RuntimeError(f"{policy}/{qid} did not finish its trace.") from error
-            attempt["outcome"] = "error" if attempt["status"] == "error" else result.get("outcome", "completed")
-            comparison["policies"][policy][qid] = attempt
-            checkpoint()
+    if router_comparison:
+        order = []
+        for index, qid in enumerate(questions):
+            shift = index % len(policies)
+            order.extend((policy, qid) for policy in policies[shift:] + policies[:shift])
+    else:
+        order = [(policy, qid) for policy in policies for qid in questions]
+    for policy, qid in order:
+        print(f"{policy} {qid}", file=sys.stderr, flush=True)
+        run_id = f"{directory.name}-{policy}" if router_comparison else directory.name
+        started = perf_counter()
+        result = {}
+        error = None
+        try:
+            result = workflows[policy](questions[qid], run_id=run_id, question_id=qid)
+        except Exception as exc:
+            error = exc
+        trace_workflow = "routed" if router_comparison else policy
+        attempt = read_attempt(writer, run_id, trace_workflow, qid, perf_counter() - started)
+        if attempt is None or attempt["status"] == "running":
+            raise RuntimeError(f"{policy}/{qid} did not finish its trace.") from error
+        attempt["outcome"] = "error" if attempt["status"] == "error" else result.get("outcome", "completed")
+        comparison["policies"][policy][qid] = attempt
+        checkpoint()
     if case_labels:
         runtime = replay_comparison(comparison, runtime_only=True)
         (directory / "runtime_summary.json").write_text(json.dumps(runtime, indent=2) + "\n", encoding="utf-8")
@@ -100,10 +123,35 @@ def summarize_quality(questions: dict, records: dict, judgments: dict) -> dict:
 
 def replay_comparison(saved: dict, judgments: dict | None = None, *, runtime_only: bool = False) -> dict:
     """Aggregate per-question judgments and per-call usage with no model access."""
+    report = _replay_comparison(saved, judgments, runtime_only=runtime_only)
+    questions = saved["questions"]
+    if any("split" in row for row in questions.values()):
+        splits = {}
+        for qid, row in questions.items():
+            split = row.get("split")
+            if not isinstance(split, str) or not split.strip():
+                raise ValueError("Every question in a split-aware comparison needs a split label.")
+            splits.setdefault(split, {})[qid] = row
+        report["by_split"] = {}
+        for split, subset in splits.items():
+            policies = {policy: {qid: records[qid] for qid in subset}
+                        for policy, records in saved["policies"].items()}
+            grades = None if judgments is None else {
+                policy: {qid: scores[qid] for qid in subset} for policy, scores in judgments.items()
+            }
+            report["by_split"][split] = _replay_comparison(
+                {**saved, "questions": subset, "policies": policies}, grades, runtime_only=runtime_only
+            )
+    return report
+
+
+def _replay_comparison(saved: dict, judgments: dict | None, *, runtime_only: bool) -> dict:
     questions = saved["questions"]
     policies = saved["policies"]
-    if not questions or set(policies) != set(POLICIES):
-        raise ValueError("Expected a nonempty comparison with all four policies.")
+    ordered_policies = policy_order(policies)
+    router_comparison = ordered_policies != POLICIES
+    if not questions:
+        raise ValueError("Expected at least one evaluation question.")
     if judgments is not None and (judgments.keys() != policies.keys()
                                   or any(scores.keys() != questions.keys() for scores in judgments.values())):
         raise ValueError("Judgments must have the same policy and question IDs as the comparison.")
@@ -114,7 +162,7 @@ def replay_comparison(saved: dict, judgments: dict | None = None, *, runtime_onl
     summary = {}
     router_calls = []
     trace_ids = set()
-    for policy in POLICIES:
+    for policy in ordered_policies:
         records = policies[policy]
         if records.keys() != questions.keys():
             raise ValueError(f"{policy} must have exactly the reference question IDs.")
@@ -157,7 +205,19 @@ def replay_comparison(saved: dict, judgments: dict | None = None, *, runtime_onl
             summary[policy].update(summarize_quality(questions, records, grades))
         if policy == "routed":
             router_calls = [call for call in calls if call["name"] == "router_decision"]
+        if router_comparison:
+            decision_times = [call["elapsed_seconds"] for call in calls
+                              if call["name"] == "router_decision" and call["elapsed_seconds"] is not None]
+            targets = {qid: row["target_workflow"] for qid, row in questions.items() if "target_workflow" in row}
+            summary[policy].update({
+                "router_routes": dict(Counter(record.get("workflow") or "unselected" for record in records.values())),
+                "median_router_seconds": median(decision_times) if decision_times else None,
+                "target_route_matches": sum(records[qid]["workflow"] == target for qid, target in targets.items()),
+                "target_route_questions": len(targets),
+            })
 
+    if router_comparison:
+        return {"summary": summary}
     overhead = summarize_calls(router_calls, prices)
     return {"summary": summary, "router_routes": dict(Counter(
         record.get("workflow") or "unselected" for record in policies["routed"].values()

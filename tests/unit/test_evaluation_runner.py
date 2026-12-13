@@ -5,8 +5,9 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import json
+from unittest.mock import patch
 
-from rag_workflow_lab.evaluation.runner import POLICIES, replay_comparison
+from rag_workflow_lab.evaluation.runner import POLICIES, ROUTER_COMPARISONS, replay_comparison, run_batch
 
 
 class EvaluationReplayTests(unittest.TestCase):
@@ -109,6 +110,24 @@ class EvaluationReplayTests(unittest.TestCase):
         self.assertEqual(routed["component_seconds"],
                          {"retrieval": 0.25, "document_search_tools": 0, "sandbox_tools": 0.5})
 
+    def test_combined_report_recomputes_quality_cost_and_latency_in_each_split(self):
+        self.saved["questions"]["P01"].update(split="development", expected_abstention=False)
+        self.saved["questions"]["N001"] = {"split": "heldout", "expected_abstention": True}
+        for policy, records in self.saved["policies"].items():
+            records["N001"] = {**records["P01"], "trace_id": f"{policy}-heldout",
+                               "elapsed_seconds": 8, "model_calls": []}
+        judgments = {policy: {"P01": {"full_correctness": 0, "abstained": True},
+                              "N001": {"full_correctness": 1, "abstained": True}} for policy in POLICIES}
+        report = replay_comparison(self.saved, judgments)
+        self.assertEqual(report["summary"]["simple"]["accuracy"], 0.5)
+        self.assertAlmostEqual(report["summary"]["simple"]["abstention"]["f1"], 2 / 3)
+        development = report["by_split"]["development"]["summary"]["simple"]
+        heldout = report["by_split"]["heldout"]["summary"]["simple"]
+        self.assertEqual((development["accuracy"], development["median_seconds"]), (0, 2))
+        self.assertEqual((heldout["accuracy"], heldout["median_seconds"], heldout["total_tokens"]), (1, 8, 0))
+        self.assertEqual(heldout["abstention"]["f1"], 1)
+        self.assertEqual(report["by_split"]["heldout"]["router_overhead"]["api_requests"], 0)
+
     def test_pilot30_preserves_the_original_twenty_questions_and_rubrics(self):
         root = Path(__file__).resolve().parents[2]
         launcher = (root / "scripts/run_evaluation_20.sh").read_text()
@@ -128,3 +147,30 @@ class EvaluationReplayTests(unittest.TestCase):
                 self.assertEqual(case["question"], row["question"])
                 self.assertEqual(case["expected_answer"], row["expected_answer"])
                 self.assertEqual(case["requirements"], [item["statement"] for item in row["answer_requirements"]])
+
+    def test_router_comparisons_rotate_first_attempt_and_use_distinct_trace_runs(self):
+        def attempt(writer, run_id, workflow, question_id, seconds):
+            self.assertEqual(workflow, "routed")
+            call = {"name": "router_decision", "elapsed_seconds": 0.25, "usage": None}
+            return {"trace_id": f"{run_id}-{question_id}", "status": "ok", "workflow": "enhanced",
+                    "elapsed_seconds": seconds, "model_calls": [call]}
+
+        for version_set, versions in ROUTER_COMPARISONS.items():
+            with self.subTest(version_set=version_set):
+                questions = {f"P0{i}": f"Question {i}" for i in range(1, len(versions) + 1)}
+                labels = {qid: {"target_workflow": "enhanced"} for qid in questions}
+                workflows = dict.fromkeys(versions, lambda *_args, **_kwargs: {})
+                with TemporaryDirectory() as directory, patch(
+                    "rag_workflow_lab.evaluation.runner.read_attempt", side_effect=attempt
+                ) as read:
+                    output = run_batch(None, questions, workflows, Path(directory) / "matched",
+                                       {"prices": self.saved["prices"]}, case_labels=labels)
+                    summary = json.loads(output.with_name("runtime_summary.json").read_text())["summary"]
+
+                for i, qid in enumerate(questions):
+                    trace_runs = [call.args[1] for call in read.call_args_list if call.args[3] == qid]
+                    self.assertEqual(trace_runs[0], f"matched-{versions[i]}")
+                    self.assertEqual(set(trace_runs), {f"matched-{version}" for version in versions})
+                for version in versions:
+                    self.assertEqual(summary[version]["target_route_matches"], len(questions))
+                    self.assertEqual(summary[version]["median_router_seconds"], 0.25)

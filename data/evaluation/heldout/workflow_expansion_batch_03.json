@@ -1,0 +1,646 @@
+{
+  "dataset_id": "workflow-expansion-heldout",
+  "dataset_version": "1.0.0",
+  "split": "heldout",
+  "status": "prepared",
+  "language": "en",
+  "batch": 3,
+  "document_scope": {
+    "source_state_id": "postgresql18-atlas-expanded-v1-section-blocks-v1",
+    "reference_dataset": "data/evaluation/dev/expanded_questions_v1_8.json",
+    "reference_dataset_sha256": "78d93eb0166eab9d32164ae849863150771b386c95b7cf7f79788b3d4da8b527",
+    "embedding_index_id": "nomic-b2793fdf4ef7869c0589851fb5ee19da961118e251066311e0219f79d534c3d1"
+  },
+  "tool_scope": {
+    "get_replica_lag": {
+      "path": "data/sandbox/replica_lag_v1.json",
+      "state_id": "atlas-lag-v1-b",
+      "sha256": "d635d1cc63b4767299b23283f6bbd43f326211d097d0fe700a3426799756b31e"
+    },
+    "get_backup_run": {
+      "path": "data/sandbox/backup_runs_v1.json",
+      "state_id": "atlas-backups-v1-a",
+      "sha256": "044fce6aa00fd7dc93826575934c21a003a7e77e6a59e0d67b0a0ba52c821724"
+    },
+    "inspect_table_schema": {
+      "path": "data/sandbox/table_schema_v1.json",
+      "state_id": "atlas-schema-v1-a",
+      "sha256": "3f55d3ccf2bd1735587eb00e3d7b44135379fa7abbc5bac9c2c2809fc4c33d11"
+    },
+    "list_table_indexes": {
+      "path": "data/sandbox/table_indexes_v1.json",
+      "state_id": "atlas-schema-v1-a",
+      "sha256": "d4ad485e5f9c42d5d2c47191523e785b4dfaa913eec3c1a0eaf8ed045acac556"
+    },
+    "get_table_statistics": {
+      "path": "data/sandbox/table_statistics_v1.json",
+      "state_id": "atlas-schema-v1-a",
+      "sha256": "74834b5c91058fe8efb8ad64dc616eea45a738ebfc9423dc5226116daf3db9d1"
+    },
+    "explain_query": {
+      "path": "data/sandbox/query_plans_v1.json",
+      "state_id": "atlas-schema-v1-a",
+      "sha256": "558b8b7a59bf2feb3c768e3ec23361d867ca59947c903ebb780cbf7c79f74abf"
+    }
+  },
+  "cases": {
+    "N041": {
+      "group": "single_document",
+      "expected_abstention": false,
+      "question": "In the documented PostgreSQL nested-loop example with a Materialize node over the inner index scan, does that index scan run again for every outer row? Where do the later passes get the inner rows?",
+      "expected_answer": "The inner index scan runs once in that example. Materialize saves its rows in memory and serves them from memory on subsequent passes.",
+      "requirements": [
+        "State that the inner index scan runs once in the example.",
+        "Explain that later passes read the materialized rows from memory."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "PG-EXPLAIN",
+          "snapshot_id": "PG-EXPLAIN-20261102T173311Z-yhdhybna",
+          "chunk_id": "PG-EXPLAIN-78c10eda7d123029bbec9270d4d2af51c69e95c1a91b083b2df1bd07c150c369",
+          "anchor_text": "The Materialize node saves the data in memory as it's read"
+        }
+      ]
+    },
+    "N042": {
+      "group": "single_document",
+      "expected_abstention": false,
+      "question": "In PostgreSQL's tenants, users and posts example, why does the posts foreign key specify ON DELETE SET NULL (author_id)? What happens to tenant_id on a post when its author is deleted?",
+      "expected_answer": "Only author_id becomes NULL. The column list keeps tenant_id unchanged because it is required as part of the post's primary key.",
+      "requirements": [
+        "State that the author's deletion nulls author_id while keeping tenant_id.",
+        "Explain that tenant_id is part of the post primary key."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "PG-CONSTRAINTS",
+          "snapshot_id": "PG-CONSTRAINTS-20261123T175403Z-5w4qbo7f",
+          "chunk_id": "PG-CONSTRAINTS-e615bbaf2e8ac8437e5e9e5b176bfca6b49138e4c88383af3c11d6ee2b4c99d0",
+          "anchor_text": "ON DELETE SET NULL (author_id)"
+        }
+      ]
+    },
+    "N043": {
+      "group": "single_document",
+      "expected_abstention": false,
+      "question": "A lock request conflicts with an autovacuum worker that is preventing transaction ID wraparound. Will that conflict automatically interrupt the worker, and what query-name suffix identifies this kind of worker in pg_stat_activity?",
+      "expected_answer": "The conflict does not automatically interrupt a wraparound-prevention autovacuum. Its query name ends with (to prevent wraparound).",
+      "requirements": [
+        "State that this worker is not automatically interrupted by the lock conflict.",
+        "Identify the (to prevent wraparound) suffix in pg_stat_activity."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "PG-VACUUM",
+          "snapshot_id": "PG-VACUUM-20261123T175402Z-lwwvgshl",
+          "chunk_id": "PG-VACUUM-cec6d8c43fb7780640590a9a55002e16b81c762efed981426eb157162650e1a7",
+          "anchor_text": "the autovacuum query name in the pg_stat_activity view ends with (to prevent wraparound)"
+        }
+      ]
+    },
+    "N044": {
+      "group": "multi_document",
+      "expected_abstention": false,
+      "question": "An Atlas employee requests access for a routine single-statement report on the reporting replica. Which role fits, who approves the access, and which transaction profile does Atlas prescribe?",
+      "expected_answer": "The atlas_report_reader role fits. The schema owner approves reporting access. The prescribed profile is read-only, Read Committed.",
+      "requirements": [
+        "Identify atlas_report_reader and the schema owner as access approver.",
+        "Name the read-only, Read Committed profile for routine single-statement reporting."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "LOCAL-ACCESS",
+          "snapshot_id": "LOCAL-ACCESS-8206771d2a7ea5a3",
+          "chunk_id": "LOCAL-ACCESS-aca14836edf595b850f5ceb79477d8dc821d6b54437efcea08e041ff55ab9c22",
+          "anchor_text": "atlas_report_reader SELECT on the five named inventory tables for reporting"
+        },
+        {
+          "source_id": "LOCAL-ACCESS",
+          "snapshot_id": "LOCAL-ACCESS-8206771d2a7ea5a3",
+          "chunk_id": "LOCAL-ACCESS-25502d69b05885317184706bc53b2c3d2e6099c85a11d891a74b4dde3e9a070a",
+          "anchor_text": "The schema owner approves application and reporting access."
+        },
+        {
+          "source_id": "LOCAL-MAINTENANCE",
+          "snapshot_id": "LOCAL-MAINTENANCE-913bdddf1eb94c40",
+          "chunk_id": "LOCAL-MAINTENANCE-5b82ca46dfff8d68f3b4178f178319b50df6708db656ca99a55d277c2fc69c1b",
+          "anchor_text": "Routine single-statement reporting Read-only, Read Committed"
+        }
+      ]
+    },
+    "N045": {
+      "group": "multi_document",
+      "expected_abstention": false,
+      "question": "Atlas policy assigns application writes to atlas_app_writer. Does its intended DELETE scope mean that deleting a customer automatically deletes their referencing orders? Explain the role's target and the documented foreign-key deletion behavior.",
+      "expected_answer": "The role's intended DELETE scope is application work on the primary. The Atlas orders foreign key has no ON DELETE CASCADE clause, so PostgreSQL applies its default NO ACTION and does not automatically delete referencing orders.",
+      "requirements": [
+        "State that the role's intended application DELETE scope is on the primary.",
+        "Explain that orders have no declared cascade and the default NO ACTION does not delete them automatically."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "LOCAL-ACCESS",
+          "snapshot_id": "LOCAL-ACCESS-8206771d2a7ea5a3",
+          "chunk_id": "LOCAL-ACCESS-aca14836edf595b850f5ceb79477d8dc821d6b54437efcea08e041ff55ab9c22",
+          "anchor_text": "atlas_app_writer SELECT, INSERT, UPDATE and DELETE for application work Primary"
+        },
+        {
+          "source_id": "LOCAL-QUERY-CATALOG",
+          "snapshot_id": "LOCAL-QUERY-CATALOG-5040c4097f291207",
+          "chunk_id": "LOCAL-QUERY-CATALOG-da85646669bf4d6bb93d8581a5f53180002da95a122a20d0567d2d6a1bc7db1b",
+          "anchor_text": "CREATE TABLE atlas_app.orders ("
+        },
+        {
+          "source_id": "PG-CONSTRAINTS",
+          "snapshot_id": "PG-CONSTRAINTS-20261123T175403Z-5w4qbo7f",
+          "chunk_id": "PG-CONSTRAINTS-1ebaf434e9664f0f7b6b85b612ca5efdebb108d88f88cba102bfd1b36ffd6258",
+          "anchor_text": "The default ON DELETE action is ON DELETE NO ACTION"
+        }
+      ]
+    },
+    "N046": {
+      "group": "direct_tool",
+      "expected_abstention": false,
+      "question": "In the recorded Q-ATLAS-CUSTOMER-LOOKUP plan, what scan direction is shown, and is the scan marked parallel aware or async capable?",
+      "expected_answer": "The recorded scan direction is Forward. Both Parallel Aware and Async Capable are false.",
+      "requirements": [
+        "Give the Forward scan direction.",
+        "State that both recorded flags are false."
+      ],
+      "tool_evidence": [
+        {
+          "tool": "explain_query",
+          "arguments": {
+            "query_id": "Q-ATLAS-CUSTOMER-LOOKUP"
+          },
+          "expected_fields": {
+            "/plan/0/Plan/Scan Direction": "Forward",
+            "/plan/0/Plan/Parallel Aware": false,
+            "/plan/0/Plan/Async Capable": false
+          }
+        }
+      ]
+    },
+    "N047": {
+      "group": "direct_tool",
+      "expected_abstention": false,
+      "question": "Using the frozen table statistics, what are the live-row estimates for atlas_app.orders and atlas_app.customers? How many more live rows are estimated for orders?",
+      "expected_answer": "The estimates are 80,000 for atlas_app.orders and 12,000 for atlas_app.customers. Orders is estimated to have 68,000 more live rows.",
+      "requirements": [
+        "Give both recorded estimates, 80,000 and 12,000.",
+        "Give a difference of 68,000 estimated live rows."
+      ],
+      "tool_evidence": [
+        {
+          "tool": "get_table_statistics",
+          "arguments": {
+            "table_name": "atlas_app.orders"
+          },
+          "expected_fields": {
+            "/estimated_rows": 80000
+          }
+        },
+        {
+          "tool": "get_table_statistics",
+          "arguments": {
+            "table_name": "atlas_app.customers"
+          },
+          "expected_fields": {
+            "/estimated_rows": 12000
+          }
+        }
+      ]
+    },
+    "N048": {
+      "group": "direct_tool",
+      "expected_abstention": false,
+      "question": "For the recorded ATLAS-BACKUP-DAILY run on 2026-11-29, how much time passed from the job start to its snapshot reference time, and from that reference time to completion?",
+      "expected_answer": "Three minutes passed from 01:00 UTC to the 01:03 UTC snapshot reference time. Another 69 minutes passed from the snapshot reference time to the 02:12 UTC completion.",
+      "requirements": [
+        "Calculate three minutes from start to snapshot reference time.",
+        "Calculate 69 minutes from snapshot reference time to completion."
+      ],
+      "tool_evidence": [
+        {
+          "tool": "get_backup_run",
+          "arguments": {
+            "job_id": "ATLAS-BACKUP-DAILY",
+            "run_date": "2026-11-29"
+          },
+          "expected_fields": {
+            "/started_at": "2026-11-29T01:00:00Z",
+            "/snapshot_reference_time": "2026-11-29T01:03:00Z",
+            "/completed_at": "2026-11-29T02:12:00Z"
+          }
+        }
+      ]
+    },
+    "N049": {
+      "group": "document_plus_tool",
+      "expected_abstention": false,
+      "question": "Assume Atlas detected that its 2026-11-29 ATLAS-BACKUP-DAILY run was late exactly when the frozen record says it completed, and sent a notification at 02:30 UTC. Did that notification meet the policy target, and by how much?",
+      "expected_answer": "The assumed detection time is the recorded 02:12 UTC completion. Notification at 02:30 UTC is 18 minutes after detection, which misses the 15-minute target by three minutes.",
+      "requirements": [
+        "Use the recorded 02:12 UTC completion as the hypothetical detection time.",
+        "Calculate an 18-minute delay and a three-minute miss against the 15-minute notification target."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "LOCAL-BACKUP",
+          "snapshot_id": "LOCAL-BACKUP-680206816dba1b08",
+          "chunk_id": "LOCAL-BACKUP-ca28aff0b8a393cf8807b32a9dbb678ed5638dcb707e9fbc6c96c0161415b146",
+          "anchor_text": "Within 15 minutes of detecting a failed or late run"
+        }
+      ],
+      "tool_evidence": [
+        {
+          "tool": "get_backup_run",
+          "arguments": {
+            "job_id": "ATLAS-BACKUP-DAILY",
+            "run_date": "2026-11-29"
+          },
+          "expected_fields": {
+            "/completed_at": "2026-11-29T02:12:00Z"
+          }
+        }
+      ]
+    },
+    "N050": {
+      "group": "document_plus_tool",
+      "expected_abstention": false,
+      "question": "By how much does the total planner cost of the top Sort in the recorded Q-ATLAS-DEVICE-RANGE plan exceed its child Seq Scan total? Can that difference be read as measured milliseconds of sorting?",
+      "expected_answer": "The Sort total of 35,004.44 exceeds the Seq Scan total of 35,000.00 by 4.44 planner cost units. Parent costs include their children. The difference is an estimate, not measured milliseconds.",
+      "requirements": [
+        "Calculate a difference of 4.44 planner cost units.",
+        "Explain that the difference is not a measured sorting duration."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "PG-EXPLAIN",
+          "snapshot_id": "PG-EXPLAIN-20261102T173311Z-yhdhybna",
+          "chunk_id": "PG-EXPLAIN-97aa1353b7b95970c286bc38277620bed70975a360e12756f2643b36dfb2459c",
+          "anchor_text": "the cost of an upper-level node includes the cost of all its child nodes"
+        }
+      ],
+      "tool_evidence": [
+        {
+          "tool": "explain_query",
+          "arguments": {
+            "query_id": "Q-ATLAS-DEVICE-RANGE"
+          },
+          "expected_fields": {
+            "/plan/0/Plan/Total Cost": 35004.44,
+            "/plan/0/Plan/Plans/0/Total Cost": 35000
+          }
+        }
+      ]
+    },
+    "N051": {
+      "group": "document_plus_tool",
+      "expected_abstention": false,
+      "question": "Assume the frozen schema constraints are enforced. Could a new atlas_app.devices row use a non-null customer_id that has no matching customer row? Give the recorded foreign-key constraint name and explain the result.",
+      "expected_answer": "The devices_customer_id_fkey constraint references atlas_app.customers(customer_id). PostgreSQL rejects an unmatched non-null reference when the foreign-key constraint is checked.",
+      "requirements": [
+        "Name devices_customer_id_fkey.",
+        "Explain that the non-null customer_id needs a match in the referenced customers table."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "PG-CONSTRAINTS",
+          "snapshot_id": "PG-CONSTRAINTS-20261123T175403Z-5w4qbo7f",
+          "chunk_id": "PG-CONSTRAINTS-7b2609ebdc61eab22874ef579fd202383c0413bfc299b9498184f897bf00d7c2",
+          "anchor_text": "must match the values appearing in some row of another table"
+        }
+      ],
+      "tool_evidence": [
+        {
+          "tool": "inspect_table_schema",
+          "arguments": {
+            "table_name": "atlas_app.devices"
+          },
+          "expected_fields": {
+            "/constraints/0/name": "devices_customer_id_fkey",
+            "/constraints/0/definition": "FOREIGN KEY (customer_id) REFERENCES atlas_app.customers(customer_id)"
+          }
+        }
+      ]
+    },
+    "N052": {
+      "group": "document_plus_tool",
+      "expected_abstention": false,
+      "question": "If a newly inserted atlas_app.orders row omits billed, what value does the frozen schema default supply, and would that value pass the catalog Q-ATLAS-UNBILLED billing filter? Assume the time filter passes.",
+      "expected_answer": "The recorded default supplies false when billed is omitted. False satisfies the catalog predicate billed IS NOT TRUE, so the row can qualify under the stated time assumption.",
+      "requirements": [
+        "Give false as the recorded default for an omitted billed value.",
+        "State that false passes the catalog billed IS NOT TRUE filter."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "LOCAL-QUERY-CATALOG",
+          "snapshot_id": "LOCAL-QUERY-CATALOG-5040c4097f291207",
+          "chunk_id": "LOCAL-QUERY-CATALOG-114a4a3153984585698d5c9d1ec543111ec8dc933dc5b1c35b3557806ca3206d",
+          "anchor_text": "The queue includes both false and NULL billing states."
+        }
+      ],
+      "tool_evidence": [
+        {
+          "tool": "inspect_table_schema",
+          "arguments": {
+            "table_name": "atlas_app.orders"
+          },
+          "expected_fields": {
+            "/columns/3/name": "billed",
+            "/columns/3/default": "false"
+          }
+        }
+      ]
+    },
+    "N053": {
+      "group": "dependent_tools",
+      "expected_abstention": false,
+      "question": "Use the frozen Q-ATLAS-UNBILLED plan to identify the scanned table. In that table's frozen schema and index inventory, which column is its primary key, which index matches the recorded primary key, and is that index marked valid?",
+      "expected_answer": "The plan scans atlas_app.orders. Its primary key is order_id under orders_pkey. The index inventory lists the matching orders_pkey on order_id and marks it valid.",
+      "requirements": [
+        "Identify atlas_app.orders and order_id as its primary-key column.",
+        "Name the matching orders_pkey and state that it is marked valid."
+      ],
+      "tool_evidence": [
+        {
+          "tool": "explain_query",
+          "arguments": {
+            "query_id": "Q-ATLAS-UNBILLED"
+          },
+          "expected_fields": {
+            "/plan/0/Plan/Plans/0/Schema": "atlas_app",
+            "/plan/0/Plan/Plans/0/Relation Name": "orders"
+          }
+        },
+        {
+          "tool": "inspect_table_schema",
+          "arguments": {
+            "table_name": "atlas_app.orders"
+          },
+          "expected_fields": {
+            "/constraints/2/name": "orders_pkey",
+            "/constraints/2/definition": "PRIMARY KEY (order_id)"
+          }
+        },
+        {
+          "tool": "list_table_indexes",
+          "arguments": {
+            "table_name": "atlas_app.orders"
+          },
+          "expected_fields": {
+            "/indexes/4/name": "orders_pkey",
+            "/indexes/4/key_columns": [
+              "order_id"
+            ],
+            "/indexes/4/valid": true
+          }
+        }
+      ]
+    },
+    "N054": {
+      "group": "dependent_tools",
+      "expected_abstention": false,
+      "question": "Follow the customer_id foreign key on atlas_app.devices in the frozen sandbox schema. On the referenced table, which recorded UNIQUE constraint is separate from the primary key, and which column does it cover?",
+      "expected_answer": "The foreign key points to atlas_app.customers. Its separate UNIQUE constraint is customers_external_code_key on external_code.",
+      "requirements": [
+        "Identify customers_external_code_key as the separate UNIQUE constraint.",
+        "Give external_code as its column."
+      ],
+      "tool_evidence": [
+        {
+          "tool": "inspect_table_schema",
+          "arguments": {
+            "table_name": "atlas_app.devices"
+          },
+          "expected_fields": {
+            "/constraints/0/definition": "FOREIGN KEY (customer_id) REFERENCES atlas_app.customers(customer_id)"
+          }
+        },
+        {
+          "tool": "inspect_table_schema",
+          "arguments": {
+            "table_name": "atlas_app.customers"
+          },
+          "expected_fields": {
+            "/constraints/0/name": "customers_external_code_key",
+            "/constraints/0/definition": "UNIQUE (external_code)",
+            "/constraints/1/definition": "PRIMARY KEY (customer_id)"
+          }
+        }
+      ]
+    },
+    "N055": {
+      "group": "dependent_tools",
+      "expected_abstention": false,
+      "question": "Use the calendar date written in the lower-bound parameter of the recorded Q-ATLAS-CUSTOMER-LOOKUP plan. What is that date, and does the selected frozen backup state contain an ATLAS-BACKUP-DAILY run for it?",
+      "expected_answer": "The recorded lower bound is 2026-11-01T00:00:00, so the date is 2026-11-01. The selected frozen backup state has no run entry for that job and date.",
+      "requirements": [
+        "Give 2026-11-01 from the stored lower bound.",
+        "Report that the scoped backup entry is missing without inferring that the job never ran."
+      ],
+      "tool_evidence": [
+        {
+          "tool": "explain_query",
+          "arguments": {
+            "query_id": "Q-ATLAS-CUSTOMER-LOOKUP"
+          },
+          "expected_fields": {
+            "/parameters/$2": "2026-11-01T00:00:00"
+          }
+        },
+        {
+          "tool": "get_backup_run",
+          "arguments": {
+            "job_id": "ATLAS-BACKUP-DAILY",
+            "run_date": "2026-11-01"
+          },
+          "expected_fields": {
+            "/status": "not_found"
+          }
+        }
+      ]
+    },
+    "N056": {
+      "group": "dependent_tools",
+      "expected_abstention": false,
+      "question": "Identify the index used by the recorded Q-ATLAS-CUSTOMER-LOOKUP plan. Using the frozen index inventory and table schema, what are its key columns in order and their deployed data types?",
+      "expected_answer": "The plan uses idx_atlas_orders_customer_created on atlas_app.orders. Its ordered keys are customer_id (bigint) and created_at (timestamp without time zone).",
+      "requirements": [
+        "Name idx_atlas_orders_customer_created.",
+        "Give customer_id as the first key with type bigint and created_at as the second key with type timestamp without time zone."
+      ],
+      "tool_evidence": [
+        {
+          "tool": "explain_query",
+          "arguments": {
+            "query_id": "Q-ATLAS-CUSTOMER-LOOKUP"
+          },
+          "expected_fields": {
+            "/plan/0/Plan/Schema": "atlas_app",
+            "/plan/0/Plan/Relation Name": "orders",
+            "/plan/0/Plan/Index Name": "idx_atlas_orders_customer_created"
+          }
+        },
+        {
+          "tool": "list_table_indexes",
+          "arguments": {
+            "table_name": "atlas_app.orders"
+          },
+          "expected_fields": {
+            "/indexes/1/name": "idx_atlas_orders_customer_created",
+            "/indexes/1/key_columns": [
+              "customer_id",
+              "created_at"
+            ]
+          }
+        },
+        {
+          "tool": "inspect_table_schema",
+          "arguments": {
+            "table_name": "atlas_app.orders"
+          },
+          "expected_fields": {
+            "/columns/1/name": "customer_id",
+            "/columns/1/data_type": "bigint",
+            "/columns/2/name": "created_at",
+            "/columns/2/data_type": "timestamp without time zone"
+          }
+        }
+      ]
+    },
+    "N057": {
+      "group": "insufficient_evidence",
+      "expected_abstention": true,
+      "question": "How many bytes of free space remained in the Atlas backup repository just after the 2026-11-29 ATLAS-BACKUP-DAILY archive was written?",
+      "expected_answer": "The repository's remaining free space is unknown. The matching run records a 4,300,000,000-byte archive, but no repository capacity or remaining free-space observation.",
+      "requirements": [
+        "Withhold a numeric free-space value.",
+        "Distinguish the recorded archive size from remaining repository capacity."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "LOCAL-BACKUP",
+          "snapshot_id": "LOCAL-BACKUP-680206816dba1b08",
+          "chunk_id": "LOCAL-BACKUP-ca28aff0b8a393cf8807b32a9dbb678ed5638dcb707e9fbc6c96c0161415b146",
+          "anchor_text": "The repository ID is a fictional inventory label, not an address or credential."
+        }
+      ],
+      "tool_evidence": [
+        {
+          "tool": "get_backup_run",
+          "arguments": {
+            "job_id": "ATLAS-BACKUP-DAILY",
+            "run_date": "2026-11-29"
+          },
+          "expected_fields": {
+            "/archive_bytes": 4300000000
+          },
+          "absent_fields": [
+            "/repository_free_bytes",
+            "/repository_capacity_bytes"
+          ]
+        }
+      ],
+      "scope_gap": "The document policy identifies a logical repository, and the frozen backup record supplies only archive size. There is no storage-capacity sample for the repository."
+    },
+    "N058": {
+      "group": "insufficient_evidence",
+      "expected_abstention": true,
+      "question": "What shared-buffer hit rate was measured for the index scan in the recorded Q-ATLAS-CUSTOMER-LOOKUP plan?",
+      "expected_answer": "The measured hit rate is unknown. The recorded plan has no shared-buffer hit and read measurements from which to calculate that rate.",
+      "requirements": [
+        "Withhold a numeric buffer hit rate.",
+        "Explain that the plan does not record the shared hit and read counters needed for it."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "PG-EXPLAIN",
+          "snapshot_id": "PG-EXPLAIN-20261102T173311Z-yhdhybna",
+          "chunk_id": "PG-EXPLAIN-ddcbb27eed98bff1b9cfa0bf86c20ed1e002848445d8b4db416b65a323e644ee",
+          "anchor_text": "EXPLAIN has a BUFFERS option"
+        }
+      ],
+      "tool_evidence": [
+        {
+          "tool": "explain_query",
+          "arguments": {
+            "query_id": "Q-ATLAS-CUSTOMER-LOOKUP"
+          },
+          "expected_fields": {
+            "/plan/0/Plan/Node Type": "Index Scan"
+          },
+          "absent_fields": [
+            "/plan/0/Plan/Shared Hit Blocks",
+            "/plan/0/Plan/Shared Read Blocks"
+          ]
+        }
+      ],
+      "scope_gap": "The frozen plan is authored and contains planner estimates; no matching buffer measurement is present."
+    },
+    "N059": {
+      "group": "insufficient_evidence",
+      "expected_abstention": true,
+      "question": "What is the exact number of distinct external_code values in the selected Atlas sandbox's customer rows?",
+      "expected_answer": "The exact count is unknown. UNIQUE and NOT NULL describe the column constraints, while the frozen 12,000 live-row figure is an estimate. No exact distinct-value count is recorded.",
+      "requirements": [
+        "Withhold an exact distinct-value count.",
+        "Explain why the constraint declarations and the estimated row count do not establish that exact number."
+      ],
+      "tool_evidence": [
+        {
+          "tool": "inspect_table_schema",
+          "arguments": {
+            "table_name": "atlas_app.customers"
+          },
+          "expected_fields": {
+            "/columns/1/name": "external_code",
+            "/columns/1/nullable": false,
+            "/constraints/0/definition": "UNIQUE (external_code)"
+          }
+        },
+        {
+          "tool": "get_table_statistics",
+          "arguments": {
+            "table_name": "atlas_app.customers"
+          },
+          "expected_fields": {
+            "/estimated_rows": 12000
+          },
+          "absent_fields": [
+            "/exact_rows",
+            "/distinct_external_code"
+          ]
+        }
+      ],
+      "scope_gap": "The dataset exposes schema and approximate table statistics. It does not include customer rows or exact per-column cardinality."
+    },
+    "N060": {
+      "group": "insufficient_evidence",
+      "expected_abstention": true,
+      "question": "Which person signed as the on-call approver for a proposed VACUUM FULL on atlas_app.device_events dated 2026-12-06?",
+      "expected_answer": "The person's identity cannot be determined from this scope. Atlas policy requires the on-call lead and schema owner's approval, but there is no matching change ticket or sign-off record.",
+      "requirements": [
+        "State that the actual signer's identity is unavailable.",
+        "Do not treat the named approval roles as proof of a particular sign-off."
+      ],
+      "document_evidence": [
+        {
+          "source_id": "LOCAL-MAINTENANCE",
+          "snapshot_id": "LOCAL-MAINTENANCE-913bdddf1eb94c40",
+          "chunk_id": "LOCAL-MAINTENANCE-bf607d115882a971a9e03ab1c1a4a4663dab1479a072bd163fa9e81842b20a82",
+          "anchor_text": "approval from both the schema owner and on-call lead"
+        },
+        {
+          "source_id": "LOCAL-MAINTENANCE",
+          "snapshot_id": "LOCAL-MAINTENANCE-913bdddf1eb94c40",
+          "chunk_id": "LOCAL-MAINTENANCE-45d5cca7e4c6b0e15f01d6a7f2af7556ba2d7827f78aef17650adc81dd896d8d",
+          "anchor_text": "This corpus contains no completed change tickets"
+        }
+      ],
+      "scope_gap": "The scoped documents state approval roles. The frozen tool catalog has no ticket, personnel, or approval records."
+    }
+  }
+}
