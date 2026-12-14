@@ -1,6 +1,6 @@
 # Current status
 
-**Last updated:** 2026-12-13. This is the current implementation boundary.
+**Last updated:** 2026-12-14. This is the current implementation boundary.
 Detailed dated records are in [STATUS_HISTORY.md](STATUS_HISTORY.md);
 plans are in [ROADMAP](ROADMAP.md), decisions in [PROJECT_CONTEXT](PROJECT_CONTEXT.md),
 and code/artifact paths in [HANDOFF](HANDOFF.md).
@@ -12,6 +12,175 @@ artifact caveats and next live-retrieval increment. Its report/runtime-code hash
 checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
+
+## Router literature review — 2026-12-14
+
+The [RAG routing and tool use review](RAG_ROUTER_LITERATURE_REVIEW.md) compares
+the ten adaptive RAG papers in the repository with additional primary papers.
+It records fixed-policy baselines, measured answer quality and resource use,
+and tool access. RouteDRAG shows measurable benefits against uniform Agent
+execution. WorkSurface-Bench shows where unrestricted ReAct wins. Use the
+[Router evaluation](ROUTER_EVALUATION.md) alongside the review when reporting
+route share, total cost including routing, and held-out answer correctness.
+
+## Scored 200-question working evaluation — 2026-12-14
+
+All 800 responses in the
+`outputs/evaluation/evaluation-20261213T204224941202Z-agentic-recovered/`
+working copy have binary correctness and semantic abstention judgments.
+The nine recovery judgments were retained. A single editorial pass graded the
+other 791 responses against the manifest. A full offline runner replay reproduced
+`summary.json`. An independent review has yet to be performed.
+
+| Workflow | Full correctness | Abstention F1 | Median latency | p95 latency | Estimated API cost |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Simple | 122/200 (61%) | 0.619 | 0.81 s | 1.43 s | $0.05851 |
+| Enhanced | 168/200 (84%) | 0.875 | 54.87 s | 70.36 s | $0.15113 |
+| Agentic | 176/200 (88%) | 0.932 | 37.18 s | 80.81 s | $0.12248 |
+| Router v5 | 166/200 (83%) | 0.864 | 2.13 s | 39.61 s | $0.10247 |
+
+The mean latencies were 0.92 s for Simple, 54.31 s for Enhanced, 37.46 s
+for Agentic, and 13.58 s for Router v5. The Router reduced mean latency by
+75.0% and estimated cost by 32.2% relative to Enhanced, with two fewer fully
+correct answers. Relative to Agentic, it reduced mean latency by 63.7% and
+estimated cost by 16.3%, with ten fewer fully correct answers. On the held-out
+split, the Router mean was 23.18 s and the Agentic mean was 22.33 s.
+
+On the 80 held-out questions, full correctness was 25/80 for Simple, 65/80 for
+Enhanced, 74/80 for Agentic and 63/80 for the Router. The held-out medians for
+Agentic and the Router were 22.79 s and 30.96 s respectively. The working report
+includes the original attempts and nine Agentic replacements. Cost totals cover
+the retained attempts, and the original matched run is preserved for comparison.
+
+The dataset has 87 single-document cases (43.5% of all questions), including
+10 of the 80 held-out cases. This evidence group provides a Simple-route proxy.
+The Router actually chose Simple on 117 of 200 cases. The combined manifest
+has evidence group labels and has yet to receive per-question routing targets.
+
+An offline balanced diagnostic reused 30 held-out answers per workflow. It
+selected the first ten question IDs in each of three groups: single-document
+lookups, direct sandbox lookups, and dependent tool cases whose first recorded
+evidence uses a schema or plan tool. These groups stand in for the Simple,
+Enhanced and Agentic routes respectively. The insufficient-evidence cases
+remain in the full evaluation.
+
+| Workflow | Fully correct | Mean latency | Estimated API cost |
+| --- | ---: | ---: | ---: |
+| Simple | 11/30 | 0.84 s | $0.00856 |
+| Enhanced | 22/30 | 62.67 s | $0.02009 |
+| Agentic | 27/30 | 16.45 s | $0.01419 |
+| Router v5 | 22/30 | 10.80 s | $0.01371 |
+
+Router v5 selected Simple for all ten single-document cases and Agentic for
+all ten selected dependent cases. It sent five of the ten direct sandbox cases
+to Enhanced and five to Simple. The diagnostic uses existing attempts and
+provides a balanced view of these three evidence groups.
+
+The [router error analysis](ROUTER_EVALUATION.md) identifies 16 incorrect
+routed answers where the chosen standalone workflow also failed and another
+standalone workflow succeeded. Twelve were sent to Simple and four to Enhanced.
+The note records route shares and net cost after router overhead overall and
+by split. It also separates route-choice opportunities from downstream errors.
+
+## Working evaluation with Agentic replacements — 2026-12-14
+
+The working copy at
+`outputs/evaluation/evaluation-20261213T204224941202Z-agentic-recovered/`
+contains all 800 attempt records. Its `comparison.json` uses the new answers,
+traces, and runtime data for nine Agentic cases that previously failed. It
+preserves the other 791 attempts and records both original and replacement
+trace IDs for each substitution. The original comparison and recovery report
+remain intact.
+
+The initial working `judgments.json` included the nine completed reviews.
+Final grading and replay are recorded above. The runtime summary describes the
+retained attempts across the two runs, with provenance in the comparison file.
+
+## Live Agentic recovery recheck — 2026-12-14
+
+The updated Agentic run `agentic-recovery-20261214T111911432735Z`
+completed all nine previously failed cases. All nine terminal outcomes match
+PostgreSQL traces. Manual review against the combined manifest scored eight as
+fully correct. P114 identified the schema owner's approval and rejected
+overwrite authority but omitted the backup operator's archive responsibilities.
+P05 and P102 met all requirements after failing in both earlier runs.
+
+P116 again proposed six tool calls in its first turn. Five had invalid or
+unsupported arguments. The workflow ran the valid document search, returned
+feedback for the rejected calls, and reached a correct answer. No turn proposed
+more than three valid calls, and no API connection failure or timeout occurred.
+The exact cap on valid calls and API retry remain covered by regression tests.
+
+The local run directory under `outputs/evaluation/` contains `report.json`
+and `review.json`. The diagnostic made 25 API requests and used 71,462 tokens,
+with an estimated API cost of $0.00675. These nine selected cases are a
+diagnostic. The original matched 200-question comparison remains separate.
+
+## Agentic tool limit recovery and API retry — 2026-12-14
+
+Agentic executes the first three valid tool calls in model order. It returns a
+limit error under each excess call ID and includes the successful results in
+the next controller turn. Argument validation continues to reject invalid calls
+individually.
+
+The four evaluation workflows share one retry for OpenAI connection errors and
+timeouts. Each request gets its own LLM span and counts in runtime replay.
+Agentic counts retries within its five-request budget and reserves the final
+request for answer generation. Router decision latency includes any retry.
+
+Offline replay of the recorded initial P05 and P102 model outputs reached a
+follow-up turn in both cases with tool and follow-up model stubs. Separate tests
+covered a turn with more than three valid calls, retry accounting, and the
+PostgreSQL spans on success and repeated failure. All 467 unit tests and 99
+PostgreSQL integration tests passed. The live recheck is recorded above.
+
+## Agentic retry of nine failed attempts — 2026-12-14
+
+The retry used the original question texts, model and prompt versions,
+sandbox and retrieval scope, five-request model budget, three-call limit per
+turn, and API timeout and retry settings. Seven attempts produced answers.
+All five prior API connection or timeout failures and two earlier tool-limit
+failures (`P116`, `N062`) completed on retry.
+
+`P05` and `P102` again exceeded the three-call limit in the first turn.
+The model proposed five and four calls respectively. The controller raised
+`ValueError` before executing any proposed tool. No API connection or timeout
+failures were observed in the nine retries. The 21 API requests used 46,295
+tokens at an estimated $0.00458 using the original run's saved rates.
+
+The local retry report is
+`outputs/evaluation/agentic-retry-20261214T110252021444Z/report.json`.
+Its nine terminal outcomes match PostgreSQL. The original 800 attempts and
+judgments remain the matched comparison. The retry diagnoses runtime failures
+and its answers await correctness review.
+
+## 200-question workflow run captured — 2026-12-14
+
+The matched run `evaluation-20261213T204224941202Z` recorded all 800
+attempts against the [combined manifest](../data/evaluation/workflow_comparison_200_v1.json).
+All 800 trace IDs, terminal statuses, and saved answers matched PostgreSQL.
+Offline replay reproduced the runtime report. The 200 questions include
+120 development and 80 held-out cases. The run recorded a dirty Git worktree.
+
+| Workflow | Attempts with errors | Median latency | p95 latency | Estimated API cost |
+| --- | ---: | ---: | ---: | ---: |
+| Simple | 0/200 | 0.81 s | 1.43 s | $0.05851 |
+| Enhanced | 0/200 | 54.87 s | 70.36 s | $0.15113 |
+| Agentic | 9/200 | 36.46 s | 75.84 s | Unknown |
+| Router v5 | 0/200 | 2.13 s | 39.61 s | $0.10247 |
+
+Agentic lost five attempts to API connection errors or timeouts, which lack
+token usage. Four other attempts (`P05`, `P102`, `P116`, `N062`) stopped
+because the initial model turn proposed four to six tool calls and exceeded
+the limit of three. The estimate for Agentic's recorded usage is $0.11667.
+Router v5 selected Simple 117 times, Enhanced 57 times, and Agentic 26 times.
+On the 80 held-out questions it selected these workflows 21, 39, and 20
+times respectively, with a median end-to-end latency of 30.96 seconds.
+
+Local results are in `outputs/evaluation/evaluation-20261213T204224941202Z/`.
+`judgments.json` contains 800 ungraded entries. Next grade the saved answers
+against the manifest and replay correctness and abstention metrics overall
+and by split.
 
 ## Combined 200-question manifest prepared — 2026-12-13
 
@@ -29,7 +198,7 @@ references, 91 tool references, and 30 expected absent tool fields. The
 evaluation runner preserves split labels and replays the aggregate and
 split reports from the same attempts. The [200-question launcher](COMMANDS.md#run-the-200-question-workflow-comparison)
 is ready and was checked without hosted requests. The 800-attempt hosted run
-remains pending. All 465 unit tests and 98 PostgreSQL integration tests
+is recorded above. All 465 unit tests and 98 PostgreSQL integration tests
 passed during manifest preparation.
 
 ## All 80 new workflow questions prepared — 2026-12-13

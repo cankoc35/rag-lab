@@ -4,9 +4,9 @@ from dataclasses import asdict
 from hashlib import sha256
 from importlib.resources import files
 
-from rag_workflow_lab.llm import build_answer_input, generate_text
+from rag_workflow_lab.llm import build_answer_input
 from rag_workflow_lab.tracing import (
-    finish_span, finish_trace, retrieve_with_trace, start_span, start_trace, update_trace_configuration,
+    finish_trace, generate_with_trace, retrieve_with_trace, start_trace, update_trace_configuration,
     validate_citations_with_trace,
 )
 from rag_workflow_lab.validation import CITATION_VERSION
@@ -44,22 +44,17 @@ def answer_question(connection, writer, embedder, client, generator, index_id: s
         raise
 
     prompt, sources = build_answer_input(question, matches)
-    span_id = start_span(writer, trace_id, "llm", "answer", {
-        "instructions": instructions, "prompt": prompt, "sources": sources,
-        "generator": asdict(generator), "service_tier": "default", "store": False,
-    })
-    try:
-        result = generate_text(client, generator, instructions=instructions, prompt=prompt)
-    except Exception as exc:
+
+    def finish_failed_request(exc):
         error = {"type": type(exc).__name__, "message": "Answer generation failed."}
-        finish_span(writer, span_id, error=error)
         finish_trace(writer, trace_id, error=error)
-        raise
+
+    result = generate_with_trace(writer, trace_id, "answer", client, generator, instructions=instructions,
+                                 prompt=prompt, sources=sources, incomplete_error_type="IncompleteAnswer",
+                                 on_request_error=finish_failed_request)
 
     ok = result["status"] == "completed" and bool(result["answer"].strip())
     error = None if ok else {"type": "IncompleteAnswer", "message": "No completed, nonempty answer was returned."}
-    finish_span(writer, span_id, outputs={key: value for key, value in result.items() if key != "usage"},
-                usage=result["usage"], error=error)
     validation = None
     if ok:
         try:

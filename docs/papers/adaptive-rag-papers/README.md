@@ -2,6 +2,8 @@
 
 These 10 papers were selected for the current **Adaptive RAG selection and trade-offs** working question within the Agentic RAG direction. The suggested order reflects reading convenience and relevance to the thesis question, not a quality ranking. This folder preserves the main list's numbering. Some PDFs are separately downloaded copies of papers in the main folder; the existing files were preserved.
 
+The [router literature review](../../RAG_ROUTER_LITERATURE_REVIEW.md) records the results, baselines, and tool access for these papers and additional studies found online.
+
 | Order and PDF | Source / status | Why read it? |
 | --- | --- | --- |
 | [01 - Agentic vs Enhanced RAG](01-Agentic-vs-Enhanced-RAG.pdf) | [Ferrazzi et al., ACL Industry 2026](https://aclanthology.org/2026.acl-industry.5/) | The closest direct quality and cost comparison to the thesis question; inspect its baselines and experimental boundaries. |

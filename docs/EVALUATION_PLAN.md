@@ -761,6 +761,19 @@ from its own attempts, including percentile and F1 calculations. Before the full
 run, confirm the final judgment procedure on saved answers and freeze prompts,
 settings, and reference versions.
 
+For runs using the [December 14 recovery policy](STATUS.md#agentic-tool-limit-recovery-and-api-retry--2026-12-14),
+count each API retry as a request and include its time in the workflow and
+Router timing. Apply the same retry policy across the four workflows. Preserve
+the original matched run captured before the recovery policy.
+
+For Router comparisons, report the number and percentage of questions routed
+to Simple, Enhanced, and Agentic overall and by split and evidence group.
+Report routing overhead and end-to-end latency and cost against the fixed
+workflow baselines. Evaluate any savings alongside the quality difference.
+The [Router v5 analysis](ROUTER_EVALUATION.md) records these diagnostics and
+compares incorrect routed answers with standalone attempts for the same
+question.
+
 ## Per-run result record
 
 The [offline evaluation replay](COMMANDS.md#replay-a-saved-evaluation) derives

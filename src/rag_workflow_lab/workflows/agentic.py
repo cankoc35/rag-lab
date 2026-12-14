@@ -7,7 +7,9 @@ import json
 from rag_workflow_lab.config import GeneratorSettings
 from rag_workflow_lab.llm import build_mixed_answer_input, evidence_text, generate_text
 from rag_workflow_lab.tool_selection import execute_selected_tools, validate_tool_arguments
-from rag_workflow_lab.tracing import finish_span, finish_trace, generate_with_trace, start_span, update_trace_configuration
+from rag_workflow_lab.tracing import (
+    MAX_MODEL_REQUEST_ATTEMPTS, finish_span, finish_trace, generate_with_trace, start_span, update_trace_configuration,
+)
 from rag_workflow_lab.validation import validate_citations
 
 
@@ -33,17 +35,20 @@ def answer_question(client, generator: GeneratorSettings, question: str, registr
     decisions, tool_results, sources = [], [], []
     seen_call_ids = set()
 
-    for turn in range(1, MAX_MODEL_CALLS):
-        request = {"instructions": instructions, "prompt": list(history), "tools": tools}
-        if writer is None:
-            response = generate_text(client, generator, **request)
-        else:
-            response = generate_with_trace(writer, trace_id, f"agentic_turn_{turn}", client, generator, **request)
+    requests_left = MAX_MODEL_CALLS
+    turn = 0
+    # Reserve one request for a final answer when the controller uses its remaining turns.
+    while requests_left > 1:
+        turn += 1
+        response = generate_with_trace(
+            writer, trace_id, f"agentic_turn_{turn}", client, generator,
+            instructions=instructions, prompt=list(history), tools=tools,
+            max_attempts=min(MAX_MODEL_REQUEST_ATTEMPTS, requests_left - 1),
+        )
+        requests_left -= response["request_attempts"]
         if response["status"] != "completed" or not response["tool_calls"]:
             answer = _answer_result(response, sources, CONTROLLER_PROMPT_VERSION)
             break
-        if len(response["tool_calls"]) > MAX_TOOLS_PER_TURN:
-            raise ValueError("The Agentic controller supports at most three tool calls per turn.")
 
         rejected = {}
         decision = _validate_action(response, tools, "\n".join(evidence), rejected=rejected)
@@ -51,6 +56,12 @@ def answer_question(client, generator: GeneratorSettings, question: str, registr
         if seen_call_ids & turn_ids:
             raise ValueError("Tool call IDs must be unique across turns.")
         seen_call_ids.update(turn_ids)
+        calls = decision["validated_calls"]
+        for call in calls[MAX_TOOLS_PER_TURN:]:
+            rejected[call["call_id"]] = (
+                f"Turn limit reached ({MAX_TOOLS_PER_TURN} tool calls). Repropose this call if still needed."
+            )
+        decision["validated_calls"] = calls[:MAX_TOOLS_PER_TURN]
         if writer is not None and rejected:
             span_id = start_span(writer, trace_id, "validation", "agentic_tool_arguments", {"turn": turn})
             finish_span(writer, span_id, outputs={"rejected_calls": rejected},
@@ -76,7 +87,8 @@ def answer_question(client, generator: GeneratorSettings, question: str, registr
                 "output": json.dumps(tool_output, ensure_ascii=False, allow_nan=False),
             })
     else:
-        answer = generate_final_answer(client, generator, question, tool_results, writer=writer, trace_id=trace_id)
+        answer = generate_final_answer(client, generator, question, tool_results, writer=writer,
+                                       trace_id=trace_id, max_attempts=requests_left)
 
     return {**answer, "tool_decisions": decisions, "tool_results": tool_results}
 
@@ -90,6 +102,7 @@ def answer_with_trace(writer, trace_id, client, generator: GeneratorSettings, qu
         "answer_prompt_version": ANSWER_PROMPT_VERSION,
         "max_model_calls": MAX_MODEL_CALLS,
         "max_tools_per_turn": MAX_TOOLS_PER_TURN,
+        "max_model_request_attempts": MAX_MODEL_REQUEST_ATTEMPTS,
         "tool_failure_policy": "return_error_to_controller",
         "tools": {name: {"version": entry["version"], "provenance": entry["provenance"]}
                   for name, entry in registry.items()},
@@ -175,17 +188,14 @@ def run_next_action(client, generator: GeneratorSettings, question: str, first_a
 
 
 def generate_final_answer(client, generator: GeneratorSettings, question: str, tool_results: list[dict], *,
-                          writer=None, trace_id=None) -> dict:
+                          writer=None, trace_id=None, max_attempts=MAX_MODEL_REQUEST_ATTEMPTS) -> dict:
     """Generate a final answer from executed tools and validate its citation labels."""
     prompt, sources = build_mixed_answer_input(question, [], tool_results)
     response = None
     if sources:
         instructions = files("rag_workflow_lab").joinpath(f"prompts/{ANSWER_PROMPT_VERSION}.md").read_text(encoding="utf-8")
-        if writer is None:
-            response = generate_text(client, generator, instructions=instructions, prompt=prompt)
-        else:
-            response = generate_with_trace(writer, trace_id, "answer", client, generator,
-                                           instructions=instructions, prompt=prompt)
+        response = generate_with_trace(writer, trace_id, "answer", client, generator,
+                                       instructions=instructions, prompt=prompt, max_attempts=max_attempts)
     return _answer_result(response, sources, ANSWER_PROMPT_VERSION)
 
 

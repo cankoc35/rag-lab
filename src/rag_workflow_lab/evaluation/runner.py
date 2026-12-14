@@ -206,8 +206,12 @@ def _replay_comparison(saved: dict, judgments: dict | None, *, runtime_only: boo
         if policy == "routed":
             router_calls = [call for call in calls if call["name"] == "router_decision"]
         if router_comparison:
-            decision_times = [call["elapsed_seconds"] for call in calls
-                              if call["name"] == "router_decision" and call["elapsed_seconds"] is not None]
+            decision_times = []
+            for record in records.values():
+                request_times = [call["elapsed_seconds"] for call in record["model_calls"]
+                                 if call["name"] == "router_decision" and call["elapsed_seconds"] is not None]
+                if request_times:
+                    decision_times.append(sum(request_times))
             targets = {qid: row["target_workflow"] for qid, row in questions.items() if "target_workflow" in row}
             summary[policy].update({
                 "router_routes": dict(Counter(record.get("workflow") or "unselected" for record in records.values())),

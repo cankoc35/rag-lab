@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-12-13. Use [STATUS](STATUS.md) for the current boundary and
+**Updated:** 2026-12-14. Use [STATUS](STATUS.md) for the current boundary and
 [STATUS_HISTORY](STATUS_HISTORY.md) for dated evidence. Scaffolds are not features.
 
 ## Read first
@@ -25,14 +25,68 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
+- **Router literature reviewed, 2026-12-14:** The [literature review](RAG_ROUTER_LITERATURE_REVIEW.md)
+  records which decisions each study routes, comparison baselines, measured
+  trade-offs, and the tool inventories evaluated. Use it alongside the project
+  router evaluation for the thesis discussion of when routing saves resources.
+
+- **Router v5 errors and net benefit reviewed, 2026-12-14:** Route counts,
+  routing overhead, and paired failure cases are recorded in the
+  [Router evaluation](ROUTER_EVALUATION.md). The strongest route-choice issue
+  was assigning frozen-record lookups to Simple. Dependent tool cases also
+  exposed downstream failures after routing to Agentic.
+
+- **200-question working evaluation scored, 2026-12-14:** All 800 outcomes
+  have correctness and abstention judgments in
+  `outputs/evaluation/evaluation-20261213T204224941202Z-agentic-recovered/`.
+  Use its `summary.json` for aggregate and split metrics. The score is from one
+  editorial review and includes nine Agentic replacement attempts.
+  [Results](STATUS.md#scored-200-question-working-evaluation--2026-12-14).
+
+- **Working evaluation updated, 2026-12-14:** Use
+  `outputs/evaluation/evaluation-20261213T204224941202Z-agentic-recovered/`.
+  Nine Agentic attempts and their judgments were replaced with the verified
+  recovery records. The original matched run and retry remain archived.
+  [Details](STATUS.md#working-evaluation-with-agentic-replacements--2026-12-14).
+
+- **Live Agentic recovery recheck, 2026-12-14:** The updated controller
+  completed all nine previously failed cases. Manual reference review scored
+  eight fully correct, including P05 and P102. P116's six proposed calls
+  reproduced the prior trigger while the valid search and rejection feedback
+  let the workflow continue. The diagnostic report and review are in
+  `outputs/evaluation/agentic-recovery-20261214T111911432735Z/`.
+  [Recheck results](STATUS.md#live-agentic-recovery-recheck--2026-12-14).
+
+- **Agentic recovery and API retry, 2026-12-14:** Agentic keeps at most three
+  valid calls per turn and returns feedback for excess calls. The shared
+  evaluation request path retries eligible connection failures once and records
+  both attempts. Retry requests count within Agentic's five-request budget.
+  Offline replay of the recorded P05 and P102 first turns passed. See the
+  hosted recheck above.
+  [Details](STATUS.md#agentic-tool-limit-recovery-and-api-retry--2026-12-14).
+
+- **Agentic failure recheck, 2026-12-14:** Retried the nine failed Agentic
+  attempts using their original settings. Seven produced answers. `P05` and
+  `P102` again exceeded the per-turn tool limit before any tool executed.
+  The retry is a separate diagnostic record. Use the original matched
+  attempts for answer grading.
+  [Retry results](STATUS.md#agentic-retry-of-nine-failed-attempts--2026-12-14).
+
+- **200-question run captured, 2026-12-14:** The 800 attempt records match
+  PostgreSQL and runtime replay reproduces the saved summary. Agentic had
+  nine terminal errors. The local run directory is
+  `outputs/evaluation/evaluation-20261213T204224941202Z/`. Grade the saved
+  answers against the manifest and replay `judgments.json` to compute answer
+  quality and abstention metrics.
+  [Results](STATUS.md#200-question-workflow-run-captured--2026-12-14).
+
 - **Combined 200-question manifest prepared, 2026-12-13:** The
   [manifest](../data/evaluation/workflow_comparison_200_v1.json) preserves
   all 120 development and 80 held-out questions with common document and
   tool scope. Use its split labels for offline replay and its case
   requirements for answer review. The
-  [launcher](COMMANDS.md#run-the-200-question-workflow-comparison) is ready
-  for the pending 800-attempt benchmark. The final judgment procedure and
-  run settings still need confirmation.
+  [launcher](COMMANDS.md#run-the-200-question-workflow-comparison) was used
+  to capture the 800-attempt run recorded above.
   [Status](STATUS.md#combined-200-question-manifest-prepared--2026-12-13).
 
 - **All 80 new questions prepared, 2026-12-13:** `N001`–`N080` have verified

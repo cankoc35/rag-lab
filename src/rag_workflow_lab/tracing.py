@@ -13,6 +13,9 @@ from rag_workflow_lab.retrieval import (
 from rag_workflow_lab.validation import CITATION_VERSION, validate_citations
 
 
+MAX_MODEL_REQUEST_ATTEMPTS = 2
+
+
 def _json(value):
     return json.dumps(value, allow_nan=False) if value is not None else None
 
@@ -77,8 +80,10 @@ def finish_span(connection, span_id: str, *, outputs=None, usage=None, cost=None
 
 
 def generate_with_trace(writer, trace_id, name, client, generator, *, instructions, prompt,
-                        text_format=None, tools=None, parent_span_id=None, return_on_request_error=False) -> dict | None:
-    """Persist the exact request before calling the model; retain partial output/usage."""
+                        text_format=None, tools=None, parent_span_id=None, return_on_request_error=False,
+                        sources=None, incomplete_error_type="IncompleteResponse", on_request_error=None,
+                        max_attempts=MAX_MODEL_REQUEST_ATTEMPTS) -> dict | None:
+    """Record each model request and retry a connection error once when budget allows."""
     inputs = {"instructions": instructions, "prompt": prompt, "generator": asdict(generator),
               "instructions_sha256": sha256(instructions.encode()).hexdigest(),
               "service_tier": "default", "store": False}
@@ -86,22 +91,44 @@ def generate_with_trace(writer, trace_id, name, client, generator, *, instructio
         inputs["text_format"] = text_format
     if tools is not None:
         inputs.update(tools=tools, tool_choice="auto", parallel_tool_calls=True)
-    span_id = start_span(writer, trace_id, "llm", name, inputs, parent_span_id=parent_span_id)
+    if sources is not None:
+        inputs["sources"] = sources
+    options = {"text_format": text_format}
+    if tools is not None:
+        options["tools"] = tools
+    for attempt in range(1, max_attempts + 1):
+        if writer is not None:
+            span_id = start_span(writer, trace_id, "llm", name, {**inputs, "request_attempt": attempt},
+                                 parent_span_id=parent_span_id)
+        try:
+            result = generate_text(client, generator, instructions=instructions, prompt=prompt, **options)
+        except Exception as exc:
+            if writer is not None:
+                finish_span(writer, span_id, error={"type": type(exc).__name__, "message": "Model request failed."})
+            if attempt < max_attempts and _is_connection_error(exc):
+                continue
+            if on_request_error is not None:
+                on_request_error(exc)
+            if return_on_request_error:
+                return None
+            raise
+        if writer is not None:
+            ok = result["status"] == "completed" and bool(result["answer"].strip() or result.get("tool_calls"))
+            error = None if ok else {
+                "type": incomplete_error_type, "message": "No completed, nonempty response was returned.",
+            }
+            finish_span(writer, span_id, outputs={key: value for key, value in result.items() if key != "usage"},
+                        usage=result["usage"], error=error)
+        return {**result, "request_attempts": attempt}
+
+
+def _is_connection_error(exc: Exception) -> bool:
+    # Generation is optional in offline installs. APITimeoutError is a connection error.
     try:
-        options = {"text_format": text_format}
-        if tools is not None:
-            options["tools"] = tools
-        result = generate_text(client, generator, instructions=instructions, prompt=prompt, **options)
-    except Exception as exc:
-        finish_span(writer, span_id, error={"type": type(exc).__name__, "message": "Model request failed."})
-        if return_on_request_error:
-            return None
-        raise
-    ok = result["status"] == "completed" and bool(result["answer"].strip() or result.get("tool_calls"))
-    error = None if ok else {"type": "IncompleteResponse", "message": "No completed, nonempty response was returned."}
-    finish_span(writer, span_id, outputs={key: value for key, value in result.items() if key != "usage"},
-                usage=result["usage"], error=error)
-    return result
+        from openai import APIConnectionError
+    except ImportError:
+        return False
+    return isinstance(exc, APIConnectionError)
 
 
 def validate_citations_with_trace(writer, trace_id, answer: str, sources: list[dict]) -> dict:

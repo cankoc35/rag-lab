@@ -10,7 +10,9 @@ from unittest.mock import Mock, patch
 from rag_workflow_lab.config import EmbeddingSettings, GeneratorSettings, load_database_settings
 from rag_workflow_lab.embeddings import MODEL_ID, MODEL_REVISION
 from rag_workflow_lab.tools import table_schema, table_statistics
-from rag_workflow_lab.tracing import finish_span, finish_trace, retrieve_with_trace, start_span, start_trace
+from rag_workflow_lab.tracing import (
+    finish_span, finish_trace, generate_with_trace, retrieve_with_trace, start_span, start_trace,
+)
 from rag_workflow_lab.workflows.simple import answer_question
 from rag_workflow_lab.workflows.llm_only import answer_question as answer_without_retrieval
 from rag_workflow_lab.workflows.enhanced import answer_question as answer_enhanced
@@ -144,7 +146,7 @@ class TracingStoreTests(unittest.TestCase):
                       "incomplete_reason": None if status == "completed" else "max_output_tokens"}
             with self.subTest(status=status, answer=answer), \
                     patch("rag_workflow_lab.tracing.retrieve", return_value=matches), \
-                    patch("rag_workflow_lab.workflows.simple.generate_text", return_value=result):
+                    patch("rag_workflow_lab.tracing.generate_text", return_value=result):
                 observed = answer_question(object(), self.writer, embedder, object(), GeneratorSettings("gpt-6-luna"),
                                            "index", "Raw question?", question_id="P04")
                 trace_id = observed["trace_id"]
@@ -168,6 +170,43 @@ class TracingStoreTests(unittest.TestCase):
                     self.assertEqual(observed["citation_validation"]["valid"], answer == "Answer [S1]")
                 else:
                     self.assertIsNone(observed["citation_validation"])
+
+    def test_model_connection_retry_records_both_requests_and_only_retries_connection_errors(self):
+        try:
+            import httpx2
+            from openai import APIConnectionError, APITimeoutError
+        except ImportError:
+            self.skipTest("Requires the optional generation dependencies.")
+        request = httpx2.Request("POST", "https://example.org")
+        usage = {"input_tokens": 20, "output_tokens": 8, "total_tokens": 28}
+        success = SimpleNamespace(id="response", model="gpt-6-luna", status="completed", output_text="Answer",
+                                  usage=SimpleNamespace(model_dump=lambda mode: usage), incomplete_details=None)
+        for responses, expected in (
+            ([APITimeoutError(request), success], [("error", "APITimeoutError"), ("ok", None)]),
+            ([APIConnectionError(request=request), APITimeoutError(request)],
+             [("error", "APIConnectionError"), ("error", "APITimeoutError")]),
+            ([ValueError("invalid response")], [("error", "ValueError")]),
+        ):
+            with self.subTest(expected=expected):
+                trace_id = start_trace(self.writer, "Question", "enhanced")
+                client = Mock()
+                client.responses.create.side_effect = responses
+                result = generate_with_trace(self.writer, trace_id, "answer", client, GeneratorSettings("gpt-6-luna"),
+                                             instructions="Use evidence.", prompt="Question",
+                                             return_on_request_error=True)
+                rows = self.writer.execute("""
+                    SELECT status, error->>'type', (inputs->>'request_attempt')::int, usage, inputs->>'prompt'
+                    FROM spans WHERE trace_id = %s ORDER BY started_at, span_id
+                """, (trace_id,)).fetchall()
+                self.assertEqual(rows, [
+                    (status, error, number, usage if status == "ok" else None, "Question")
+                    for number, (status, error) in enumerate(expected, 1)
+                ])
+                self.assertEqual(client.responses.create.call_count, len(expected))
+                if expected[-1][0] == "ok":
+                    self.assertEqual((result["answer"], result["request_attempts"]), ("Answer", 2))
+                else:
+                    self.assertIsNone(result)
 
     def test_completed_observations_cannot_be_overwritten(self):
         trace_id = start_trace(self.writer, "Question", "simple")

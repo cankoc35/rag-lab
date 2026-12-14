@@ -24,9 +24,9 @@ class SimpleTests(unittest.TestCase):
                          "token_count": 20, "text": "Whole SQL: SELECT 'π';\nDo not split this block.",
                          "expected_answer": "GOLD MUST NOT ENTER THE PROMPT"}]
         self.start = self.enterContext(patch("rag_workflow_lab.workflows.simple.start_trace", return_value="trace"))
-        self.span = self.enterContext(patch("rag_workflow_lab.workflows.simple.start_span", return_value="llm-span"))
+        self.span = self.enterContext(patch("rag_workflow_lab.tracing.start_span", return_value="llm-span"))
         self.finish = self.enterContext(patch("rag_workflow_lab.workflows.simple.finish_trace"))
-        self.finish_span = self.enterContext(patch("rag_workflow_lab.workflows.simple.finish_span"))
+        self.finish_span = self.enterContext(patch("rag_workflow_lab.tracing.finish_span"))
         self.citations = self.enterContext(patch("rag_workflow_lab.workflows.simple.validate_citations_with_trace",
                                                 side_effect=lambda writer, trace_id, answer, sources: validate_citations(answer, sources)))
         self.retrieve = self.enterContext(patch("rag_workflow_lab.workflows.simple.retrieve_with_trace",
@@ -111,7 +111,7 @@ class SimpleTests(unittest.TestCase):
         self.assertNotIn("secret-writer-message", json.dumps(self.finish.call_args.kwargs))
         self.client.responses.create.assert_called_once()
 
-    def test_provider_failure_is_sanitized_and_does_not_retry(self):
+    def test_non_connection_failure_is_sanitized_and_does_not_retry(self):
         self.client.responses.create.side_effect = RuntimeError("secret-provider-message")
         with self.assertRaises(RuntimeError):
             self.run_question()

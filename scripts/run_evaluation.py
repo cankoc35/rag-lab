@@ -29,6 +29,7 @@ from rag_workflow_lab.qwen_reranker import load_reranker, score
 from rag_workflow_lab.store import get_tool_embedding_index
 from rag_workflow_lab.tool_retrieval import validate_tool_index
 from rag_workflow_lab.tools.retrieval import make_search_documents
+from rag_workflow_lab.tracing import MAX_MODEL_REQUEST_ATTEMPTS
 from rag_workflow_lab.workflows import agentic, enhanced, router, simple
 from scripts.check_retrieval import validate_index_scope
 from scripts.run_agentic_rag import DOCUMENT_INDEX_ID, ROOT, STATE_ID, atlas_tools
@@ -137,6 +138,8 @@ def main(argv=None) -> int:
             workflows = {name: partial(workflows["routed"], prompt_version=name) for name in router_prompts}
         metadata = {
             "prices": PRICES, "pricing_sources": PRICING_SOURCES, "prices_checked_on": "2026-12-11",
+            "api_request_policy": {"timeout_seconds": 30, "sdk_retries": 0,
+                                   "max_attempts_on_connection_error": MAX_MODEL_REQUEST_ATTEMPTS},
             "model_setup_seconds": perf_counter() - started, "timing": "Models loaded once before all timed attempts.",
             "questions_path": str(args.questions), "questions_sha256": file_sha256(args.questions),
             "document_dataset_sha256": file_sha256(DOCUMENT_DATASET),

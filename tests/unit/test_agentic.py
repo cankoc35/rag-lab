@@ -211,13 +211,59 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(json.loads(final["input"][-1]["output"])["label"], "S2")
         self.registry["get_table_statistics"]["function"].assert_called_once_with(table_name="atlas_app.orders")
 
-    def test_oversized_batch_still_stops_before_execution(self):
-        oversized = [{**self.calls[0], "call_id": f"call_{i}"} for i in range(4)]
-        self.client.responses.create.return_value = model_response(*oversized)
-        with self.assertRaisesRegex(ValueError, "at most three"):
+    def test_oversized_batch_executes_first_three_valid_calls_and_returns_feedback(self):
+        invalid = {**self.calls[0], "call_id": "invalid", "arguments": "{}"}
+        schema_calls = [{**self.calls[0], "call_id": f"schema-{n}"} for n in range(3)]
+        postponed = self.calls[1]
+        retried = {**postponed, "call_id": "stats-next-turn"}
+        self.client.responses.create.side_effect = [
+            model_response(invalid, *schema_calls, postponed),
+            model_response(retried),
+            model_response(answer="The order_id column is documented [S1]. Estimated rows: 80,000 [S4]."),
+        ]
+
+        result = answer_question(self.client, self.generator, self.question, self.registry)
+
+        self.assertEqual(result["outcome"], "answered")
+        second_request = self.client.responses.create.call_args_list[1].kwargs
+        outputs = {item["call_id"]: json.loads(item["output"]) for item in second_request["input"]
+                   if item.get("type") == "function_call_output"}
+        self.assertEqual(outputs["invalid"]["status"], "error")
+        self.assertEqual([outputs[call["call_id"]]["label"] for call in schema_calls], ["S1", "S2", "S3"])
+        self.assertIn("Turn limit reached", outputs[postponed["call_id"]]["message"])
+        self.assertEqual([item["call_id"] for item in result["tool_results"]],
+                         [call["call_id"] for call in schema_calls] + [retried["call_id"]])
+        self.assertEqual(self.registry["inspect_table_schema"]["function"].call_count, 3)
+        self.registry["get_table_statistics"]["function"].assert_called_once_with(table_name="atlas_app.orders")
+
+    def test_connection_retry_counts_toward_five_requests_and_reserves_final_answer(self):
+        schema_calls = [{**self.calls[0], "call_id": f"schema-{n}"} for n in range(3)]
+        self.client.responses.create.side_effect = [
+            TimeoutError("simulated timeout"), *(model_response(call) for call in schema_calls),
+            model_response(answer="The recorded schema includes order_id [S1]."),
+        ]
+
+        with patch("rag_workflow_lab.tracing._is_connection_error", return_value=True):
+            result = answer_question(self.client, self.generator, self.question, self.registry)
+
+        self.assertEqual(result["outcome"], "answered")
+        requests = self.client.responses.create.call_args_list
+        self.assertEqual(len(requests), 5)
+        self.assertEqual(requests[0], requests[1])
+        self.assertNotIn("tools", requests[-1].kwargs)
+        self.assertEqual(self.registry["inspect_table_schema"]["function"].call_count, 3)
+
+    def test_final_request_cannot_retry_after_the_budget_is_used(self):
+        schema_calls = [{**self.calls[0], "call_id": f"schema-{n}"} for n in range(4)]
+        self.client.responses.create.side_effect = [
+            *(model_response(call) for call in schema_calls), TimeoutError("final timeout"),
+        ]
+
+        with patch("rag_workflow_lab.tracing._is_connection_error", return_value=True), \
+                self.assertRaisesRegex(TimeoutError, "final timeout"):
             answer_question(self.client, self.generator, self.question, self.registry)
-        for entry in self.registry.values():
-            entry["function"].assert_not_called()
+
+        self.assertEqual(self.client.responses.create.call_count, 5)
 
     def test_exhausted_recovery_with_no_evidence_abstains(self):
         invalid = {**self.calls[0], "arguments": "{}"}

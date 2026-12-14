@@ -1,6 +1,6 @@
 # Project context
 
-**Updated:** 2026-12-12. This file records purpose and lasting decisions.
+**Updated:** 2026-12-14. This file records purpose and lasting decisions.
 Use [STATUS](STATUS.md) for progress, [ROADMAP](ROADMAP.md) for sequence,
 [HANDOFF](HANDOFF.md) for code/artifacts and [history](STATUS_HISTORY.md) for
 dated implementation details. Repository: `/Users/cankoc/Desktop/rag-workflow-lab`.
@@ -260,6 +260,12 @@ This is not the MOTIF-RAG evaluation library.
   question, including up to four tool decision turns and one final answer
   request. The model can finish earlier. Routed Agentic uses this budget after
   the Router's separate request. Final study limits remain open.
+
+- **2026-12-14, Agentic tool limit and API recovery:** execute the first three
+  valid tool calls per turn and return structured feedback for excess calls.
+  Apply one retry for a connection error or timeout across the four evaluated
+  workflows. Charge retries against Agentic's existing five-request budget,
+  and record each request separately.
 
 The PostgreSQL expansion now has a separate
 [eight-source allowlist](../data/corpus/postgres_expanded_v1.json) and
