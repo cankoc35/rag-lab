@@ -11,10 +11,15 @@ response time, and API cost.
 
 ## How it works
 
-![A user question goes through the router to Simple RAG, Enhanced RAG, or Agentic RAG before an answer is returned.](docs/assets/rag-pipeline.svg)
+![The router selects dense search, hybrid search with reranking and optional tools, or a loop that uses tool results to choose the next action. Each path leads to a final answer.](docs/assets/rag-pipeline.svg)
 
-The router reads the question and selects one workflow before retrieval starts.
-Each workflow can also run on its own for comparison.
+### Workflow router
+
+The router uses one model call to read the question and choose Simple,
+Enhanced, or Agentic RAG before retrieval starts. It looks for the least
+expensive workflow that can gather the evidence needed to answer.
+The goal is to reduce total model calls and API cost while preserving answer
+accuracy.
 
 ### Simple RAG
 
@@ -24,7 +29,8 @@ Each workflow can also run on its own for comparison.
 ### Enhanced RAG
 
 1. Run semantic and full-text searches and merge their rankings.
-2. Rerank the candidates locally and keep up to five chunks.
+2. Rerank the candidates locally. Use up to five chunks if the top score meets
+   the document threshold.
 3. When sandbox tools are enabled, shortlist relevant tools and let the model
    select calls in one pass. Generate an answer from the accepted document
    chunks and any successful tool results.
@@ -51,8 +57,9 @@ Each workflow can also run on its own for comparison.
 
 The evaluation runs the same questions through each fixed workflow and the
 router. It records answer correctness, when a workflow declines to answer,
-latency, token usage, and estimated API cost. Router runs include the cost and
-latency of the routing decision. [Router evaluation](docs/ROUTER_EVALUATION.md)
+latency, model calls, token usage, and estimated API cost. Routed runs include
+the routing decision in their call count, cost, and latency.
+[Router evaluation](docs/ROUTER_EVALUATION.md)
 
 ## Run locally
 

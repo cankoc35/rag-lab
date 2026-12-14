@@ -1,52 +1,73 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1008 256" role="img" aria-labelledby="title description">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1116 350" role="img" aria-labelledby="title description">
   <title id="title">RAG workflow pipeline</title>
-  <desc id="description">The router sends a user question to Simple RAG for dense search, Enhanced RAG for hybrid search and reranking, or Agentic RAG for a tool loop. Each workflow returns an answer.</desc>
+  <desc id="description">The router chooses one workflow. Simple RAG embeds the query and runs dense search. Enhanced RAG runs hybrid search and reranking, checks the document score, and can use sandbox tools. Agentic RAG chooses actions, runs tools, and uses their results to choose its next action or answer. Each path ends at the final answer.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
       <path d="M0 0 8 4 0 8Z" fill="#98abc5"/>
     </marker>
+    <marker id="repeat-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0 0 8 4 0 8Z" fill="#62c6b7"/>
+    </marker>
   </defs>
 
-  <rect x="1" y="1" width="1006" height="254" rx="16" fill="#101827" stroke="#314057"/>
+  <rect x="1" y="1" width="1114" height="348" rx="16" fill="#101827" stroke="#314057"/>
 
   <g fill="none" stroke="#98abc5" stroke-width="1.6" stroke-linejoin="round">
-    <path d="M280 128H307 M307 56V200 M640 56H824V200H640 M793 128H824"/>
+    <path d="M150 166H174 M174 78V254 M608 78H956V254H748 M888 166H956"/>
     <g marker-end="url(#arrow)">
-      <path d="M156 128H178"/>
-      <path d="M307 56H332"/>
-      <path d="M307 128H332"/>
-      <path d="M307 200H332"/>
-      <path d="M474 56H502"/>
-      <path d="M474 128H502"/>
-      <path d="M474 200H502"/>
-      <path d="M640 128H668"/>
-      <path d="M824 128H852"/>
+      <path d="M87 100V144"/>
+      <path d="M174 78H196"/>
+      <path d="M174 166H196"/>
+      <path d="M174 254H196"/>
+      <path d="M326 78H350"/>
+      <path d="M326 166H350"/>
+      <path d="M326 254H350"/>
+      <path d="M468 78H490"/>
+      <path d="M468 166H490"/>
+      <path d="M608 166H630"/>
+      <path d="M748 166H770"/>
+      <path d="M468 254H490"/>
+      <path d="M608 254H630"/>
+      <path d="M956 166H980"/>
     </g>
   </g>
+  <path d="M689 276V282Q689 294 677 294H421Q409 294 409 282V276"
+        fill="none" stroke="#62c6b7" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#repeat-arrow)"/>
 
   <g fill="#1a2739" stroke="#455571">
-    <rect x="24" y="106" width="132" height="44" rx="8"/>
-    <rect x="178" y="106" width="102" height="44" rx="8"/>
-    <rect x="502" y="34" width="138" height="44" rx="8"/>
-    <rect x="502" y="106" width="138" height="44" rx="8"/>
-    <rect x="668" y="106" width="125" height="44" rx="8"/>
-    <rect x="502" y="178" width="138" height="44" rx="8"/>
-    <rect x="852" y="106" width="132" height="44" rx="8"/>
+    <rect x="24" y="56" width="126" height="44" rx="8"/>
+    <rect x="24" y="144" width="126" height="44" rx="8"/>
+    <rect x="350" y="56" width="118" height="44" rx="8"/>
+    <rect x="490" y="56" width="118" height="44" rx="8"/>
+    <rect x="350" y="144" width="118" height="44" rx="8"/>
+    <rect x="490" y="144" width="118" height="44" rx="8"/>
+    <rect x="630" y="144" width="118" height="44" rx="8"/>
+    <rect x="770" y="144" width="118" height="44" rx="8"/>
+    <rect x="350" y="232" width="118" height="44" rx="8"/>
+    <rect x="490" y="232" width="118" height="44" rx="8"/>
+    <rect x="630" y="232" width="118" height="44" rx="8"/>
+    <rect x="980" y="144" width="112" height="44" rx="8"/>
   </g>
-  <rect x="332" y="34" width="142" height="44" rx="8" fill="#23395a" stroke="#6896f0"/>
-  <rect x="332" y="106" width="142" height="44" rx="8" fill="#32264a" stroke="#ae92f5"/>
-  <rect x="332" y="178" width="142" height="44" rx="8" fill="#193b3e" stroke="#62c6b7"/>
+  <rect x="196" y="56" width="130" height="44" rx="8" fill="#23395a" stroke="#6896f0"/>
+  <rect x="196" y="144" width="130" height="44" rx="8" fill="#32264a" stroke="#ae92f5"/>
+  <rect x="196" y="232" width="130" height="44" rx="8" fill="#193b3e" stroke="#62c6b7"/>
 
   <g fill="#f0f5ff" font-family="system-ui, -apple-system, Segoe UI, Arial, sans-serif" font-size="16" font-weight="600" text-anchor="middle">
-    <text x="90" y="128" dy=".35em">User Question</text>
-    <text x="229" y="128" dy=".35em">Router</text>
-    <text x="403" y="56" dy=".35em">Simple RAG</text>
-    <text x="403" y="128" dy=".35em">Enhanced RAG</text>
-    <text x="403" y="200" dy=".35em">Agentic RAG</text>
-    <text x="571" y="56" dy=".35em">Dense Search</text>
-    <text x="571" y="128" dy=".35em">Hybrid Search</text>
-    <text x="730.5" y="128" dy=".35em">Reranking</text>
-    <text x="571" y="200" dy=".35em">Tool Loop</text>
-    <text x="918" y="128" dy=".35em">Answer</text>
+    <text x="87" y="78" dy=".35em">User Question</text>
+    <text x="87" y="166" dy=".35em">Router</text>
+    <text x="261" y="78" dy=".35em">Simple RAG</text>
+    <text x="261" y="166" dy=".35em">Enhanced RAG</text>
+    <text x="261" y="254" dy=".35em">Agentic RAG</text>
+    <text x="409" y="78" dy=".35em">Embed Query</text>
+    <text x="549" y="78" dy=".35em">Dense Search</text>
+    <text x="409" y="166" dy=".35em">Hybrid Search</text>
+    <text x="549" y="166" dy=".35em">Reranking</text>
+    <text x="689" y="166" dy=".35em">Score Gate</text>
+    <text x="829" y="166" dy=".35em">Optional Tools</text>
+    <text x="409" y="254" dy=".35em">Choose Action</text>
+    <text x="549" y="254" dy=".35em">Run Tools</text>
+    <text x="689" y="254" dy=".35em">Tool Results</text>
+    <text x="549" y="320" fill="#86d8cc" font-size="14">Repeat if needed</text>
+    <text x="1036" y="166" dy=".35em">Final Answer</text>
   </g>
 </svg>
