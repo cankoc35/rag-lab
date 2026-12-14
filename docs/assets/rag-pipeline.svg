@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1008 256" role="img" aria-labelledby="title description">
+  <title id="title">RAG workflow pipeline</title>
+  <desc id="description">The router sends a user question to Simple RAG for dense search, Enhanced RAG for hybrid search and reranking, or Agentic RAG for a tool loop. Each workflow returns an answer.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0 0 8 4 0 8Z" fill="#98abc5"/>
+    </marker>
+  </defs>
+
+  <rect x="1" y="1" width="1006" height="254" rx="16" fill="#101827" stroke="#314057"/>
+
+  <g fill="none" stroke="#98abc5" stroke-width="1.6" stroke-linejoin="round">
+    <path d="M280 128H307 M307 56V200 M640 56H824V200H640 M793 128H824"/>
+    <g marker-end="url(#arrow)">
+      <path d="M156 128H178"/>
+      <path d="M307 56H332"/>
+      <path d="M307 128H332"/>
+      <path d="M307 200H332"/>
+      <path d="M474 56H502"/>
+      <path d="M474 128H502"/>
+      <path d="M474 200H502"/>
+      <path d="M640 128H668"/>
+      <path d="M824 128H852"/>
+    </g>
+  </g>
+
+  <g fill="#1a2739" stroke="#455571">
+    <rect x="24" y="106" width="132" height="44" rx="8"/>
+    <rect x="178" y="106" width="102" height="44" rx="8"/>
+    <rect x="502" y="34" width="138" height="44" rx="8"/>
+    <rect x="502" y="106" width="138" height="44" rx="8"/>
+    <rect x="668" y="106" width="125" height="44" rx="8"/>
+    <rect x="502" y="178" width="138" height="44" rx="8"/>
+    <rect x="852" y="106" width="132" height="44" rx="8"/>
+  </g>
+  <rect x="332" y="34" width="142" height="44" rx="8" fill="#23395a" stroke="#6896f0"/>
+  <rect x="332" y="106" width="142" height="44" rx="8" fill="#32264a" stroke="#ae92f5"/>
+  <rect x="332" y="178" width="142" height="44" rx="8" fill="#193b3e" stroke="#62c6b7"/>
+
+  <g fill="#f0f5ff" font-family="system-ui, -apple-system, Segoe UI, Arial, sans-serif" font-size="16" font-weight="600" text-anchor="middle">
+    <text x="90" y="128" dy=".35em">User Question</text>
+    <text x="229" y="128" dy=".35em">Router</text>
+    <text x="403" y="56" dy=".35em">Simple RAG</text>
+    <text x="403" y="128" dy=".35em">Enhanced RAG</text>
+    <text x="403" y="200" dy=".35em">Agentic RAG</text>
+    <text x="571" y="56" dy=".35em">Dense Search</text>
+    <text x="571" y="128" dy=".35em">Hybrid Search</text>
+    <text x="730.5" y="128" dy=".35em">Reranking</text>
+    <text x="571" y="200" dy=".35em">Tool Loop</text>
+    <text x="918" y="128" dy=".35em">Answer</text>
+  </g>
+</svg>

@@ -11,16 +11,7 @@ response time, and API cost.
 
 ## How it works
 
-```mermaid
-flowchart LR
-    question["User Question"] --> router["Router"]
-    router --> simple["Simple RAG"]
-    router --> enhanced["Enhanced RAG"]
-    router --> agentic["Agentic RAG"]
-    simple --> dense["Dense Search"] --> answer["Answer"]
-    enhanced --> hybrid["Hybrid Search"] --> rerank["Reranking"] --> answer
-    agentic --> tools["Tool Loop"] --> answer
-```
+![A user question goes through the router to Simple RAG, Enhanced RAG, or Agentic RAG before an answer is returned.](docs/assets/rag-pipeline.svg)
 
 The router reads the question and selects one workflow before retrieval starts.
 Each workflow can also run on its own for comparison.
