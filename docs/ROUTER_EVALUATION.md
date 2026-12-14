@@ -82,3 +82,88 @@ question requires.
   `N034`, Agentic found the scanned table and its foreign key. Argument
   checks rejected the downstream statistics lookup. Direct Agentic also
   missed the page count.
+
+## Enhanced and Agentic by evidence group
+
+The numbers count fully correct answers from each standalone workflow.
+
+| Evidence group | Questions | Simple | Enhanced | Agentic |
+| --- | ---: | ---: | ---: | ---: |
+| Single document | 87 | 75 | 77 | 76 |
+| Multiple documents | 33 | 17 | 28 | 26 |
+| Direct sandbox tool | 15 | 2 | 13 | 15 |
+| Document and sandbox tool | 15 | 0 | 13 | 14 |
+| Dependent steps | 15 | 0 | 6 | 11 |
+| Insufficient evidence | 35 | 28 | 31 | 34 |
+
+Seven answers succeeded with Enhanced and failed with Agentic. Fifteen
+succeeded with Agentic and failed with Enhanced. On the 15 direct sandbox
+questions, Agentic skipped document search in all saved attempts and had a
+1.85 s median. Enhanced always searched and reranked documents and had a
+57.84 s median. This group had a lower total estimated API cost with Agentic
+($0.00370 versus $0.00844). The multiple-document group is a more promising
+place to look for distinct value from Enhanced.
+
+## Offline substitution for Enhanced routes
+
+For each Router v5 decision that chose Enhanced, substitute that question's
+saved standalone Agentic attempt and keep the recorded router decision cost
+and duration. Reuse the original routed attempts for Simple and Agentic
+decisions. This recombines observed answers and timings without a new model
+run. It preserves all Simple choices, including misroutes, and includes the
+recorded Agentic recoveries where applicable.
+
+| Question set and policy | Fully correct | Estimated API cost | p95 latency |
+| --- | ---: | ---: | ---: |
+| All 200, Router v5 | 166/200 | $0.10247 | 39.61 s |
+| All 200, Enhanced routes substituted | 171/200 | $0.09627 | 58.54 s |
+| All 200, Always Agentic | 176/200 | $0.12248 | 80.81 s |
+| Held-out 80, Router v5 | 63/80 | $0.04859 | 40.90 s |
+| Held-out 80, Enhanced routes substituted | 66/80 | $0.04384 | 66.10 s |
+| Held-out 80, Always Agentic | 74/80 | $0.04461 | 59.38 s |
+
+This diagnostic supports testing a two-route policy on development questions.
+The substitution recovers some correct answers and reduces estimated API
+cost, while increasing p95 compared with Router v5. It leaves a held-out
+quality gap of eight answers versus Always Agentic.
+
+## Signals for a second routing decision
+
+All 21 held-out attempts routed to Simple have status `ok` and outcome
+`completed`, including the seven incorrect answers. The editorial judgments
+identify five of those seven as semantic abstentions and two as substantive
+answers. Standalone Agentic answered all seven correctly in the working copy.
+This makes a structured insufficient-evidence signal worth testing, provided
+the workflow emits it at runtime. The saved editorial labels describe what
+the answers mean and must stay outside runtime inputs. An operational status
+check alone would have missed all seven cases.
+
+A proposed experiment compares a versioned one-shot Simple/Agentic prompt
+against Router v5 and Always Agentic on development questions. A separate
+variant allows one escalation to Agentic when Simple reports insufficient
+evidence. Record the reason and sum the first attempt and escalation's costs
+and timings. A broader verifier would need the question, candidate answer,
+and evidence to assess unsupported claims.
+
+## Interpreting calls and local runtime
+
+The complete comparison traces contain 200 hosted requests for Simple,
+391 for Enhanced, 508 for Agentic, and 520 for Router v5. Router v5 includes
+200 separate routing requests. Total recorded tokens were 427,705, 1,151,802,
+1,094,372, and 826,055, respectively. Estimated API cost applies the saved
+rates to actual token buckets. Request count, token volume, and estimated
+API cost describe different properties of each workflow.
+
+Enhanced reranking consumed 10,402.45 s across the 200 attempts, about 96%
+of its measured end-to-end time. Agentic uses the same local reranker when
+it calls document search. Local execution contributes to response latency
+and has no hosted token charge. Record component latency separately to show
+which stage consumes time. Measure energy directly if reporting local dollar
+cost.
+
+In the saved Agentic records, 28 document-search spans across 26 questions
+exceed their own attempt's end-to-end time by more than 0.1 s. For `P93`, the
+stored tool span is 1,027.57 s and the attempt timer is 36.97 s. Keep Agentic
+tool-time aggregates out of the thesis until reconciled. This issue concerns
+database-derived span durations. The end-to-end timer, request counts, and
+token-based estimates come from separate fields.

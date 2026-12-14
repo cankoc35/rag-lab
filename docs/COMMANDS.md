@@ -1,9 +1,10 @@
 # Terminal command reference
 
 Copyable commands for the current implementation, updated on 2026-12-11.
-Run them from the repository root. Initial dependency, database
-and model setup are covered in [README](../README.md),
-[PostgreSQL setup](POSTGRES_SETUP.md) and [embedding setup](EMBEDDING_SETUP.md).
+Run them from the repository root. For initial setup, see
+[PostgreSQL and Python dependencies](POSTGRES_SETUP.md),
+[local embeddings](EMBEDDING_SETUP.md), [reranker setup](#prepare-and-smoke-test-qwen4b),
+and the [answer model connectivity check](#luna-connectivity-check).
 
 Jump to [ask the LLM directly](#ask-the-llm-directly), [Simple RAG](#simple-rag),
 [Enhanced RAG](#enhanced-rag), [Agentic RAG](#agentic-rag),

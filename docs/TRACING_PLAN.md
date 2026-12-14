@@ -167,8 +167,8 @@ its JSON report. No trace connection or DB records are created. JSON has
 `read_only: true`, `retrieval_read_only: true`, `tracing_enabled: false`.
 
 With `0002` applied, append `--trace` to the locked
-checker command in [README](../README.md#run-the-scaffold). The checker opens
-a second autocommit connection and links each question record's `trace_id` to
+checker command in [the retrieval guide](COMMANDS.md#retrieval-without-answer-generation).
+The checker opens a second autocommit connection and links each question record's `trace_id` to
 the same batch `run_id` in JSON and PostgreSQL. Retrieval stays read-only;
 the overall report has `read_only: false`, `retrieval_read_only: true` and
 `tracing_enabled: true`. Cutoff coverage/gold comparisons remain outside tracing.

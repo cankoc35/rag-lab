@@ -182,7 +182,8 @@ router must not access gold labels or other arms' outputs.
 
 These are completion criteria, not claims that the workflows exist. Tests
 use standard-library `unittest`; paid calls and DB/model checks are opt-in.
-Commands are in [README](../README.md#verification), dated results in
+Commands are in [Tests and local checks](COMMANDS.md#tests-and-local-checks).
+Dated results are in
 [history](STATUS_HISTORY.md).
 
 ## Current functional boundary

@@ -313,9 +313,10 @@ The Simple P04 check passed with
 retrieval and LLM spans under one trace. Existing `0002` columns hold the exact
 prompt, source map, output and usage; no new migration was needed. The corpus/index
 need no rerun for broader Simple answer checks using the
-[prepared runner](../README.md#run-simple-rag). Import/index/retrieval commands are in
-[README](../README.md#postgresql-and-corpus); local paths and model settings
-are in [HANDOFF](HANDOFF.md).
+[prepared runner](COMMANDS.md#simple-rag). See the
+[corpus import and indexing commands](COMMANDS.md#corpus-preparation-and-embedding-tools)
+and [retrieval commands](COMMANDS.md#retrieval-without-answer-generation).
+Local paths and model settings are in [HANDOFF](HANDOFF.md).
 
 Upstream references: [pgvector Docker images](https://github.com/pgvector/pgvector#docker),
 [Postgres image data paths and initialization](https://hub.docker.com/_/postgres),

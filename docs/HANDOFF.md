@@ -34,7 +34,10 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
   routing overhead, and paired failure cases are recorded in the
   [Router evaluation](ROUTER_EVALUATION.md). The strongest route-choice issue
   was assigning frozen-record lookups to Simple. Dependent tool cases also
-  exposed downstream failures after routing to Agentic.
+  exposed downstream failures after routing to Agentic. The paired group
+  results and offline Enhanced-to-Agentic substitution support testing a
+  two-route policy on development questions. Reconcile the flagged Agentic
+  document-search span times before using component-time aggregates.
 
 - **200-question working evaluation scored, 2026-12-14:** All 800 outcomes
   have correctness and abstention judgments in
@@ -1554,8 +1557,8 @@ PYTHONPATH=src uv run --offline --no-project --env-file .env --python .venv/bin/
 ```
 
 Start the existing service with `docker compose up -d --wait postgres` if
-needed, preserving its volume. The [README](../README.md#verification) has
-opt-in DB tests and [retrieval commands](../README.md#retrieval-diagnostic).
+needed, preserving its volume. See the [opt-in DB tests](COMMANDS.md#tests-and-local-checks)
+and [retrieval commands](COMMANDS.md#retrieval-without-answer-generation).
 On 2026-11-17, 159 unit tests and 21 DB tests passed, including LLM-only
 request isolation and temporary-table trace checks. These tests preceded the
 live control and were not repeated for execution/documentation-only work.

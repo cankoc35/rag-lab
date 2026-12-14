@@ -306,7 +306,7 @@ A subsequent three-question live check is complete. The following paragraphs ret
 sequence; [HANDOFF](HANDOFF.md#next-small-increment) is the current resume point.
 
 The connectivity smoke and one Simple P04 answer passed on 2026-11-17.
-The [single/batch runner](../README.md#run-simple-rag) completed P01–P06;
+The [single/batch runner](COMMANDS.md#simple-rag) completed P01–P06;
 post-run editorial review found four answers meeting recorded requirements
 and two partial answers (P03/P05). The live LLM-only control also completed;
 the [paired editorial comparison](LLM_ONLY_COMPARISON.md) found Simple more

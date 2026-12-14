@@ -23,6 +23,16 @@ execution. WorkSurface-Bench shows where unrestricted ReAct wins. Use the
 [Router evaluation](ROUTER_EVALUATION.md) alongside the review when reporting
 route share, total cost including routing, and held-out answer correctness.
 
+The [router diagnosis](ROUTER_EVALUATION.md#enhanced-and-agentic-by-evidence-group)
+now includes a paired evidence-group comparison and an offline substitution
+of Agentic for Enhanced choices. Treat that substitution as a development
+diagnostic and compare a two-route proposal with Always Agentic separately.
+The saved Agentic document-search span totals have timing inconsistencies
+and require reconciliation before component-level reporting.
+The [fallback diagnostic](ROUTER_EVALUATION.md#signals-for-a-second-routing-decision)
+shows that all seven incorrect held-out Simple routes completed successfully
+at runtime. A proposed fallback would need an explicit evidence signal.
+
 ## Scored 200-question working evaluation — 2026-12-14
 
 All 800 responses in the
