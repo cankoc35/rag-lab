@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-12-15. Use [STATUS](STATUS.md) for the current boundary and
+**Updated:** 2026-12-16. Use [STATUS](STATUS.md) for the current boundary and
 [STATUS_HISTORY](STATUS_HISTORY.md) for dated evidence. Scaffolds are not features.
 
 ## Read first
@@ -25,10 +25,31 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
+- **Router default:** Normal routed runs use Router v5 for the initial choice
+  and `answer_evidence_v2` for one possible fallback. Historical comparisons
+  select their original evidence policies explicitly.
+  [Status](STATUS.md#router-checklist-default--2026-12-16).
+
+- **Evidence checklist follow-up:** Ten additional development questions
+  yielded 10/10 rubric correctness and two fallbacks per policy. Both policies
+  used the same routes. The checklist's final P30 answer cited a repository-ID
+  lookup in place of the backup job, despite correctly abstaining.
+  [Results](STATUS.md#evidence-checklist-follow-up--2026-12-16).
+
+- **Evidence checklist experiment:** `--compare-routers v5-checklist` compares
+  the existing fallback signal with per-fact quotes from the same answer
+  request. The checklist recovered RB03 through Enhanced and both control
+  questions stayed on Simple. The paired development result was 3/3 versus
+  2/3. [Results](STATUS.md#evidence-checklist-development-check--2026-12-15).
+
 - **Evidence fallback experiment:** `--compare-routers v5-fallback` compares
   the same Router v5 prompt with and without one evidence-triggered retry.
-  See [STATUS](STATUS.md#evidence-triggered-router-fallback--2026-12-15) and
-  [the evaluation command](COMMANDS.md#compare-router-v5-with-and-without-evidence-fallback).
+  Both policies scored 2/3 on the live boundary check. Luna marked the
+  incomplete RB03 answer sufficient. On the separate P21 diagnostic, the
+  signal triggered Simple-to-Enhanced and recovered the missing source.
+  Both P21 answers omitted the rubric's explicit `=` operator.
+  See [results](STATUS.md#live-luna-development-check)
+  and [the evaluation command](COMMANDS.md#compare-router-v5-with-and-without-evidence-fallback).
 
 - **Document routing boundary checked, 2026-12-15:** Both routers answered
   7/8 new development questions completely. Single-pass Simple retrieval

@@ -1,6 +1,6 @@
 # Project context
 
-**Updated:** 2026-12-14. This file records purpose and lasting decisions.
+**Updated:** 2026-12-16. This file records purpose and lasting decisions.
 Use [STATUS](STATUS.md) for progress, [ROADMAP](ROADMAP.md) for sequence,
 [HANDOFF](HANDOFF.md) for code/artifacts and [history](STATUS_HISTORY.md) for
 dated implementation details. Repository: `/Users/cankoc/Desktop/rag-workflow-lab`.
@@ -15,6 +15,11 @@ This is not the MOTIF-RAG evaluation library.
 
 **Owner decisions:**
 
+- **2026-12-16, Router runtime default:** Use the evidence checklist
+  (`answer_evidence_v2`) in routed Simple and Enhanced answers. Allow one
+  fallback when evidence is insufficient. Keep Router v5 for the initial
+  choice and preserve the previous policies for development comparisons.
+  [Implementation status](STATUS.md#router-checklist-default--2026-12-16).
 - **2026-11-01:** Use public PostgreSQL documentation, synthetic deployment/
   operations runbooks and frozen sandbox DB state. Include a meaningful
   non-retrieval capability and prior-knowledge controls.

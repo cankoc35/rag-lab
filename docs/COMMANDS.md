@@ -1168,8 +1168,9 @@ file (default `configs/pilot.toml`). Text, status and usage print to stdout.
 ## Run an evaluation batch
 
 Run the same development question through Simple, Enhanced, Agentic, and
-the current Router. The runner uses the pinned expanded document index, tool index, and
-frozen Atlas states. This command sends hosted requests and writes DB traces.
+Router v5 with its default evidence checklist and one possible fallback.
+The runner uses the pinned expanded document index, tool index, and frozen
+Atlas states. This command sends hosted requests and writes DB traces.
 
 ```sh
 PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python 3.11 \
@@ -1181,6 +1182,8 @@ Repeat `--question-id` to select more questions. Omitting the option runs every
 question in the supplied file. The runner also accepts a `cases` object keyed by
 question ID for cases that use the same pinned state. Each model receives the
 question text, and reference answers are kept for offline review.
+The trace records the initial and final workflow. Prompt-only comparisons
+retain their original single-workflow policy.
 
 ### Run the 200-question workflow comparison
 
@@ -1361,6 +1364,23 @@ Check `configuration.router.selected_workflow` and
 `configuration.router.final_workflow` in the comparison. Calls, latency and
 estimated cost include both attempts. Grade both answers against the same
 requirements before comparing correctness.
+
+### Compare the fallback status and evidence checklist
+
+Both policies use Router v5 and allow one fallback. The checklist asks for
+a source quote per requested fact in the existing answer request. The runner
+uses the same documents and tools for both policies and makes paid API calls.
+
+```sh
+PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python 3.11 \
+  scripts/run_evaluation.py data/evaluation/dev/router_document_boundary_v1.json \
+  --compare-routers v5-checklist --question-id RB03 --question-id RB02 --question-id RB05 --call-api
+```
+
+The `answer_evidence_checklist` spans record the requested facts and whether
+each quote was found in its cited source. Apply the same answer requirements to
+both policies and use the trace to distinguish missed evidence from omissions
+in the final answer.
 
 ## Replay a saved evaluation
 

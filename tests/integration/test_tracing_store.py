@@ -218,7 +218,7 @@ class TracingStoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             finish_trace(self.writer, trace_id, answer="Changed answer")
 
-    def test_router_runs_simple_and_records_one_trace(self):
+    def test_router_runs_simple_without_fallback_and_records_one_trace(self):
         question = "How large is the Atlas database?"
         answer = "The Atlas database is 10.0 GB. [S1]"
         routing_usage = {"input_tokens": 20, "output_tokens": 5, "total_tokens": 25}
@@ -236,7 +236,7 @@ class TracingStoreTests(unittest.TestCase):
         reader = object()
         with patch("rag_workflow_lab.tracing.retrieve", return_value=matches) as retrieve:
             result = answer_routed(reader, self.writer, embedder, client, GeneratorSettings("gpt-6-luna"),
-                                   "index", question, run_id="demo", question_id="atlas-size")
+                                   "index", question, run_id="demo", question_id="atlas-size", evidence_fallback=False)
         retrieve.assert_called_once_with(reader, embedder, "index", question, limit=5)
         self.assertTrue(result["ok"])
         self.assertEqual(result["answer"], answer)

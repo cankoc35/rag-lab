@@ -1,6 +1,6 @@
 # Current status
 
-**Last updated:** 2026-12-15. This is the current implementation boundary.
+**Last updated:** 2026-12-16. This is the current implementation boundary.
 Detailed dated records are in [STATUS_HISTORY.md](STATUS_HISTORY.md);
 plans are in [ROADMAP](ROADMAP.md), decisions in [PROJECT_CONTEXT](PROJECT_CONTEXT.md),
 and code/artifact paths in [HANDOFF](HANDOFF.md).
@@ -12,6 +12,83 @@ artifact caveats and next live-retrieval increment. Its report/runtime-code hash
 checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
+
+## Router checklist default — 2026-12-16
+
+The owner selected `answer_evidence_v2` for normal routed runs. Router v5
+still makes the initial choice. Simple and Enhanced return the checklist
+with their answer, and insufficient evidence can trigger one fallback.
+Standalone workflows retain their existing behavior. Historical Router
+comparisons explicitly select their original evidence policies; the normal
+evaluation runner records the checklist prompt hash. All 472 unit tests and
+103 PostgreSQL integration tests passed.
+
+## Evidence checklist follow-up — 2026-12-16
+
+Compared both evidence formats on ten additional development cases. The sample
+included the five unused document-boundary questions (`RB01`, `RB04`,
+`RB06`, `RB07`, `RB08`), three tool-related questions
+(`ATLAS-BACKUP-TARGET`, `ATLAS-DEVICE-RANGE-STATS`, `R4-BACKUP-INTEGRITY`),
+and two expected abstentions (`P123`, `P30`). Both policies used Router v5;
+the runner alternated which policy went first. Grading used the existing
+answer requirements.
+
+| Evidence format | Rubric correct | Correct abstentions | Fallbacks | API requests | Median end to end | Estimated cost | Uncached estimate |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Status only | 10/10 | 2/2 | 2 | 32 | 25.20 s | $0.006066690 | $0.005862400 |
+| Checklist | 10/10 | 2/2 | 2 | 32 | 25.69 s | $0.005873830 | $0.006389500 |
+
+Both policies chose the same initial and final workflow on every question.
+The only fallbacks were `P123` (Simple to Enhanced) and `P30` (Enhanced to
+Agentic). Both still abstained as expected. On `P30`, the checklist variant
+confirmed that the `not_found` quote was present and retained an insufficient
+status. Its final Agentic answer correctly declined to infer success, but
+cited a lookup for `ATLAS-ARCHIVE-DAILY` rather than the requested
+`ATLAS-BACKUP-DAILY` job. The preceding Enhanced attempt had queried the
+correct job and found no record. The answer rubric scores the conclusion;
+the trace exposes the entity mismatch.
+
+This batch showed equal answer and routing outcomes. The earlier RB03
+recovery remains a single diagnostic gain from the development cases.
+
+The local input is `outputs/evaluation/router-checklist-followup-v1.json`.
+See `outputs/evaluation/evaluation-20261215T210408569326Z/` for the 20 attempts,
+editorial judgments and summary. The input and prompt hashes, PostgreSQL
+trace readback, and offline replay were verified.
+
+## Evidence checklist development check — 2026-12-15
+
+Added the opt-in `answer_evidence_v2` format. The existing Simple or Enhanced
+answer request lists the requested facts first and supplies a source label and
+quote for each. Python checks each quote against the source sent to the model
+and marks missing or unverified evidence in the trace. The model is still
+responsible for listing every requested fact and judging whether its quote
+supports the fact. The alternate format makes no separate validation request.
+
+Compared both evidence formats with Router v5 on the same three development
+questions. The previous format and the checklist both allow one fallback.
+
+| Evidence format | Fully correct | Fallbacks | Hosted requests | Median end to end | Estimated API cost |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Status only | 2/3 | 0 | 6 | 2.56 s | $0.000351280 |
+| Checklist | 3/3 | 1 | 8 | 3.00 s | $0.002406550 |
+
+- **RB03:** The checklist found quotes for four of five entries in Simple and
+  marked the exact hostname missing. Enhanced found the hostname in
+  `LOCAL-INVENTORY` and cited it as `[S3]`. The correct answer named
+  `atlas-replica-01`, and all five quotes passed. The attempt took 39.55 s
+  and four hosted requests, including one Enhanced tool selection. An
+  `explain_query` tool ran, but its result was not cited.
+- **RB02 and RB05:** Both formats gave complete answers using Simple, with
+  two hosted requests each.
+- **Cost:** The status-only run used more cached input. At uncached rates,
+  the same recorded tokens would cost $0.000914500 and $0.002073400.
+
+All six attempts matched PostgreSQL traces. The local artifacts
+`outputs/evaluation/evaluation-20261215T205502534013Z/` include the saved
+comparison, editorial judgments and replayed summary. All 472 unit tests and
+103 PostgreSQL integration tests passed at this checkpoint.
+[Reproduction command](COMMANDS.md#compare-the-fallback-status-and-evidence-checklist).
 
 ## Evidence-triggered Router fallback — 2026-12-15
 
@@ -25,10 +102,39 @@ keeps the initial route, final workflow and calls from both attempts.
 469 unit tests and 102 local PostgreSQL integration tests passed with model
 responses stubbed where needed. These checks cover a sufficient Simple answer,
 a document-gap recovery, a second insufficient answer that stops, and an
-Enhanced-to-Agentic fallback. Next, use the
-[paired Luna comparison](COMMANDS.md#compare-router-v5-with-and-without-evidence-fallback)
-to measure answer completeness, unnecessary fallbacks, API cost and latency.
-The live quality gain is unmeasured.
+Enhanced-to-Agentic fallback.
+
+### Live Luna development check
+
+Both policies used Router v5 and started with Simple on the three boundary
+questions. Editorial review scores complete answers against all frozen
+requirements. Timings and token-based cost estimates include every hosted request.
+
+| Policy | Fully correct | Fallbacks | Hosted requests | Median end to end | Estimated API cost |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Router v5 | 2/3 | 0 | 6 | 2.69 s | $0.000969450 |
+| Router v5 with fallback | 2/3 | 0 | 6 | 2.69 s | $0.001068450 |
+
+- **RB03:** Both versions received the same five chunks, none of which named
+  `atlas-replica-01`. Both answers omitted the required hostname. Luna returned
+  `sufficient` in the fallback variant, so the Router stayed with Simple.
+- **RB02 and RB05:** Both variants met the frozen answer requirements and
+  finished with Simple.
+- **Separate P21 diagnostic:** Selected because Simple had previously reported
+  missing documentation. Luna returned `insufficient_evidence` with type
+  `document`. The Router ran Enhanced once and the final answer cited the
+  recovered Hash-index documentation. The strict rubric still scored both
+  answers 0 because both omitted the explicit `=` operator. The baseline took
+  2.51 s, two requests, and $0.000379325. The fallback took 35.95 s, four
+  requests, and $0.001089800. Each made one initial Router request.
+
+All eight attempts matched their PostgreSQL traces and both offline runtime
+replays matched the saved reports. Each run directory contains
+`comparison.json`, `judgments.json`, and `summary.json`.
+The boundary run is `outputs/evaluation/evaluation-20261215T204305369100Z/`;
+the P21 diagnostic is `outputs/evaluation/evaluation-20261215T204441756382Z/`.
+This development check demonstrated a live
+fallback and one missed trigger, with no gain in full-answer correctness.
 
 ## Simple and Enhanced routing boundary check — 2026-12-15
 

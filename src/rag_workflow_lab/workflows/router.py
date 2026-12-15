@@ -11,6 +11,7 @@ from rag_workflow_lab.workflows import agentic, answer_evidence, enhanced, simpl
 
 
 PROMPT_VERSION = "router_v5"
+DEFAULT_EVIDENCE_PROMPT_VERSION = answer_evidence.CHECKLIST_VERSION
 WORKFLOWS = ("simple", "enhanced", "agentic")
 
 
@@ -55,11 +56,12 @@ def choose_workflow(client, generator: GeneratorSettings, question: str, *, writ
 def answer_question(connection, writer, embedder, client, generator: GeneratorSettings, index_id: str,
                     question: str, *, run_id=None, question_id=None, enhanced_options: dict | None = None,
                     agentic_registry: dict | None = None, prompt_version: str = PROMPT_VERSION,
-                    evidence_fallback=False) -> dict:
+                    evidence_fallback=True, evidence_prompt_version=DEFAULT_EVIDENCE_PROMPT_VERSION) -> dict:
     """Run the routing decision and all workflow attempts under the same trace.
 
     Enhanced options supply its scorer, reranker settings and any tool state bindings.
     The Agentic registry supplies all tools available for that run.
+    The default checks evidence in Simple and Enhanced and permits one fallback.
     """
     if writer is connection or not writer.autocommit:
         raise ValueError("Tracing requires a separate autocommit writer connection.")
@@ -78,10 +80,11 @@ def answer_question(connection, writer, embedder, client, generator: GeneratorSe
         "elapsed_seconds": decision["elapsed_seconds"],
     }
     if evidence_fallback:
-        routing.update(evidence_fallback=True, final_workflow=selected)
+        routing.update(evidence_fallback=True, evidence_prompt_version=evidence_prompt_version, final_workflow=selected)
 
     def run_workflow(workflow, *, finalize_trace):
-        options = {"report_evidence": True, "finalize_trace": finalize_trace} if evidence_fallback else {}
+        options = ({"evidence_prompt_version": evidence_prompt_version, "finalize_trace": finalize_trace}
+                   if evidence_fallback else {})
         if workflow == "simple":
             return simple.answer_question(connection, writer, embedder, client, generator, index_id, question,
                                           trace_id=trace_id, **options)

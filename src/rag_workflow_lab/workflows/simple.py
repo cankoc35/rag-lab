@@ -18,13 +18,13 @@ PROMPT_VERSION = "answer_v1"
 
 def answer_question(connection, writer, embedder, client, generator, index_id: str, question: str,
                     *, run_id=None, question_id=None, configuration=None, trace_id=None,
-                    report_evidence=False, finalize_trace=True) -> dict:
+                    evidence_prompt_version: str | None = None, finalize_trace=True) -> dict:
     """Use only the raw question and retrieved chunks; callers own clients/connections."""
     if writer is connection or not writer.autocommit:
         raise ValueError("Tracing requires a separate autocommit writer connection.")
     instructions = files("rag_workflow_lab").joinpath(f"prompts/{PROMPT_VERSION}.md").read_text(encoding="utf-8")
-    if report_evidence:
-        instructions = answer_evidence.add_instructions(instructions)
+    if evidence_prompt_version:
+        instructions = answer_evidence.add_instructions(instructions, evidence_prompt_version)
     settings = embedder.settings
     trace_configuration = {
         **(configuration or {}), "generator": asdict(generator),
@@ -36,8 +36,8 @@ def answer_question(connection, writer, embedder, client, generator, index_id: s
         "citation_validation": CITATION_VERSION,
         "context_policy": "All retrieved chunks, whole and untruncated; no final token budget selected.",
     }
-    if report_evidence:
-        trace_configuration["answer_prompt"]["evidence_version"] = answer_evidence.PROMPT_VERSION
+    if evidence_prompt_version:
+        trace_configuration["answer_prompt"]["evidence_version"] = evidence_prompt_version
     if trace_id is None:
         trace_id = start_trace(writer, question, "simple", run_id=run_id, question_id=question_id,
                                configuration=trace_configuration)
@@ -50,7 +50,7 @@ def answer_question(connection, writer, embedder, client, generator, index_id: s
         raise
 
     prompt, sources = build_answer_input(question, matches)
-    if report_evidence and not sources:
+    if evidence_prompt_version and not sources:
         result = {**answer_evidence.NO_EVIDENCE, "trace_id": trace_id, "sources": sources,
                   "ok": True, "outcome": "abstained", "citation_validation": None, "trace_error": None}
         if finalize_trace:
@@ -64,10 +64,11 @@ def answer_question(connection, writer, embedder, client, generator, index_id: s
     result = generate_with_trace(writer, trace_id, "answer", client, generator, instructions=instructions,
                                  prompt=prompt, sources=sources, incomplete_error_type="IncompleteAnswer",
                                  on_request_error=finish_failed_request,
-                                 text_format=answer_evidence.TEXT_FORMAT if report_evidence else None)
-    if report_evidence:
+                                 text_format=answer_evidence.FORMATS.get(evidence_prompt_version))
+    if evidence_prompt_version:
         try:
-            result = answer_evidence.unpack(result)
+            result = answer_evidence.unpack(result, version=evidence_prompt_version, prompt=prompt,
+                                            writer=writer, trace_id=trace_id)
         except ValueError as exc:
             finish_failed_request(exc)
             raise
@@ -88,7 +89,7 @@ def answer_question(connection, writer, embedder, client, generator, index_id: s
         }
     if finalize_trace:
         finish_trace(writer, trace_id, answer=result["answer"], error=error)
-    if report_evidence:
+    if evidence_prompt_version:
         result["outcome"] = ("abstained" if result.get("evidence_status") == answer_evidence.INSUFFICIENT
                              else "answered") if ok else "error"
         result["trace_error"] = error

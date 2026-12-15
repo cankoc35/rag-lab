@@ -28,6 +28,7 @@ from rag_workflow_lab.store import (
     save_table_indexes_fixture, save_table_schema_fixture, save_table_statistics_fixture, save_tool_embeddings,
 )
 from rag_workflow_lab.tools import backup_run, database, query_plan, retrieval, table_indexes, table_schema, table_statistics
+from rag_workflow_lab.workflows.answer_evidence import CHECKLIST_VERSION, PROMPT_VERSION as STATUS_PROMPT_VERSION
 from rag_workflow_lab.workflows.enhanced import answer_question
 from rag_workflow_lab.workflows.router import answer_question as answer_routed
 
@@ -124,7 +125,11 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
                            "arguments": '{"table_name":"atlas_app.orders"}'}
         names = ("router_decision", "tool_selection", "answer")
         usages = [{"total_tokens": value} for value in (31, 80, 100)]
-        responses = [response('{"workflow":"enhanced"}'), response(calls=[statistics_call]), response(answer)]
+        evidence_answer = response(json.dumps({
+            "answer": answer, "missing_evidence_type": None,
+            "requirements": [{"fact": "Estimated rows", "source_label": "S1", "quote": '"estimated_rows": 80000'}],
+        }))
+        responses = [response('{"workflow":"enhanced"}'), response(calls=[statistics_call]), evidence_answer]
         for reply, usage in zip(responses, usages, strict=True):
             reply.usage = SimpleNamespace(model_dump=lambda mode, counts=usage: counts)
         self.client.responses.create.side_effect = responses
@@ -146,6 +151,8 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         workflow, status, final, config = traces[0]
         self.assertEqual((workflow, status, final), ("routed", "ok", answer))
         self.assertEqual(config["router"]["selected_workflow"], "enhanced")
+        self.assertEqual(config["router"]["final_workflow"], "enhanced")
+        self.assertEqual(config["router"]["evidence_prompt_version"], CHECKLIST_VERSION)
         self.assertGreaterEqual(config["router"]["elapsed_seconds"], 0)
         self.assertEqual(config["retrieval"]["method"], "hybrid")
         spans = self.writer.execute("""
@@ -153,7 +160,8 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
             """, (result["trace_id"],)).fetchall()
         self.assertEqual([name for name, _, _ in spans], [
             "router_decision", "search_documents", "hybrid_retrieval", "rerank", "document_gate",
-            "tool_discovery", "tool_selection", "tool_arguments", "get_table_statistics", "answer", "answer_citations",
+            "tool_discovery", "tool_selection", "tool_arguments", "get_table_statistics", "answer",
+            "answer_evidence_checklist", "answer_citations",
         ])
         self.assertEqual([(name, usage) for name, kind, usage in spans if kind == "llm"],
                          list(zip(names, usages, strict=True)))
@@ -233,7 +241,7 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
                         self.reader, self.writer, self.embedder, self.client, self.generator, "fixture-documents",
                         "What are the reporting lag limit and exact host?", run_id="fallback", question_id=question_id,
                         enhanced_options={"score_passage": self.scorer, "reranker_settings": self.reranker},
-                        agentic_registry={}, evidence_fallback=True,
+                        agentic_registry={}, evidence_prompt_version=STATUS_PROMPT_VERSION,
                     )
                 self.assertEqual(result["answer"], final["answer"])
                 self.assertEqual(result["outcome"], "abstained" if final == insufficient else "answered")
@@ -258,7 +266,7 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
             self.reader, self.writer, self.embedder, self.client, self.generator, "fixture-documents",
             question, run_id="fallback", question_id="lag",
             enhanced_options={"score_passage": self.scorer, "reranker_settings": self.reranker},
-            agentic_registry=registry, evidence_fallback=True,
+            agentic_registry=registry,
         )
         attempt = read_attempt(self.writer, "fallback", "routed", "lag", 0)
         self.assertEqual((result["answer"], attempt["answer"], attempt["status"]), (answer, answer, "ok"))
@@ -267,17 +275,48 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
                          ["router_decision", "agentic_turn_1", "agentic_turn_2"])
         self.assertEqual([tool["name"] for tool in attempt["tools"]], ["search_documents", "get_replica_lag"])
 
-    def test_router_keeps_a_sufficient_simple_answer(self):
-        answer = "The limit is 5 seconds [S1]."
+    def test_default_router_checklist_recovers_a_missing_hostname(self):
+        self.scorer.return_value = .97
+        self.documents[1]["text"] = "The exact reporting host is atlas-replica-01."
+        limit = {"fact": "Lag limit", "source_label": "S1", "quote": "The reporting lag limit is 5 seconds."}
+        missing = {"fact": "Exact reporting host", "source_label": None, "quote": None}
+        found = {**missing, "source_label": "S2", "quote": "The exact reporting host is atlas-replica-01."}
+        answer = "The limit is 5 seconds [S1]. The host is atlas-replica-01 [S2]."
         self.client.responses.create.side_effect = [
             response('{"workflow":"simple"}'),
-            response(json.dumps({"answer": answer, "evidence_status": "sufficient", "missing_evidence_type": None})),
+            response(json.dumps({"answer": "The limit is 5 seconds [S1]. The exact host is missing.",
+                                 "requirements": [limit, missing], "missing_evidence_type": "document"})),
+            response(json.dumps({"answer": answer, "requirements": [limit, found], "missing_evidence_type": None})),
         ]
         with patch("rag_workflow_lab.tracing.retrieve", return_value=self.documents[:1]):
             result = answer_routed(
                 self.reader, self.writer, self.embedder, self.client, self.generator, "fixture-documents",
+                "What are the reporting lag limit and exact host?", run_id="checklist", question_id="host",
+                enhanced_options={"score_passage": self.scorer, "reranker_settings": self.reranker},
+            )
+        self.assertEqual((result["answer"], result["evidence_status"]), (answer, "sufficient"))
+        attempt = read_attempt(self.writer, "checklist", "routed", "host", 0)
+        self.assertEqual(attempt["configuration"]["router"]["final_workflow"], "enhanced")
+        self.assertEqual(attempt["configuration"]["router"]["evidence_prompt_version"], CHECKLIST_VERSION)
+        self.assertEqual([call["name"] for call in attempt["model_calls"]], ["router_decision", "answer", "answer"])
+        checks = self.writer.execute("""
+            SELECT outputs FROM spans WHERE trace_id = %s AND name = 'answer_evidence_checklist' ORDER BY started_at
+        """, (result["trace_id"],)).fetchall()
+        self.assertEqual([[item["verified"] for item in row["requirements"]] for row, in checks],
+                         [[True, False], [True, True]])
+
+    def test_router_keeps_a_sufficient_simple_answer(self):
+        answer = "The limit is 5 seconds [S1]."
+        evidence_answer = response(json.dumps({
+            "answer": answer, "missing_evidence_type": None,
+            "requirements": [{"fact": "Lag limit", "source_label": "S1",
+                              "quote": "The reporting lag limit is 5 seconds."}],
+        }))
+        self.client.responses.create.side_effect = [response('{"workflow":"simple"}'), evidence_answer]
+        with patch("rag_workflow_lab.tracing.retrieve", return_value=self.documents[:1]):
+            result = answer_routed(
+                self.reader, self.writer, self.embedder, self.client, self.generator, "fixture-documents",
                 "What is the lag limit?", run_id="fallback", question_id="limit", agentic_registry={},
-                evidence_fallback=True,
             )
         attempt = read_attempt(self.writer, "fallback", "routed", "limit", 0)
         self.assertEqual((result["answer"], attempt["answer"], attempt["status"]), (answer, answer, "ok"))

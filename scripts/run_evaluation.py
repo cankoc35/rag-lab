@@ -41,6 +41,10 @@ DOCUMENT_DATASET = ROOT / "data/evaluation/dev/expanded_questions_v1_8.json"
 PRICES = {"normal": "0.10", "cached": "0.01", "write_30m": "0.125", "write_12h": "0.25", "output": "0.50"}
 PRICING_SOURCES = ["https://developers.openai.com/api/docs/models/gpt-6-luna",
                    "https://developers.openai.com/api/docs/guides/prompt-caching"]
+EVIDENCE_VARIANTS = {
+    "router_v5_fallback": answer_evidence.PROMPT_VERSION,
+    "router_v5_checklist": answer_evidence.CHECKLIST_VERSION,
+}
 
 
 def read_question_cases(path: Path, question_ids: list[str] | None) -> dict:
@@ -133,13 +137,19 @@ def main(argv=None) -> int:
         model, tokenizer = load_reranker(reranker, model_dir.resolve())
         workflows = build_workflows(reader, writer, embedder, client, settings.generator,
                                     partial(score, model, tokenizer, settings=reranker), reranker)
-        router_policies = ROUTER_COMPARISONS.get(args.compare_routers, (router.PROMPT_VERSION,))
+        router_prompts = {router.PROMPT_VERSION, router.DEFAULT_EVIDENCE_PROMPT_VERSION}
         if args.compare_routers:
-            workflows = {name: partial(workflows["routed"], prompt_version=name.removesuffix("_fallback"),
-                                       evidence_fallback=name.endswith("_fallback")) for name in router_policies}
-        router_prompts = {name.removesuffix("_fallback") for name in router_policies}
-        if args.compare_routers == "v5-fallback":
-            router_prompts.add(answer_evidence.PROMPT_VERSION)
+            routed = workflows["routed"]
+            workflows, router_prompts = {}, set()
+            for name in ROUTER_COMPARISONS[args.compare_routers]:
+                evidence_version = EVIDENCE_VARIANTS.get(name)
+                prompt_version = "router_v5" if evidence_version else name
+                options = {"evidence_fallback": False}
+                if evidence_version:
+                    options = {"evidence_fallback": True, "evidence_prompt_version": evidence_version}
+                    router_prompts.add(evidence_version)
+                workflows[name] = partial(routed, prompt_version=prompt_version, **options)
+                router_prompts.add(prompt_version)
         metadata = {
             "prices": PRICES, "pricing_sources": PRICING_SOURCES, "prices_checked_on": "2026-12-11",
             "api_request_policy": {"timeout_seconds": 30, "sdk_retries": 0,

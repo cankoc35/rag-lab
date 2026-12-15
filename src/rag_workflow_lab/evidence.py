@@ -30,7 +30,7 @@ SCHEMA = {
 }
 
 
-def _source_quote(quote: str, text: str) -> str | None:
+def source_quote(quote: str, text: str) -> str | None:
     """Recover literal source text; formatting recovery requires a unique span."""
     if quote in text:
         return quote
@@ -74,7 +74,7 @@ def validate_assessment(data: dict, sources: list[dict]) -> list[dict]:
         if (not isinstance(label, str) or label not in texts or not isinstance(quote, str)
                 or not quote.strip()):
             raise ValueError("Evidence requires a known source and a nonempty quote.")
-        actual = _source_quote(quote, texts[label])
+        actual = source_quote(quote, texts[label])
         if actual is None:
             raise ValueError("Evidence must match a passage in its cited source; formatting recovery must be unique.")
         verified.append({"source_label": label, "quote": actual})

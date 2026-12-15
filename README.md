@@ -21,9 +21,9 @@ expensive workflow that can gather the evidence needed to answer.
 The goal is to reduce total model calls and API cost while preserving answer
 accuracy.
 
-An optional evaluation policy lets Simple and Enhanced report when their
-sources are insufficient. The router can then run one fallback workflow
-without another routing request.
+Simple and Enhanced check source quotes for each requested fact during answer
+generation. If evidence is insufficient, the router can run one fallback
+workflow without another routing request.
 
 ### Simple RAG
 

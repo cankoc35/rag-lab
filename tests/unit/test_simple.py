@@ -10,6 +10,7 @@ from rag_workflow_lab.config import EmbeddingSettings, GeneratorSettings
 from rag_workflow_lab.embeddings import MODEL_ID, MODEL_REVISION
 from rag_workflow_lab.llm import build_answer_input
 from rag_workflow_lab.validation import CITATION_VERSION, validate_citations
+from rag_workflow_lab.workflows.answer_evidence import PROMPT_VERSION
 from rag_workflow_lab.workflows.simple import answer_question
 
 
@@ -81,7 +82,7 @@ class SimpleTests(unittest.TestCase):
         answer = "Documented answer [S1]."
         self.response.output_text = json.dumps({"answer": answer, "evidence_status": "sufficient",
                                                 "missing_evidence_type": None})
-        result = self.run_question(report_evidence=True, finalize_trace=False)
+        result = self.run_question(evidence_prompt_version=PROMPT_VERSION, finalize_trace=False)
         self.assertEqual((result["answer"], result["evidence_status"], result["outcome"]),
                          (answer, "sufficient", "answered"))
         self.citations.assert_called_once_with(self.writer, "trace", answer, result["sources"])
@@ -90,7 +91,7 @@ class SimpleTests(unittest.TestCase):
 
     def test_structured_mode_with_no_sources_skips_generation(self):
         self.matches.clear()
-        result = self.run_question(report_evidence=True, finalize_trace=False)
+        result = self.run_question(evidence_prompt_version=PROMPT_VERSION, finalize_trace=False)
         self.assertEqual((result["evidence_status"], result["outcome"]), ("insufficient_evidence", "abstained"))
         self.client.responses.create.assert_not_called()
         self.finish.assert_not_called()
