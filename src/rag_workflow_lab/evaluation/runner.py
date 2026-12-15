@@ -27,17 +27,17 @@ ROUTER_COMPARISONS = {
 
 
 def policy_order(available: dict) -> tuple[str, ...]:
-    for policies in (POLICIES, *ROUTER_COMPARISONS.values()):
+    for policies in (POLICIES, ("routed",), *ROUTER_COMPARISONS.values()):
         if available.keys() == set(policies):
             return policies
-    raise ValueError("Expected all four workflows or a supported set of Router versions.")
+    raise ValueError("Expected all four workflows, the current Router, or a supported Router comparison.")
 
 
 def run_batch(writer, questions: dict[str, str], workflows: dict, directory: Path, metadata: dict,
               *, case_labels: dict | None = None) -> Path:
     """Run a matched batch and save each finalized attempt."""
     policies = policy_order(workflows)
-    router_comparison = policies != POLICIES
+    router_comparison = "routed" not in policies
     if not questions:
         raise ValueError("Expected at least one evaluation question.")
     directory.mkdir(parents=True)
@@ -152,7 +152,7 @@ def _replay_comparison(saved: dict, judgments: dict | None, *, runtime_only: boo
     questions = saved["questions"]
     policies = saved["policies"]
     ordered_policies = policy_order(policies)
-    router_comparison = ordered_policies != POLICIES
+    router_comparison = "routed" not in ordered_policies
     if not questions:
         raise ValueError("Expected at least one evaluation question.")
     if judgments is not None and (judgments.keys() != policies.keys()

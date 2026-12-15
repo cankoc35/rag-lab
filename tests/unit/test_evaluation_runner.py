@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import json
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 from rag_workflow_lab.evaluation.runner import POLICIES, ROUTER_COMPARISONS, replay_comparison, run_batch
 
@@ -127,6 +127,38 @@ class EvaluationReplayTests(unittest.TestCase):
         self.assertEqual((heldout["accuracy"], heldout["median_seconds"], heldout["total_tokens"]), (1, 8, 0))
         self.assertEqual(heldout["abstention"]["f1"], 1)
         self.assertEqual(report["by_split"]["heldout"]["router_overhead"]["api_requests"], 0)
+
+    def test_router_only_batch_keeps_question_ids_and_supports_split_replay(self):
+        questions = {"P01": "What does EXPLAIN do?", "N001": "Is this known?"}
+        labels = {"P01": {"split": "development", "expected_abstention": False},
+                  "N001": {"split": "heldout", "expected_abstention": True}}
+        base = self.saved["policies"]["routed"]["P01"]
+        results = [{**base, "status": "ok", "workflow": "simple"},
+                   {**base, "trace_id": "second", "status": "ok", "workflow": "enhanced"}]
+        routed = Mock(side_effect=[{"outcome": "answered"}, {"outcome": "abstained"}])
+
+        with TemporaryDirectory() as directory, patch(
+            "rag_workflow_lab.evaluation.runner.read_attempt", side_effect=results
+        ) as read:
+            output = run_batch(None, questions, {"routed": routed}, Path(directory) / "router-run",
+                               {"prices": self.saved["prices"]}, case_labels=labels)
+            saved = json.loads(output.read_text())
+            grades = json.loads(output.with_name("judgments.json").read_text())
+            runtime = json.loads(output.with_name("runtime_summary.json").read_text())
+
+        self.assertEqual(routed.call_args_list,
+                         [call(question, run_id="router-run", question_id=qid) for qid, question in questions.items()])
+        self.assertEqual([args.args[1:4] for args in read.call_args_list],
+                         [("router-run", "routed", qid) for qid in questions])
+        self.assertEqual(saved["run_id"], "router-run")
+        self.assertEqual(list(saved["policies"]), ["routed"])
+        self.assertEqual(list(saved["policies"]["routed"]), list(questions))
+        self.assertEqual(runtime["router_routes"], {"simple": 1, "enhanced": 1})
+        self.assertEqual(runtime["router_overhead"]["api_requests"], 2)
+        self.assertEqual(runtime["by_split"]["heldout"]["summary"]["routed"]["questions"], 1)
+        grades["routed"] = {"P01": {"full_correctness": 1, "abstained": False},
+                            "N001": {"full_correctness": 1, "abstained": True}}
+        self.assertEqual(replay_comparison(saved, grades)["summary"]["routed"]["complete_answers"], 2)
 
     def test_pilot30_preserves_the_original_twenty_questions_and_rubrics(self):
         root = Path(__file__).resolve().parents[2]

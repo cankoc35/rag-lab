@@ -13,6 +13,14 @@ checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
 
+## Router-only 200-question launcher — 2026-12-16
+
+The [Router-only command](COMMANDS.md#run-only-the-router-on-the-200-question-set)
+uses the same 200 question IDs and texts as the saved workflow baseline.
+The runner checkpoints one routed record per question and reports metrics for
+the 120 development and 80 held-out cases separately. An offline dry run
+verified all 200 routed calls using stubs. The hosted batch is pending.
+
 ## Router checklist default — 2026-12-16
 
 The owner selected `answer_evidence_v2` for normal routed runs. Router v5

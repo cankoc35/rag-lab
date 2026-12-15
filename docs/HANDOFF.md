@@ -25,6 +25,11 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
+- **Router-only launcher:** `bash scripts/run_router_200.sh --call-api` runs
+  the current Router on the existing 200-question manifest. The IDs and texts
+  match the saved workflow baseline. The hosted batch is pending.
+  [Command and outputs](COMMANDS.md#run-only-the-router-on-the-200-question-set).
+
 - **Router default:** Normal routed runs use Router v5 for the initial choice
   and `answer_evidence_v2` for one possible fallback. Historical comparisons
   select their original evidence policies explicitly.

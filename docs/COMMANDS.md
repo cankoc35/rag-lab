@@ -1212,6 +1212,29 @@ as shown in the [30-question instructions](#run-the-30-question-development-batc
 The replay's `by_split` section reports runtime and, after grading, answer
 quality for each split independently.
 
+### Run only the Router on the 200-question set
+
+Use the current Router v5 with its default evidence checklist and one possible
+fallback. The run creates one routed record per question. Each record includes
+the workflow chosen by the Router and any fallback.
+
+```sh
+bash scripts/run_router_200.sh --call-api
+```
+
+To run it in the background on macOS:
+
+```sh
+mkdir -p outputs/evaluation
+nohup caffeinate -i bash scripts/run_router_200.sh --call-api > "outputs/evaluation/router200-$(date +%Y%m%d-%H%M%S).log" 2>&1 < /dev/null &
+```
+
+The runner prints each question ID and checkpoints `comparison.json` under a
+new `outputs/evaluation/evaluation-*/` directory. The final log line gives the
+exact path. The saved `judgments.json` and `runtime_summary.json` cover the
+`routed` policy. Match the new results with the original 200-question records
+by question ID and grade them against the same manifest.
+
 ### Run the 20-question development batch in the background
 
 Run this from the repository root on macOS with PostgreSQL running. The fixed

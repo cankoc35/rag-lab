@@ -9,7 +9,7 @@
 #   "openai==3.51.0",
 # ]
 # ///
-"""Record a matched Simple, Enhanced, Agentic, and Router evaluation batch."""
+"""Record a matched workflow evaluation or run only the Router."""
 
 import argparse
 from datetime import datetime, timezone
@@ -89,8 +89,10 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("questions", type=Path, help="Development questions JSON or a case manifest keyed by question ID.")
     parser.add_argument("--question-id", action="append", help="Select one question. Repeat to select a subset.")
-    parser.add_argument("--compare-routers", nargs="?", const="v2-v3", choices=ROUTER_COMPARISONS,
-                        help="Compare the selected Router policies on every question (default v2-v3).")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--compare-routers", nargs="?", const="v2-v3", choices=ROUTER_COMPARISONS,
+                       help="Compare the selected Router policies on every question (default v2-v3).")
+    modes.add_argument("--router-only", action="store_true", help="Run only the current Router on each question.")
     parser.add_argument("--call-api", action="store_true", help="Allow hosted requests and trace writes.")
     args = parser.parse_args(argv)
     if not args.call_api:
@@ -138,6 +140,8 @@ def main(argv=None) -> int:
         workflows = build_workflows(reader, writer, embedder, client, settings.generator,
                                     partial(score, model, tokenizer, settings=reranker), reranker)
         router_prompts = {router.PROMPT_VERSION, router.DEFAULT_EVIDENCE_PROMPT_VERSION}
+        if args.router_only:
+            workflows = {"routed": workflows["routed"]}
         if args.compare_routers:
             routed = workflows["routed"]
             workflows, router_prompts = {}, set()
