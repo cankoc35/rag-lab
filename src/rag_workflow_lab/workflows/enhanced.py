@@ -15,6 +15,7 @@ from rag_workflow_lab.tracing import (
     validate_citations_with_trace,
 )
 from rag_workflow_lab.validation import CITATION_VERSION, validate_citations
+from rag_workflow_lab.workflows import answer_evidence
 from rag_workflow_lab.workflows.enhanced_tools import ANSWER_PROMPT_VERSION as TOOL_ANSWER_PROMPT_VERSION
 from rag_workflow_lab.workflows.enhanced_tools import excluded_tools, prepare_tool_context, tool_workflow_version
 
@@ -59,7 +60,7 @@ def answer_question(connection, embedder, client, generator, index_id: str, ques
                     tool_index_id: str | None = None, replica_state_id: str | None = None,
                     schema_state_id: str | None = None, table_index_state_id: str | None = None,
                     plan_state_id: str | None = None, backup_state_id: str | None = None,
-                    statistics_state_id: str | None = None) -> dict:
+                    statistics_state_id: str | None = None, report_evidence=False, finalize_trace=True) -> dict:
     """Optionally record the entire workflow using a separate autocommit writer.
 
     The caller supplies the loaded scorer's settings; no model identity is inferred.
@@ -94,7 +95,7 @@ def answer_question(connection, embedder, client, generator, index_id: str, ques
         if trace_id is not None:
             raise ValueError("Reusing an Enhanced trace requires its writer connection.")
         return _answer_question(connection, embedder, client, generator, index_id, question, score_passage,
-                                mode=mode, prompt_version=prompt_version, **tool_options)
+                                mode=mode, prompt_version=prompt_version, report_evidence=report_evidence, **tool_options)
     if writer is connection or not writer.autocommit:
         raise ValueError("Tracing requires a separate autocommit writer connection.")
     if reranker_settings is None:
@@ -123,6 +124,8 @@ def answer_question(connection, embedder, client, generator, index_id: str, ques
         "answer_prompt_version": prompt_version,
         "citation_validation": CITATION_VERSION,
     }
+    if report_evidence:
+        trace_configuration["answer_evidence_version"] = answer_evidence.PROMPT_VERSION
     if trace_id is None:
         trace_id = start_trace(writer, question, "enhanced", run_id=run_id, question_id=question_id,
                                configuration=trace_configuration)
@@ -131,7 +134,7 @@ def answer_question(connection, embedder, client, generator, index_id: str, ques
     try:
         result = _answer_question(connection, embedder, client, generator, index_id, question, score_passage,
                                   mode=mode, prompt_version=prompt_version, writer=writer, trace_id=trace_id,
-                                  reranker_settings=reranker, **tool_options)
+                                  reranker_settings=reranker, report_evidence=report_evidence, **tool_options)
     except Exception as exc:
         finish_trace(writer, trace_id, error={"type": type(exc).__name__, "message": "Enhanced workflow failed."})
         raise
@@ -140,14 +143,17 @@ def answer_question(connection, embedder, client, generator, index_id: str, ques
     }
     if result["citation_validation"] is not None and not result["citation_validation"]["valid"]:
         error = {"type": "CitationValidationError", "message": "Answer cites labels outside the supplied sources."}
-    finish_trace(writer, trace_id, answer=result["answer"], error=error)
+    if finalize_trace:
+        finish_trace(writer, trace_id, answer=result["answer"], error=error)
+    if report_evidence:
+        result["trace_error"] = error
     return {"trace_id": trace_id, **result}
 
 
 def _answer_question(connection, embedder, client, generator, index_id, question, score_passage,
                      *, mode, prompt_version, writer=None, trace_id=None, reranker_settings=None,
                      tool_index_id=None, replica_state_id=None, schema_state_id=None, table_index_state_id=None,
-                     plan_state_id=None, backup_state_id=None, statistics_state_id=None) -> dict:
+                     plan_state_id=None, backup_state_id=None, statistics_state_id=None, report_evidence=False) -> dict:
     """Generate from accepted context; normal evidence rejection returns a fixed abstention."""
     tools_enabled = tool_index_id is not None
     prepared = prepare_context(connection, embedder, index_id, question, score_passage,
@@ -163,23 +169,30 @@ def _answer_question(connection, embedder, client, generator, index_id, question
     prompt, sources = ((prepared["answer_prompt"], prepared["evidence_sources"]) if tools_enabled else
                        build_answer_input(question, prepared["context"]))
     if not sources:
-        return {**prepared, "ok": True, "outcome": "abstained",
-                "answer": "The supplied evidence is insufficient to answer this question.",
-                "sources": [], "generation": None, "citation_validation": None}
+        evidence = answer_evidence.NO_EVIDENCE if report_evidence else {}
+        return {**prepared, "ok": True, "outcome": "abstained", "answer": answer_evidence.NO_EVIDENCE["answer"],
+                **evidence, "sources": [], "generation": None, "citation_validation": None}
 
     instructions = files("rag_workflow_lab").joinpath(f"prompts/{prompt_version}.md").read_text(encoding="utf-8")
+    if report_evidence:
+        instructions = answer_evidence.add_instructions(instructions)
+    options = {"text_format": answer_evidence.TEXT_FORMAT} if report_evidence else {}
     if writer is None:
-        response = generate_text(client, generator, instructions=instructions, prompt=prompt)
+        response = generate_text(client, generator, instructions=instructions, prompt=prompt, **options)
     else:
         response = generate_with_trace(writer, trace_id, "answer", client, generator,
-                                       instructions=instructions, prompt=prompt)
+                                       instructions=instructions, prompt=prompt, **options)
+    if report_evidence:
+        response = answer_evidence.unpack(response)
     ok = response["status"] == "completed" and bool(response["answer"].strip())
     validation = None
     if ok:
         validation = (validate_citations(response["answer"], sources) if writer is None
                       else validate_citations_with_trace(writer, trace_id, response["answer"], sources))
         ok = validation["valid"]
-    return {**prepared, "ok": ok, "outcome": "answered" if ok else "error",
+    evidence = {key: response[key] for key in ("evidence_status", "missing_evidence_type") if key in response}
+    outcome = ("abstained" if evidence.get("evidence_status") == answer_evidence.INSUFFICIENT else "answered") if ok else "error"
+    return {**prepared, **evidence, "ok": ok, "outcome": outcome,
             "citation_validation": validation,
             "answer": response["answer"], "sources": sources, "generation": {
                 "prompt_version": prompt_version,

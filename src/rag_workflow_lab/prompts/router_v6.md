@@ -13,6 +13,7 @@ question. Apply these rules in order.
    behavior. One search can support several related facts.
 
 Examples:
+
 - "What deadline does the documented backup policy set?" → `simple`
 - "When did the dated backup run finish according to the saved record?" → `agentic`
 - "Did the dated backup run meet its documented deadline?" → `enhanced`

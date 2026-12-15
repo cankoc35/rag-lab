@@ -19,6 +19,7 @@ from scripts.import_table_statistics import load_fixture as load_statistics_fixt
 from scripts.run_agentic_rag import atlas_tools
 from scripts.run_evaluation import PRICES, build_workflows
 from rag_workflow_lab.evaluation.runner import POLICIES, replay_comparison, run_batch
+from rag_workflow_lab.evaluation.records import read_attempt
 from rag_workflow_lab.config import load_database_settings, load_settings
 from rag_workflow_lab import source_context
 from rag_workflow_lab.embeddings import ADAPTER_VERSION, DOCUMENT_PREFIX, NORMALIZATION, QUERY_PREFIX, EmbeddingResult
@@ -209,6 +210,80 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         ])
         self.assertEqual([(name, usage) for name, kind, usage in spans if kind == "llm"],
                          list(zip(names, usages, strict=True)))
+
+    def test_router_retries_simple_with_enhanced_only_once(self):
+        self.scorer.return_value = .97
+        self.documents[1]["text"] = "The exact reporting host is atlas-replica-01."
+        insufficient = {
+            "answer": "The lag limit is 5 seconds [S1]. The sources do not name the host.",
+            "evidence_status": "insufficient_evidence", "missing_evidence_type": "document",
+        }
+        for question_id, final in (
+            ("recovered", {"answer": "The limit is 5 seconds [S1]. The host is atlas-replica-01 [S2].",
+                           "evidence_status": "sufficient", "missing_evidence_type": None}),
+            ("still-missing", insufficient),
+        ):
+            with self.subTest(question_id=question_id):
+                self.client.reset_mock()
+                self.client.responses.create.side_effect = [
+                    response('{"workflow":"simple"}'), response(json.dumps(insufficient)), response(json.dumps(final)),
+                ]
+                with patch("rag_workflow_lab.tracing.retrieve", return_value=self.documents[:1]):
+                    result = answer_routed(
+                        self.reader, self.writer, self.embedder, self.client, self.generator, "fixture-documents",
+                        "What are the reporting lag limit and exact host?", run_id="fallback", question_id=question_id,
+                        enhanced_options={"score_passage": self.scorer, "reranker_settings": self.reranker},
+                        agentic_registry={}, evidence_fallback=True,
+                    )
+                self.assertEqual(result["answer"], final["answer"])
+                self.assertEqual(result["outcome"], "abstained" if final == insufficient else "answered")
+                attempt = read_attempt(self.writer, "fallback", "routed", question_id, 0)
+                self.assertEqual((attempt["status"], attempt["answer"], attempt["workflow"]),
+                                 ("ok", final["answer"], "simple"))
+                self.assertEqual(attempt["configuration"]["router"]["final_workflow"], "enhanced")
+                self.assertEqual([call["name"] for call in attempt["model_calls"]],
+                                 ["router_decision", "answer", "answer"])
+                for call in self.client.responses.create.call_args_list[1:]:
+                    self.assertEqual(call.kwargs["text"]["format"]["name"], "answer_with_evidence")
+
+    def test_router_retries_enhanced_without_sources_with_agentic(self):
+        question = "What replay lag is recorded for atlas-replica-01?"
+        answer = "The recorded replay lag is 12 seconds [S1]."
+        self.client.responses.create.side_effect = [
+            response('{"workflow":"enhanced"}'), response(calls=[self.call]), response(answer),
+        ]
+        with patch("scripts.run_agentic_rag.get_embedding_index"):
+            registry = atlas_tools(self.reader, self.embedder.settings)
+        result = answer_routed(
+            self.reader, self.writer, self.embedder, self.client, self.generator, "fixture-documents",
+            question, run_id="fallback", question_id="lag",
+            enhanced_options={"score_passage": self.scorer, "reranker_settings": self.reranker},
+            agentic_registry=registry, evidence_fallback=True,
+        )
+        attempt = read_attempt(self.writer, "fallback", "routed", "lag", 0)
+        self.assertEqual((result["answer"], attempt["answer"], attempt["status"]), (answer, answer, "ok"))
+        self.assertEqual(attempt["configuration"]["router"]["final_workflow"], "agentic")
+        self.assertEqual([call["name"] for call in attempt["model_calls"]],
+                         ["router_decision", "agentic_turn_1", "agentic_turn_2"])
+        self.assertEqual([tool["name"] for tool in attempt["tools"]], ["search_documents", "get_replica_lag"])
+
+    def test_router_keeps_a_sufficient_simple_answer(self):
+        answer = "The limit is 5 seconds [S1]."
+        self.client.responses.create.side_effect = [
+            response('{"workflow":"simple"}'),
+            response(json.dumps({"answer": answer, "evidence_status": "sufficient", "missing_evidence_type": None})),
+        ]
+        with patch("rag_workflow_lab.tracing.retrieve", return_value=self.documents[:1]):
+            result = answer_routed(
+                self.reader, self.writer, self.embedder, self.client, self.generator, "fixture-documents",
+                "What is the lag limit?", run_id="fallback", question_id="limit", agentic_registry={},
+                evidence_fallback=True,
+            )
+        attempt = read_attempt(self.writer, "fallback", "routed", "limit", 0)
+        self.assertEqual((result["answer"], attempt["answer"], attempt["status"]), (answer, answer, "ok"))
+        self.assertEqual(attempt["configuration"]["router"]["final_workflow"], "simple")
+        self.assertEqual([call["name"] for call in attempt["model_calls"]], ["router_decision", "answer"])
+        self.document_search.assert_not_called()
 
     def test_evaluation_batch_records_all_four_real_workflow_paths(self):
         question = "What is the estimated row count of atlas_app.orders?"

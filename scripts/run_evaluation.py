@@ -30,7 +30,7 @@ from rag_workflow_lab.store import get_tool_embedding_index
 from rag_workflow_lab.tool_retrieval import validate_tool_index
 from rag_workflow_lab.tools.retrieval import make_search_documents
 from rag_workflow_lab.tracing import MAX_MODEL_REQUEST_ATTEMPTS
-from rag_workflow_lab.workflows import agentic, enhanced, router, simple
+from rag_workflow_lab.workflows import agentic, answer_evidence, enhanced, router, simple
 from scripts.check_retrieval import validate_index_scope
 from scripts.run_agentic_rag import DOCUMENT_INDEX_ID, ROOT, STATE_ID, atlas_tools
 from scripts.run_agentic_rag import run_question as run_agentic
@@ -86,7 +86,7 @@ def main(argv=None) -> int:
     parser.add_argument("questions", type=Path, help="Development questions JSON or a case manifest keyed by question ID.")
     parser.add_argument("--question-id", action="append", help="Select one question. Repeat to select a subset.")
     parser.add_argument("--compare-routers", nargs="?", const="v2-v3", choices=ROUTER_COMPARISONS,
-                        help="Compare the selected Router prompts on every question (default v2-v3).")
+                        help="Compare the selected Router policies on every question (default v2-v3).")
     parser.add_argument("--call-api", action="store_true", help="Allow hosted requests and trace writes.")
     args = parser.parse_args(argv)
     if not args.call_api:
@@ -133,9 +133,13 @@ def main(argv=None) -> int:
         model, tokenizer = load_reranker(reranker, model_dir.resolve())
         workflows = build_workflows(reader, writer, embedder, client, settings.generator,
                                     partial(score, model, tokenizer, settings=reranker), reranker)
-        router_prompts = ROUTER_COMPARISONS.get(args.compare_routers, (router.PROMPT_VERSION,))
+        router_policies = ROUTER_COMPARISONS.get(args.compare_routers, (router.PROMPT_VERSION,))
         if args.compare_routers:
-            workflows = {name: partial(workflows["routed"], prompt_version=name) for name in router_prompts}
+            workflows = {name: partial(workflows["routed"], prompt_version=name.removesuffix("_fallback"),
+                                       evidence_fallback=name.endswith("_fallback")) for name in router_policies}
+        router_prompts = {name.removesuffix("_fallback") for name in router_policies}
+        if args.compare_routers == "v5-fallback":
+            router_prompts.add(answer_evidence.PROMPT_VERSION)
         metadata = {
             "prices": PRICES, "pricing_sources": PRICING_SOURCES, "prices_checked_on": "2026-12-11",
             "api_request_policy": {"timeout_seconds": 30, "sdk_retries": 0,
@@ -149,7 +153,7 @@ def main(argv=None) -> int:
                 "sentence-transformers", "transformers", "torch", "tokenizers", "psycopg", "openai",
             )},
             "prompt_sha256": {name: file_sha256(ROOT / f"src/rag_workflow_lab/prompts/{name}.md") for name in (
-                *router_prompts, enhanced.SELECTOR_PROMPT_VERSION, enhanced.STATISTICS_ANSWER_PROMPT_VERSION,
+                *sorted(router_prompts), enhanced.SELECTOR_PROMPT_VERSION, enhanced.STATISTICS_ANSWER_PROMPT_VERSION,
                 agentic.CONTROLLER_PROMPT_VERSION, agentic.ANSWER_PROMPT_VERSION,
             )},
         }

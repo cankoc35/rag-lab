@@ -25,6 +25,11 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
+- **Evidence fallback experiment:** `--compare-routers v5-fallback` compares
+  the same Router v5 prompt with and without one evidence-triggered retry.
+  See [STATUS](STATUS.md#evidence-triggered-router-fallback--2026-12-15) and
+  [the evaluation command](COMMANDS.md#compare-router-v5-with-and-without-evidence-fallback).
+
 - **Document routing boundary checked, 2026-12-15:** Both routers answered
   7/8 new development questions completely. Single-pass Simple retrieval
   answered two cross-document cases. On `RB03`, both Simple attempts missed

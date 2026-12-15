@@ -13,6 +13,23 @@ checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
 
+## Evidence-triggered Router fallback — 2026-12-15
+
+Added an opt-in development policy that uses the existing final answer request
+in Simple and Enhanced to return structured evidence status. An empty source
+list reports insufficient evidence without answer generation. The Router
+runs Enhanced for a document gap in Simple and Agentic for other Simple gaps
+or insufficient Enhanced evidence. It tries at most one fallback. The trace
+keeps the initial route, final workflow and calls from both attempts.
+
+469 unit tests and 102 local PostgreSQL integration tests passed with model
+responses stubbed where needed. These checks cover a sufficient Simple answer,
+a document-gap recovery, a second insufficient answer that stops, and an
+Enhanced-to-Agentic fallback. Next, use the
+[paired Luna comparison](COMMANDS.md#compare-router-v5-with-and-without-evidence-fallback)
+to measure answer completeness, unnecessary fallbacks, API cost and latency.
+The live quality gain is unmeasured.
+
 ## Simple and Enhanced routing boundary check — 2026-12-15
 
 Tested the unchanged Router v5 and v6 prompts on [eight new development

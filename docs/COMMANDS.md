@@ -1344,6 +1344,24 @@ To focus on the Simple/Enhanced boundary, use
 with the same command. It contains four single-document and four cross-document
 questions, with both prompts running first equally often in each group.
 
+### Compare Router v5 with and without evidence fallback
+
+Both policies use the same initial prompt. The fallback policy can try one more
+workflow when the initial sources are insufficient. The command makes paid API
+requests. Start with RB03, where Simple previously missed a required hostname,
+and two controls that Simple previously answered completely.
+
+```sh
+PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python 3.11 \
+  scripts/run_evaluation.py data/evaluation/dev/router_document_boundary_v1.json \
+  --compare-routers v5-fallback --question-id RB03 --question-id RB02 --question-id RB05 --call-api
+```
+
+Check `configuration.router.selected_workflow` and
+`configuration.router.final_workflow` in the comparison. Calls, latency and
+estimated cost include both attempts. Grade both answers against the same
+requirements before comparing correctness.
+
 ## Replay a saved evaluation
 
 Rebuild a saved summary from a local comparison JSON with per-question

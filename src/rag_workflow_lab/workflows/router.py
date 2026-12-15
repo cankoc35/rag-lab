@@ -1,4 +1,4 @@
-"""Choose and run one RAG workflow from the question text."""
+"""Choose a workflow and optionally retry when it reports insufficient evidence."""
 
 from importlib.resources import files
 import json
@@ -7,7 +7,7 @@ from time import perf_counter
 from rag_workflow_lab.config import GeneratorSettings
 from rag_workflow_lab.llm import generate_text
 from rag_workflow_lab.tracing import finish_trace, generate_with_trace, start_trace, update_trace_configuration
-from rag_workflow_lab.workflows import agentic, enhanced, simple
+from rag_workflow_lab.workflows import agentic, answer_evidence, enhanced, simple
 
 
 PROMPT_VERSION = "router_v5"
@@ -54,8 +54,9 @@ def choose_workflow(client, generator: GeneratorSettings, question: str, *, writ
 
 def answer_question(connection, writer, embedder, client, generator: GeneratorSettings, index_id: str,
                     question: str, *, run_id=None, question_id=None, enhanced_options: dict | None = None,
-                    agentic_registry: dict | None = None, prompt_version: str = PROMPT_VERSION) -> dict:
-    """Run the Router and selected workflow under the same trace.
+                    agentic_registry: dict | None = None, prompt_version: str = PROMPT_VERSION,
+                    evidence_fallback=False) -> dict:
+    """Run the routing decision and all workflow attempts under the same trace.
 
     Enhanced options supply its scorer, reranker settings and any tool state bindings.
     The Agentic registry supplies all tools available for that run.
@@ -72,26 +73,49 @@ def answer_question(connection, writer, embedder, client, generator: GeneratorSe
         finish_trace(writer, trace_id, error={"type": type(exc).__name__, "message": "Router decision failed."})
         raise
     selected = decision["workflow"]
-    update_trace_configuration(writer, trace_id, {"router": {
+    routing = {
         "prompt_version": decision["prompt_version"], "selected_workflow": selected,
         "elapsed_seconds": decision["elapsed_seconds"],
-    }})
-    try:
-        if selected == "simple":
-            result = simple.answer_question(connection, writer, embedder, client, generator, index_id, question,
-                                            trace_id=trace_id)
-        elif selected == "enhanced":
+    }
+    if evidence_fallback:
+        routing.update(evidence_fallback=True, final_workflow=selected)
+
+    def run_workflow(workflow, *, finalize_trace):
+        options = {"report_evidence": True, "finalize_trace": finalize_trace} if evidence_fallback else {}
+        if workflow == "simple":
+            return simple.answer_question(connection, writer, embedder, client, generator, index_id, question,
+                                          trace_id=trace_id, **options)
+        if workflow == "enhanced":
             if enhanced_options is None:
                 raise ValueError("The routed Enhanced workflow requires Enhanced options.")
-            result = enhanced.answer_question(connection, embedder, client, generator, index_id, question,
-                                              mode="threshold", writer=writer, trace_id=trace_id, **enhanced_options)
-        else:
-            if agentic_registry is None:
-                raise ValueError("The routed Agentic workflow requires a tool registry.")
-            result = agentic.answer_with_trace(writer, trace_id, client, generator, question, agentic_registry,
-                                               reader=connection)
+            return enhanced.answer_question(connection, embedder, client, generator, index_id, question,
+                                            mode="threshold", writer=writer, trace_id=trace_id,
+                                            **enhanced_options, **options)
+        if agentic_registry is None:
+            raise ValueError("The routed Agentic workflow requires a tool registry.")
+        return agentic.answer_with_trace(writer, trace_id, client, generator, question, agentic_registry,
+                                         reader=connection)
+
+    try:
+        update_trace_configuration(writer, trace_id, {"router": routing})
+        defer = evidence_fallback and selected != "agentic"
+        result = run_workflow(selected, finalize_trace=not defer)
+        if defer:
+            if result["ok"] and result.get("evidence_status") == answer_evidence.INSUFFICIENT:
+                missing_type = result["missing_evidence_type"]
+                fallback = "enhanced" if selected == "simple" and missing_type == "document" else "agentic"
+                available = enhanced_options is not None if fallback == "enhanced" else agentic_registry is not None
+                routing.update(initial_evidence_status=answer_evidence.INSUFFICIENT,
+                               missing_evidence_type=missing_type)
+                if available:
+                    routing["final_workflow"] = fallback
+                update_trace_configuration(writer, trace_id, {"router": routing})
+                if available:
+                    result = run_workflow(fallback, finalize_trace=True)
+                    return {**result, "routing": {**decision, **routing}}
+            finish_trace(writer, trace_id, answer=result["answer"], error=result["trace_error"])
     except Exception as exc:
-        error = {"type": type(exc).__name__, "message": f"Routed {selected} workflow failed."}
+        error = {"type": type(exc).__name__, "message": f"Routed {routing.get('final_workflow', selected)} workflow failed."}
         finish_trace(writer, trace_id, error=error, if_open=True)
         raise
-    return {**result, "routing": decision}
+    return {**result, "routing": {**decision, **routing} if evidence_fallback else decision}

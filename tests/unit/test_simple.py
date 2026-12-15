@@ -35,9 +35,9 @@ class SimpleTests(unittest.TestCase):
                                         output_text="Documented answer [S1].", usage=None, incomplete_details=None)
         self.client.responses.create.return_value = self.response
 
-    def run_question(self):
+    def run_question(self, **options):
         return answer_question(self.reader, self.writer, self.embedder, self.client, self.generator,
-                               "index", "Raw question?", run_id="batch", question_id="P04")
+                               "index", "Raw question?", run_id="batch", question_id="P04", **options)
 
     def test_context_preserves_whole_text_and_excludes_unselected_gold_fields(self):
         prompt, sources = build_answer_input("Raw question?", self.matches * 2)
@@ -76,6 +76,24 @@ class SimpleTests(unittest.TestCase):
         request = self.client.responses.create.call_args.kwargs
         self.assertEqual(json.loads(request["input"])["sources"], [])
         self.assertIn("insufficient", request["instructions"])
+
+    def test_structured_answer_keeps_cited_text_and_status_from_the_same_call(self):
+        answer = "Documented answer [S1]."
+        self.response.output_text = json.dumps({"answer": answer, "evidence_status": "sufficient",
+                                                "missing_evidence_type": None})
+        result = self.run_question(report_evidence=True, finalize_trace=False)
+        self.assertEqual((result["answer"], result["evidence_status"], result["outcome"]),
+                         (answer, "sufficient", "answered"))
+        self.citations.assert_called_once_with(self.writer, "trace", answer, result["sources"])
+        self.client.responses.create.assert_called_once()
+        self.finish.assert_not_called()
+
+    def test_structured_mode_with_no_sources_skips_generation(self):
+        self.matches.clear()
+        result = self.run_question(report_evidence=True, finalize_trace=False)
+        self.assertEqual((result["evidence_status"], result["outcome"]), ("insufficient_evidence", "abstained"))
+        self.client.responses.create.assert_not_called()
+        self.finish.assert_not_called()
 
     def test_partial_or_empty_generation_is_an_error_but_keeps_text_and_usage(self):
         usage = {"input_tokens": 10, "output_tokens": 2, "total_tokens": 12}
