@@ -5,6 +5,13 @@
 - In presentation materials and explanatory diagrams, use full model identifiers instead of family-name shorthand, matching the project configuration.
 - Use "chunk" for retrieved text units in explanatory material, and introduce citation labels with a concrete example.
 
+## Communication style
+
+- Use [ASD-STE100 Simplified Technical English](https://www.asd-ste100.org/about.html) for English technical replies. Apply the same writing principles in Turkish replies.
+- Use short sentences and active voice. Give one action per step.
+- Use the same term for the same concept. Keep established technical terms and explain unfamiliar terms with a short example when helpful.
+- State the condition, action, and result explicitly when explaining a workflow.
+
 # Repository instructions
 
 Before project work or answering “where did we leave off?”, verify this is the `rag-workflow-lab` checkout (not MOTIF-RAG), then read `README.md`, `docs/PROJECT_CONTEXT.md`, `docs/STATUS.md`, and `docs/ROADMAP.md` in that order. Read `docs/METHOD_DESIGN.md` and `docs/EVALUATION_PLAN.md` before changing the experiment, and `docs/LITERATURE_GAPS.md` before making a novelty claim. This is an Agentic RAG chatbot and empirical thesis project, not the MOTIF-RAG evaluation library. The supervisor liked the Agentic RAG direction; the precise research question, corpus, models, and architecture remain open. Label proposals as proposals and ask before making a major scope decision.
