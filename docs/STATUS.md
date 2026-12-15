@@ -1,6 +1,6 @@
 # Current status
 
-**Last updated:** 2026-12-14. This is the current implementation boundary.
+**Last updated:** 2026-12-15. This is the current implementation boundary.
 Detailed dated records are in [STATUS_HISTORY.md](STATUS_HISTORY.md);
 plans are in [ROADMAP](ROADMAP.md), decisions in [PROJECT_CONTEXT](PROJECT_CONTEXT.md),
 and code/artifact paths in [HANDOFF](HANDOFF.md).
@@ -12,6 +12,84 @@ artifact caveats and next live-retrieval increment. Its report/runtime-code hash
 checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
+
+## Simple and Enhanced routing boundary check — 2026-12-15
+
+Tested the unchanged Router v5 and v6 prompts on [eight new development
+questions](../data/evaluation/dev/router_document_boundary_v1.json). Four
+questions draw on one document and four need facts from distinct documents.
+Both prompts ran first equally often in each group, with the same models,
+frozen sources, and downstream workflows. One editorial review graded the
+saved answers against the manifest. All 16 attempts matched PostgreSQL
+traces, and the offline summary replay matched the saved results.
+
+| Prompt | Fully correct | Target routes | Median end to end | Hosted requests | Estimated API cost |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| v5 | 7/8 | 4/8 | 2.20 s | 18 | $0.002670650 |
+| v6 | 7/8 | 5/8 | 1.79 s | 17 | $0.002442965 |
+
+Both prompts sent three of the four cross-document cases to Simple. Its
+single retrieval request returned chunks from both required documents in
+`RB02` and `RB05`, and both prompts answered these cases completely. On
+`RB07`, v6 sent an end-time boundary and ordering question to Simple and
+matched v5's correct Enhanced answer in 1.84 s versus 31.29 s. Treat the
+manifest's route labels as development expectations about evidence paths.
+
+Both prompts lost full credit on `RB03`. Simple found the reporting role and
+transaction settings but did not retrieve the inventory chunk that names
+the required server. A separate Enhanced run with the same question and
+frozen configuration retrieved that inventory chunk and gave the complete
+answer, including `atlas-replica-01`, in 34.43 s. The follow-up kept the
+tool-enabled configuration, and the cited answer used the maintenance,
+access, and inventory document chunks.
+
+The paired run is in `outputs/evaluation/evaluation-20261214T220008846523Z/`.
+The separate Enhanced result is in
+`outputs/answers/enhanced-tools-20261214T220211087100Z.json`.
+Router v5 remains the default. A next development test can measure whether
+checking evidence coverage after retrieval catches missing named facts such
+as `RB03` while retaining the faster Simple answers on `RB02` and `RB05`.
+
+## Router v5 and v6 development comparison — 2026-12-15
+
+[Router v6](../src/rag_workflow_lab/prompts/router_v6.md) keeps all three
+routes. It uses Agentic for sandbox-only questions and for tool calls that
+depend on earlier results or repeat a tool with different inputs. Enhanced
+covers distinct document evidence and one-pass document-plus-tool questions.
+Simple covers questions one document search can support. Router v5 remains
+the runtime default.
+
+Both prompts ran on the same [eight development questions](../data/evaluation/dev/router_v5_v6_dev_v1.json)
+with unchanged downstream workflows and alternating order. One editorial
+review required every frozen answer requirement for full credit. Both direct
+sandbox cases target Agentic under the proposed policy. Route agreement
+measures those development labels separately from answer correctness.
+
+| Prompt | Fully correct | Target routes | Median decision | Median end to end | Hosted requests | Estimated API cost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| v5 | 7/8 | 5/8 | 0.64 s | 12.28 s | 24 | $0.004160785 |
+| v6 | 7/8 | 7/8 | 0.62 s | 2.49 s | 23 | $0.003078155 |
+
+- `R3-LOCAL-ENGINE` moved from Enhanced to Simple and retained full credit
+  in 1.66 s instead of 36.79 s. `R4-BACKUP-INTEGRITY` moved from Enhanced
+  to Agentic and retained full credit in 2.14 s instead of 24.37 s.
+- `IX01` moved from Simple to Agentic. Both answers had the correct values.
+  V6 obtained those values directly from the requested sandbox record.
+- V6 routed `P37` to Simple. Its answer omitted actual row counts from the
+  explanation of `EXPLAIN ANALYZE` and lost full credit. V5 lost full credit
+  on `ATLAS-BACKUP-TARGET` because it gave both times and the correct verdict
+  without stating the required 12-minute difference.
+
+V6 reduced the recorded API estimate by 26.0% on this development set. Equal
+total correctness covers different errors. Next, compare the two prompts on
+fresh development questions around the Simple/Enhanced document boundary
+and retain v5 as the reference before considering a default change.
+
+Artifacts are in `outputs/evaluation/evaluation-20261214T215230328438Z/`
+(`comparison.json`, `judgments.json`, and `summary.json`). All 467 unit tests
+passed. All 16 attempts matched their PostgreSQL traces. Input and prompt
+hashes and offline replay were verified.
+[Reproduction command](COMMANDS.md#compare-router-v5-and-v6).
 
 ## Router literature review — 2026-12-14
 

@@ -1,0 +1,122 @@
+{
+  "dataset_id": "router-document-boundary",
+  "dataset_version": "1.0.0",
+  "split": "development",
+  "cases": {
+    "RB01": {
+      "group": "single_document",
+      "target_workflow": "simple",
+      "expected_abstention": false,
+      "question": "If today's Atlas daily backup fails, can it replace a usable generation in the retention set? What should happen to the incomplete archive, and how long are audit records retained?",
+      "expected_answer": "The failed run cannot replace a valid generation. Quarantine the incomplete archive. Backup audit records are retained for 90 days.",
+      "requirements": [
+        "State that the failed run cannot replace a valid generation.",
+        "Say to quarantine the incomplete archive.",
+        "State the 90-day audit-record retention period."
+      ],
+      "reference_sources": ["data/corpus/synthetic/atlas-expanded-v1/atlas_backup_policy.md#schedule-retention-and-archive-records"]
+    },
+    "RB02": {
+      "group": "multi_document",
+      "target_workflow": "enhanced",
+      "expected_abstention": false,
+      "question": "How long after the scheduled Sunday daily backup start does Atlas's routine maintenance window open, and at what UTC time must planned maintenance stop?",
+      "expected_answer": "The daily backup is scheduled to start at 01:00 UTC and the Sunday maintenance window opens at 02:00 UTC, one hour later. Planned work must finish before 03:00 UTC or stop under its approved change plan.",
+      "requirements": [
+        "Give the 01:00 UTC backup start and 02:00 UTC maintenance start.",
+        "State that the scheduled starts are one hour apart.",
+        "State that work must finish before 03:00 UTC or stop."
+      ],
+      "reference_sources": [
+        "data/corpus/synthetic/atlas-expanded-v1/atlas_backup_policy.md#schedule-retention-and-archive-records",
+        "data/corpus/synthetic/atlas-expanded-v1/atlas_maintenance_policy.md#scope-and-maintenance-window"
+      ]
+    },
+    "RB03": {
+      "group": "multi_document",
+      "target_workflow": "enhanced",
+      "expected_abstention": false,
+      "question": "For an Atlas reporting export that needs a consistent view across several statements, which role should connect to which named server, and what transaction isolation and access mode should it use?",
+      "expected_answer": "Use atlas_report_reader on the reporting standby atlas-replica-01 with a read-only Repeatable Read transaction.",
+      "requirements": [
+        "Name the atlas_report_reader role.",
+        "Name the atlas-replica-01 reporting standby.",
+        "Give both Repeatable Read isolation and read-only mode."
+      ],
+      "reference_sources": [
+        "data/corpus/synthetic/atlas-expanded-v1/atlas_inventory.md#database-and-application-identity",
+        "data/corpus/synthetic/atlas-expanded-v1/atlas_maintenance_policy.md#transaction-and-retry-profiles"
+      ]
+    },
+    "RB04": {
+      "group": "single_document",
+      "target_workflow": "simple",
+      "expected_abstention": false,
+      "question": "Compare Atlas's transaction profiles for a routine one-statement report and a multi-statement export requiring one consistent view. Are both read-only, and which isolation level applies to each?",
+      "expected_answer": "Both are read-only. Routine single-statement reporting uses Read Committed. The multi-statement export needing a consistent view uses Repeatable Read.",
+      "requirements": [
+        "State that both profiles are read-only.",
+        "Assign Read Committed to the routine one-statement report.",
+        "Assign Repeatable Read to the consistent multi-statement export."
+      ],
+      "reference_sources": ["data/corpus/synthetic/atlas-expanded-v1/atlas_maintenance_policy.md#transaction-and-retry-profiles"]
+    },
+    "RB05": {
+      "group": "multi_document",
+      "target_workflow": "enhanced",
+      "expected_abstention": false,
+      "question": "Who must approve temporary Atlas maintenance access, and which backup and restore records must the operator verify before planned maintenance can start? Include the maximum ages and the required archive integrity result.",
+      "expected_answer": "Temporary maintenance access needs both the schema owner and on-call lead. At the planned start, a successful backup no older than 24 hours must have passed archive integrity, and a successful restore drill must be no older than seven days.",
+      "requirements": [
+        "Name both approvers for temporary maintenance access.",
+        "Require a successful backup no older than 24 hours with a passed archive integrity check.",
+        "Require a successful restore drill no older than seven days."
+      ],
+      "reference_sources": [
+        "data/corpus/synthetic/atlas-expanded-v1/atlas_access_policy.md#access-requests-and-expiry",
+        "data/corpus/synthetic/atlas-expanded-v1/atlas_maintenance_policy.md#scope-and-maintenance-window"
+      ]
+    },
+    "RB06": {
+      "group": "single_document",
+      "target_workflow": "simple",
+      "expected_abstention": false,
+      "question": "Atlas grants temporary backup access for a task approved to end 90 minutes after the access starts. Who must approve the access, and does the membership last 90 minutes or four hours?",
+      "expected_answer": "Both the schema owner and on-call lead must approve. The membership expires at the task's approved end after 90 minutes because the earlier of that time and the four-hour cap applies.",
+      "requirements": [
+        "Name both the schema owner and the on-call lead as required approvers.",
+        "State that access expires after 90 minutes, at the approved task end.",
+        "Explain that the earlier of the task end and the four-hour cap controls."
+      ],
+      "reference_sources": ["data/corpus/synthetic/atlas-expanded-v1/atlas_access_policy.md#access-requests-and-expiry"]
+    },
+    "RB07": {
+      "group": "single_document",
+      "target_workflow": "simple",
+      "expected_abstention": false,
+      "question": "In the documented Q-ATLAS-DEVICE-RANGE query, is an event exactly at the requested end timestamp included? If two in-range events share a timestamp, does the query specify which of them comes first?",
+      "expected_answer": "The requested end timestamp is exclusive. The query orders rows by recorded_at and specifies no secondary ordering for rows sharing a timestamp.",
+      "requirements": [
+        "Exclude events exactly at the end timestamp.",
+        "State that ordering by recorded_at alone does not specify the order of tied rows."
+      ],
+      "reference_sources": ["data/corpus/synthetic/atlas-expanded-v1/atlas_query_catalog.md#device-event-range-q-atlas-device-range"]
+    },
+    "RB08": {
+      "group": "multi_document",
+      "target_workflow": "enhanced",
+      "expected_abstention": false,
+      "question": "For the Sunday Atlas restore drill, when is it scheduled and which isolated target is specified? When verifying Q-ATLAS-UNBILLED during that drill, which billing states are included and does its timestamp parameter include the exact lower bound?",
+      "expected_answer": "The weekly drill is scheduled for Sunday at 03:30 UTC on atlas-restore-check. Q-ATLAS-UNBILLED includes false and NULL billing states, excludes true, and includes rows exactly at the timestamp lower bound.",
+      "requirements": [
+        "State Sunday at 03:30 UTC and name the isolated atlas-restore-check target.",
+        "State that false and NULL billing states are included, with true excluded or equivalently implied.",
+        "Identify the timestamp lower bound as inclusive."
+      ],
+      "reference_sources": [
+        "data/corpus/synthetic/atlas-expanded-v1/atlas_backup_policy.md#restore-verification",
+        "data/corpus/synthetic/atlas-expanded-v1/atlas_query_catalog.md#unbilled-order-queue-q-atlas-unbilled"
+      ]
+    }
+  }
+}

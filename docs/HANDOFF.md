@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-12-14. Use [STATUS](STATUS.md) for the current boundary and
+**Updated:** 2026-12-15. Use [STATUS](STATUS.md) for the current boundary and
 [STATUS_HISTORY](STATUS_HISTORY.md) for dated evidence. Scaffolds are not features.
 
 ## Read first
@@ -24,6 +24,16 @@ the current owner decisions in PROJECT_CONTEXT when their older next-step
 wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
+
+- **Document routing boundary checked, 2026-12-15:** Both routers answered
+  7/8 new development questions completely. Single-pass Simple retrieval
+  answered two cross-document cases. On `RB03`, both Simple attempts missed
+  the required inventory source and a separate Enhanced run recovered it.
+  [Results](STATUS.md#simple-and-enhanced-routing-boundary-check--2026-12-15).
+
+- **Three-route Router v6 tested, 2026-12-15:** V6 improved route agreement
+  from 5/8 to 7/8, with both prompts at 7/8 full correctness. V5 remains the
+  default. [Results](STATUS.md#router-v5-and-v6-development-comparison--2026-12-15).
 
 - **Router literature reviewed, 2026-12-14:** The [literature review](RAG_ROUTER_LITERATURE_REVIEW.md)
   records which decisions each study routes, comparison baselines, measured

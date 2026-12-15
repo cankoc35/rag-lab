@@ -1326,6 +1326,24 @@ PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python
 Check route choices and end-to-end timing, then use the same `--judgments`
 replay command to score the saved responses.
 
+### Compare Router v5 and v6
+
+Run [eight development questions](../data/evaluation/dev/router_v5_v6_dev_v1.json)
+through both prompts. V6 keeps all three workflows and sends sandbox-only
+questions to Agentic. Both versions use the same downstream workflows. The
+runner alternates their order and makes paid API requests.
+
+```sh
+PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python 3.11 \
+  scripts/run_evaluation.py data/evaluation/dev/router_v5_v6_dev_v1.json \
+  --compare-routers v5-v6 --call-api
+```
+
+To focus on the Simple/Enhanced boundary, use
+[`router_document_boundary_v1.json`](../data/evaluation/dev/router_document_boundary_v1.json)
+with the same command. It contains four single-document and four cross-document
+questions, with both prompts running first equally often in each group.
+
 ## Replay a saved evaluation
 
 Rebuild a saved summary from a local comparison JSON with per-question

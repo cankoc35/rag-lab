@@ -20,6 +20,7 @@ ROUTER_COMPARISONS = {
     "v2-v3": ROUTER_PAIR,
     "v2-v3-v4": (*ROUTER_PAIR, "router_v4"),
     "v3-v5": ("router_v3", "router_v5"),
+    "v5-v6": ("router_v5", "router_v6"),
 }
 
 
