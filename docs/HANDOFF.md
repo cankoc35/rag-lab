@@ -25,6 +25,12 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
+- **Live two-route Router pilot:** Router v5, the Simple-or-Agentic
+  candidate, and standalone Agentic each scored 26/30. The candidate
+  had the lowest median latency and recorded-price API estimate, plus
+  one terminal error. V5 remains the default. The next comparison should
+  use previously unused questions. [Results and artifacts](STATUS.md#simple-or-agentic-router-pilot--2026-12-16).
+
 - **Router-only 200-question result:** The checklist Router scored 167/200
   versus 166/200 for the previous Router and 176/200 for standalone Agentic.
   The 72 fallbacks raised request volume and tail latency. All 200 results

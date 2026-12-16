@@ -1439,6 +1439,12 @@ PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python
 Grade the saved answers against the pilot manifest. Use the runtime summary
 and recorded routes to compare calls, estimated cost, and latency.
 
+For the 12-question follow-up, replace the manifest path with
+`data/evaluation/dev/router_two_route_followup_v1.json` and keep the same
+options. This makes paid API calls for 36 attempts. The follow-up includes
+document-only, document-plus-tool, dependent-tool, and insufficient-evidence
+questions. Score it separately from the 30-question pilot.
+
 ## Replay a saved evaluation
 
 Rebuild a saved summary from a local comparison JSON with per-question

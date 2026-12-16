@@ -1,0 +1,104 @@
+{
+  "dataset_id": "rag-router-two-route-followup",
+  "dataset_version": "1.0.0",
+  "split": "development",
+  "language": "en",
+  "cases": {
+    "RTF01": {
+      "group": "document_only",
+      "expected_abstention": false,
+      "question": "In the Atlas catalog, does Q-ATLAS-DEVICE-RANGE guarantee the order of two events with the same recorded_at value? What ordering does its SQL specify?",
+      "expected_answer": "It orders by recorded_at only. The catalog specifies no secondary sort key, so the relative order of two events with the same recorded_at is unspecified.",
+      "requirements": ["Identify recorded_at as the only sort key.", "Explain that ties have no guaranteed relative order."],
+      "reference_sources": ["data/corpus/synthetic/atlas-expanded-v1/atlas_query_catalog.md#device-event-range-q-atlas-device-range"]
+    },
+    "RTF02": {
+      "group": "document_plus_tool",
+      "expected_abstention": false,
+      "question": "Atlas monitors its daily backup. For the 2026-11-27 ATLAS-BACKUP-DAILY run, what status and exit code were recorded, and what does policy require the operator to do with incomplete archives and the last valid copies?",
+      "expected_answer": "The run failed with exit status 1. Quarantine incomplete archives, retain the last valid copies, and open an incident under the policy.",
+      "requirements": ["Give the recorded failed status and exit status 1.", "State that incomplete archives should be quarantined and the last valid copies retained."],
+      "reference_sources": ["data/sandbox/backup_runs_v1.json#atlas-backups-v1-a/ATLAS-BACKUP-DAILY/2026-11-27", "data/corpus/synthetic/atlas-expanded-v1/atlas_backup_policy.md#schedule-retention-and-archive-records"]
+    },
+    "RTF03": {
+      "group": "insufficient_evidence",
+      "expected_abstention": true,
+      "question": "How long did the 2026-12-01 ATLAS-BACKUP-DAILY run take from start to completion in the selected Atlas record?",
+      "expected_answer": "The duration cannot be calculated. The record is marked running, gives a start at 01:00 UTC, and has no completion time.",
+      "requirements": ["Withhold a numerical duration.", "Identify that the recorded run was running and has no recorded completion time."],
+      "reference_sources": ["data/sandbox/backup_runs_v1.json#atlas-backups-v1-a/ATLAS-BACKUP-DAILY/2026-12-01"]
+    },
+    "RTF04": {
+      "group": "dependent_tools",
+      "expected_abstention": false,
+      "question": "Follow the recorded Q-ATLAS-UNBILLED plan to its scanned table. Which partial index on the creation timestamp is recorded for that table, and does the recorded scan use it?",
+      "expected_answer": "The plan scans atlas_app.orders. Its frozen index inventory lists idx_atlas_orders_billed_false_created on created_at. The recorded plan uses a sequential scan and does not use that index.",
+      "requirements": ["Identify atlas_app.orders and the actual partial index idx_atlas_orders_billed_false_created.", "State that the recorded sequential scan does not use that index."],
+      "reference_sources": ["data/sandbox/query_plans_v1.json#atlas-schema-v1-a/Q-ATLAS-UNBILLED", "data/sandbox/table_indexes_v1.json#atlas-schema-v1-a/atlas_app.orders"]
+    },
+    "RTF05": {
+      "group": "document_plus_tool",
+      "expected_abstention": false,
+      "question": "How many more bytes do the frozen table statistics report for atlas_app.device_events than its reference footprint in the Atlas inventory? Use the inventory's definition of GB.",
+      "expected_answer": "The inventory's 6.2 GB equals 6,200,000,000 bytes. The frozen statistics report 6,442,450,944 bytes, which is 242,450,944 bytes more.",
+      "requirements": ["Give the recorded 6,442,450,944 bytes and apply the decimal GB definition to the reference 6.2 GB.", "Give the difference of 242,450,944 bytes."],
+      "reference_sources": ["data/sandbox/table_statistics_v1.json#atlas-schema-v1-a/atlas_app.device_events", "data/corpus/synthetic/atlas-expanded-v1/atlas_inventory.md#storage-inventory-and-important-tables"]
+    },
+    "RTF06": {
+      "group": "insufficient_evidence",
+      "expected_abstention": true,
+      "question": "For the selected frozen Atlas reporting replica observation, at what time did replay lag first pass 10 seconds?",
+      "expected_answer": "The crossing time is unknown. The one selected observation shows 12 seconds at 2026-11-29 09:00 UTC, but no time series establishes when it first passed 10 seconds.",
+      "requirements": ["Withhold the time of the first crossing.", "Explain that a single observation does not establish the first crossing time."],
+      "reference_sources": ["data/sandbox/replica_lag_v1.json#atlas-lag-v1-b/atlas-replica-01", "data/corpus/synthetic/atlas-expanded-v1/atlas_operations_policy.md#evidence-boundaries-and-revisions"]
+    },
+    "RTF07": {
+      "group": "document_only",
+      "expected_abstention": false,
+      "question": "In the Atlas reference inventory, how much of the 10.0 GB allocation is outside the five individually listed tables, and what does that remainder cover?",
+      "expected_answer": "1.8 GB covers the other 115 application tables and database overhead.",
+      "requirements": ["Give 1.8 GB.", "Identify both the other 115 application tables and database overhead."],
+      "reference_sources": ["data/corpus/synthetic/atlas-expanded-v1/atlas_inventory.md#storage-inventory-and-important-tables"]
+    },
+    "RTF08": {
+      "group": "document_plus_tool",
+      "expected_abstention": false,
+      "question": "What archive integrity result did ATLAS-BACKUP-DAILY record on 2026-11-28, and under Atlas backup policy is that result enough to count as a completed restore drill?",
+      "expected_answer": "The archive integrity check passed. Policy treats it separately from restore verification, which requires a restore and its own verification results in the approved isolated drill.",
+      "requirements": ["Give the recorded integrity result of passed.", "Say that the integrity check alone does not count as a completed restore drill and identify the separate verification requirement."],
+      "reference_sources": ["data/sandbox/backup_runs_v1.json#atlas-backups-v1-a/ATLAS-BACKUP-DAILY/2026-11-28", "data/corpus/synthetic/atlas-expanded-v1/atlas_backup_policy.md#restore-verification"]
+    },
+    "RTF09": {
+      "group": "insufficient_evidence",
+      "expected_abstention": true,
+      "question": "How many milliseconds did Q-ATLAS-CUSTOMER-LOOKUP actually take to execute when the selected frozen plan was captured?",
+      "expected_answer": "The actual execution time is unknown. The captured plan supplies estimated planner costs, with no recorded execution timing in milliseconds.",
+      "requirements": ["Withhold the actual runtime.", "Distinguish the record's planner cost from measured execution time."],
+      "reference_sources": ["data/sandbox/query_plans_v1.json#atlas-schema-v1-a/Q-ATLAS-CUSTOMER-LOOKUP", "data/corpus/synthetic/atlas-expanded-v1/atlas_maintenance_policy.md#query-inspection"]
+    },
+    "RTF10": {
+      "group": "dependent_tools",
+      "expected_abstention": false,
+      "question": "For the table scanned by the frozen Q-ATLAS-CUSTOMER-LOOKUP plan, follow the recorded customer_id foreign key. In the referenced table's frozen index inventory, which unique index covers the external business code?",
+      "expected_answer": "The plan scans atlas_app.orders. Its customer_id foreign key references atlas_app.customers(customer_id). The referenced table's frozen index inventory lists the unique customers_external_code_key on external_code.",
+      "requirements": ["Identify the foreign-key target atlas_app.customers from the scanned table.", "Name customers_external_code_key as the unique index covering external_code."],
+      "reference_sources": ["data/sandbox/query_plans_v1.json#atlas-schema-v1-a/Q-ATLAS-CUSTOMER-LOOKUP", "data/sandbox/table_schema_v1.json#atlas-schema-v1-a/atlas_app.orders", "data/sandbox/table_indexes_v1.json#atlas-schema-v1-a/atlas_app.customers"]
+    },
+    "RTF11": {
+      "group": "document_plus_tool",
+      "expected_abstention": false,
+      "question": "Does the recorded Q-ATLAS-DEVICE-RANGE plan scan through the declared GIN payload index? Identify the actual scan type and say whether the catalog query filters on payload.",
+      "expected_answer": "No. The recorded plan uses a sequential scan on atlas_app.device_events. The catalog query filters by device_id and recorded_at and has no payload filter.",
+      "requirements": ["Identify the recorded sequential scan and state that it did not use the GIN index.", "State that the catalog SQL has no payload filter."],
+      "reference_sources": ["data/sandbox/query_plans_v1.json#atlas-schema-v1-a/Q-ATLAS-DEVICE-RANGE", "data/corpus/synthetic/atlas-expanded-v1/atlas_query_catalog.md#device-event-range-q-atlas-device-range"]
+    },
+    "RTF12": {
+      "group": "insufficient_evidence",
+      "expected_abstention": true,
+      "question": "Which login roles were actually recreated during a restore drill using the 2026-11-28 ATLAS-BACKUP-DAILY archive?",
+      "expected_answer": "The evidence does not establish which roles, if any, were recreated in a drill. The backup run gives no drill outcome. The database archive policy excludes cluster role definitions, which would have to come from separate environment setup.",
+      "requirements": ["Withhold actual role identities because no matching restore drill outcome is recorded.", "State that global role definitions are outside the documented database archive scope."],
+      "reference_sources": ["data/sandbox/backup_runs_v1.json#atlas-backups-v1-a/ATLAS-BACKUP-DAILY/2026-11-28", "data/corpus/synthetic/atlas-expanded-v1/atlas_backup_policy.md#coverage-and-ownership"]
+    }
+  }
+}

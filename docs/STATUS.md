@@ -13,6 +13,47 @@ checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
 
+## Simple-or-Agentic Router pilot — 2026-12-16
+
+The matched development pilot ran the same 30 previously used questions
+through Router v5, a Simple-or-Agentic Router candidate, and standalone
+Agentic. Both Routers kept the same evidence checklist and allowed one
+direct Agentic fallback. Each attempt used the same model and source
+configuration. The order rotated by question and attempts ran serially
+after shared model setup. One editorial review applied the saved rubric.
+
+| Policy | Fully correct | Abstention F1 | API requests | Estimated API cost | Median | p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Router v5, three choices | 26/30 | 0.923 | 113 | $0.023404 | 26.53 s | 104.84 s |
+| Router candidate, two choices | 26/30 | 0.833 | 103 | $0.015912 | 3.47 s | 80.20 s |
+| Standalone Agentic | 26/30 | 0.923 | 74 | $0.016811 | 38.22 s | 76.86 s |
+
+V5 initially selected Simple 20 times, Enhanced seven times, and Agentic
+three times. It used 15 fallbacks and ended on Agentic for 18 questions.
+The candidate selected Simple 19 times and Agentic 11 times. It used eight
+fallbacks and ended on Agentic for 19 questions. Eleven answers stayed on
+Simple. The candidate's recorded-price API estimate fell 32.0% from v5
+and 5.3% from standalone Agentic. At uncached rates, the candidate was
+22.5% below v5 and 14.2% above standalone Agentic.
+
+Against v5, the candidate gained P102, P37, and ATLAS-LOOKUP, and lost
+P84, P129, and ATLAS-BACKUP-TARGET. On ATLAS-LOOKUP it called table
+statistics after the query plan and returned the whole-table estimate.
+On the backup question, v5 used the correct backup job ID through
+Enhanced. The candidate used the archive label and missed the completion
+record. P129 ended with an invalid Agentic answer, the only terminal
+workflow error. The candidate correctly abstained on five of six
+unanswerable cases. V5 and standalone Agentic abstained on all six.
+
+All 90 attempts matched PostgreSQL. Saved input and prompt hashes and
+offline replay also matched. All 474 unit tests and 103 PostgreSQL
+integration tests passed. The run contains uncommitted experiment code.
+The comparison, judgments, and summary are under
+`outputs/evaluation/evaluation-20261216T111420256915Z/`.
+Router v5 remains the default. The next comparison should use previously
+unused questions, especially document-plus-tool and insufficient-evidence
+cases. See the [pilot command](COMMANDS.md#compare-the-two-route-router-with-the-current-router-and-agentic).
+
 ## Direct Agentic fallback — 2026-12-16
 
 Simple and Enhanced now go directly to Agentic if their evidence is
