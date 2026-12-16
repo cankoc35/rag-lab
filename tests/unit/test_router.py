@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import Mock
 
 from rag_workflow_lab.config import GeneratorSettings
-from rag_workflow_lab.workflows.router import choose_workflow
+from rag_workflow_lab.workflows.router import SIMPLE_AGENTIC_PROMPT_VERSION, choose_workflow
 
 
 class RouterTests(unittest.TestCase):
@@ -65,3 +65,18 @@ class RouterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             choose_workflow(self.client, self.generator, "  ")
         self.client.responses.create.assert_not_called()
+
+    def test_two_route_candidate_offers_only_simple_and_agentic(self):
+        for workflow in ("simple", "agentic"):
+            with self.subTest(workflow=workflow):
+                self.set_response(json.dumps({"workflow": workflow}))
+                result = choose_workflow(self.client, self.generator, self.question,
+                                         prompt_version=SIMPLE_AGENTIC_PROMPT_VERSION)
+                self.assertEqual(result["workflow"], workflow)
+                request = self.client.responses.create.call_args.kwargs
+                self.assertEqual(request["input"], self.question)
+                self.assertEqual(request["text"]["format"]["schema"]["properties"]["workflow"]["enum"],
+                                 ["simple", "agentic"])
+        self.set_response('{"workflow":"enhanced"}')
+        with self.assertRaisesRegex(ValueError, "supported workflow"):
+            choose_workflow(self.client, self.generator, self.question, prompt_version=SIMPLE_AGENTIC_PROMPT_VERSION)

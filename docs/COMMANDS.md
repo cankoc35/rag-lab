@@ -1422,6 +1422,23 @@ PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python
 Check the initial workflow and missing-evidence type before attributing a
 paired difference to the fallback destination.
 
+### Compare the two-route Router with the current Router and Agentic
+
+Use the same 30 development questions for the current Router v5, the
+Simple/Agentic candidate, and standalone Agentic. Both Router policies use
+the same evidence checklist and allow one direct Agentic fallback. The
+runner rotates the first policy across questions. This command makes paid API
+calls for 90 attempts.
+
+```sh
+PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python 3.11 \
+  scripts/run_evaluation.py data/evaluation/dev/workflow_pilot30_v1.json \
+  --compare-routers v5-simple-agentic --call-api
+```
+
+Grade the saved answers against the pilot manifest. Use the runtime summary
+and recorded routes to compare calls, estimated cost, and latency.
+
 ## Replay a saved evaluation
 
 Rebuild a saved summary from a local comparison JSON with per-question

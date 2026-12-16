@@ -12,6 +12,7 @@ from rag_workflow_lab.workflows import agentic, answer_evidence, enhanced, simpl
 
 
 PROMPT_VERSION = "router_v5"
+SIMPLE_AGENTIC_PROMPT_VERSION = "router_simple_agentic_v1"
 DEFAULT_EVIDENCE_PROMPT_VERSION = answer_evidence.CHECKLIST_VERSION
 WORKFLOWS = ("simple", "enhanced", "agentic")
 
@@ -24,13 +25,14 @@ def choose_workflow(client, generator: GeneratorSettings, question: str, *, writ
 
     started = perf_counter()
     instructions = files("rag_workflow_lab").joinpath(f"prompts/{prompt_version}.md").read_text(encoding="utf-8")
+    choices = ("simple", "agentic") if prompt_version == SIMPLE_AGENTIC_PROMPT_VERSION else WORKFLOWS
     text_format = {
         "type": "json_schema",
         "name": "workflow_choice",
         "strict": True,
         "schema": {
             "type": "object",
-            "properties": {"workflow": {"type": "string", "enum": list(WORKFLOWS)}},
+            "properties": {"workflow": {"type": "string", "enum": list(choices)}},
             "required": ["workflow"],
             "additionalProperties": False,
         },
@@ -43,7 +45,7 @@ def choose_workflow(client, generator: GeneratorSettings, question: str, *, writ
     if response["status"] != "completed":
         raise ValueError("The router response did not complete.")
     choice = json.loads(response["answer"])
-    if not isinstance(choice, dict) or choice.get("workflow") not in WORKFLOWS:
+    if not isinstance(choice, dict) or choice.get("workflow") not in choices:
         raise ValueError("The router did not return a supported workflow.")
     return {
         "workflow": choice["workflow"],

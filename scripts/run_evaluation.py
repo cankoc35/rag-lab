@@ -42,9 +42,12 @@ PRICES = {"normal": "0.10", "cached": "0.01", "write_30m": "0.125", "write_12h":
 PRICING_SOURCES = ["https://developers.openai.com/api/docs/models/gpt-6-luna",
                    "https://developers.openai.com/api/docs/guides/prompt-caching"]
 EVIDENCE_VARIANTS = {
-    "router_v5_fallback": (answer_evidence.PROMPT_VERSION, "enhanced"),
-    "router_v5_checklist": (answer_evidence.CHECKLIST_VERSION, "enhanced"),
-    "router_v5_direct_fallback": (answer_evidence.CHECKLIST_VERSION, "agentic"),
+    "router_v5_fallback": ("router_v5", answer_evidence.PROMPT_VERSION, "enhanced"),
+    "router_v5_checklist": ("router_v5", answer_evidence.CHECKLIST_VERSION, "enhanced"),
+    "router_v5_direct_fallback": ("router_v5", answer_evidence.CHECKLIST_VERSION, "agentic"),
+    router.SIMPLE_AGENTIC_PROMPT_VERSION: (
+        router.SIMPLE_AGENTIC_PROMPT_VERSION, answer_evidence.CHECKLIST_VERSION, "agentic",
+    ),
 }
 
 
@@ -108,7 +111,7 @@ def main(argv=None) -> int:
         for qid, label in labels.items():
             if "split" in cases[qid]:
                 label["split"] = cases[qid]["split"]
-            if args.compare_routers:
+            if args.compare_routers and "target_workflow" in cases[qid]:
                 label["target_workflow"] = cases[qid]["target_workflow"]
         if labels and (labels.keys() != questions.keys()
                        or any(type(label["expected_abstention"]) is not bool for label in labels.values())):
@@ -145,13 +148,17 @@ def main(argv=None) -> int:
             workflows = {"routed": workflows["routed"]}
         if args.compare_routers:
             routed = workflows["routed"]
+            standalone_agentic = workflows["agentic"]
             workflows, router_prompts = {}, set()
             for name in ROUTER_COMPARISONS[args.compare_routers]:
+                if name == "agentic":
+                    workflows[name] = standalone_agentic
+                    continue
                 evidence_variant = EVIDENCE_VARIANTS.get(name)
-                prompt_version = "router_v5" if evidence_variant else name
+                prompt_version = name
                 options = {"evidence_fallback": False}
                 if evidence_variant:
-                    evidence_version, fallback_workflow = evidence_variant
+                    prompt_version, evidence_version, fallback_workflow = evidence_variant
                     options = {"evidence_fallback": True, "evidence_prompt_version": evidence_version,
                                "simple_document_fallback": fallback_workflow}
                     router_prompts.add(evidence_version)

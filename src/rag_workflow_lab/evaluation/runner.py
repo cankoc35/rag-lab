@@ -24,6 +24,7 @@ ROUTER_COMPARISONS = {
     "v5-fallback": ("router_v5", "router_v5_fallback"),
     "v5-checklist": ("router_v5_fallback", "router_v5_checklist"),
     "v5-direct-fallback": ("router_v5_checklist", "router_v5_direct_fallback"),
+    "v5-simple-agentic": ("router_v5_direct_fallback", "router_simple_agentic_v1", "agentic"),
 }
 
 
@@ -76,7 +77,7 @@ def run_batch(writer, questions: dict[str, str], workflows: dict, directory: Pat
             result = workflows[policy](questions[qid], run_id=run_id, question_id=qid)
         except Exception as exc:
             error = exc
-        trace_workflow = "routed" if router_comparison else policy
+        trace_workflow = policy if policy in POLICIES else "routed"
         attempt = read_attempt(writer, run_id, trace_workflow, qid, perf_counter() - started)
         if attempt is None or attempt["status"] == "running":
             raise RuntimeError(f"{policy}/{qid} did not finish its trace.") from error
@@ -209,7 +210,7 @@ def _replay_comparison(saved: dict, judgments: dict | None, *, runtime_only: boo
             summary[policy].update(summarize_quality(questions, records, grades))
         if policy == "routed":
             router_calls = [call for call in calls if call["name"] == "router_decision"]
-        if router_comparison:
+        if router_comparison and policy not in POLICIES:
             decision_times = []
             for record in records.values():
                 request_times = [call["elapsed_seconds"] for call in record["model_calls"]
