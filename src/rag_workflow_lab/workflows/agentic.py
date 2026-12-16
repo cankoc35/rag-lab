@@ -3,10 +3,12 @@
 from dataclasses import asdict
 from importlib.resources import files
 import json
+import re
 
 from rag_workflow_lab.config import GeneratorSettings
 from rag_workflow_lab.llm import build_mixed_answer_input, evidence_text, generate_text
 from rag_workflow_lab.tool_selection import execute_selected_tools, validate_tool_arguments
+from rag_workflow_lab.tools.table_schema import is_table_name
 from rag_workflow_lab.tracing import (
     MAX_MODEL_REQUEST_ATTEMPTS, finish_span, finish_trace, generate_with_trace, start_span, update_trace_configuration,
 )
@@ -225,6 +227,16 @@ def _observation_evidence(observation: dict) -> list[str]:
         return [evidence_text(chunk) for chunk in result]
     if name == "explain_query" and result["status"] == "available":
         return [table for plan in result["plan"] for table in _plan_tables(plan["Plan"])]
+    if name == "inspect_table_schema" and result["status"] == "available":
+        targets = []
+        for constraint in result.get("constraints", ()):
+            if constraint["type"] != "foreign_key":
+                continue
+            match = re.match(r"FOREIGN KEY\s*\([^)]*\)\s+REFERENCES\s+([^\s(]+)",
+                             constraint["definition"], re.IGNORECASE)
+            if match and is_table_name(match[1]):
+                targets.append(match[1])
+        return targets
     return []
 
 

@@ -25,6 +25,18 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
+- **Agentic foreign-key follow-up:** A successful schema result now grounds
+  calls on its foreign-key target. All three policies ran the previously
+  rejected index lookup on RTF10 and found the expected index. RTF04 passed
+  as a control. [Fix and recheck](STATUS.md#agentic-foreign-key-follow-up-fix--2026-12-16).
+
+- **New-question Router follow-up:** On 12 new questions, Router v5 scored
+  10/12, the Simple-or-Agentic candidate 9/12, and standalone Agentic 9/12.
+  Standalone Agentic used the fewest calls and had the lowest estimated API
+  cost. All 36 attempts matched PostgreSQL. RTF10 exposed a shared Agentic
+  validation gap for foreign-key targets from schema results. Router v5
+  remains the default. [Results](STATUS.md#simple-or-agentic-router-follow-up--2026-12-16).
+
 - **Live two-route Router pilot:** Router v5, the Simple-or-Agentic
   candidate, and standalone Agentic each scored 26/30. The candidate
   had the lowest median latency and recorded-price API estimate, plus

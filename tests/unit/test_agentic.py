@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from rag_workflow_lab.config import GeneratorSettings, load_settings
-from rag_workflow_lab.tools import query_plan, retrieval, table_schema, table_statistics
+from rag_workflow_lab.tools import query_plan, retrieval, table_indexes, table_schema, table_statistics
 from rag_workflow_lab.workflows.agentic import (
     answer_question, generate_final_answer, propose_first_action, propose_next_action, run_first_action, run_next_action,
 )
@@ -173,6 +173,33 @@ class ControllerTests(unittest.TestCase):
         }
         self.calls = [{"type": "function_call", "call_id": f"call_{name}", "name": name,
                        "arguments": json.dumps({"table_name": "atlas_app.orders"})} for name in self.registry]
+
+    def test_lists_indexes_for_a_foreign_key_target_returned_by_schema_inspection(self):
+        self.question = "Which unique index covers external_code on the customer_id foreign-key target of atlas_app.orders?"
+        schema = self.registry["inspect_table_schema"]["function"]
+        schema.return_value = {"status": "available", "constraints": [{
+            "type": "foreign_key", "definition": "FOREIGN KEY (customer_id) REFERENCES atlas_app.customers(customer_id)",
+        }, {
+            "type": "check", "definition": "CHECK (note <> 'REFERENCES atlas_app.other')",
+        }]}
+        indexes = Mock(return_value={"status": "available", "indexes": [{"name": "customers_external_code_key"}]})
+        self.registry["list_table_indexes"] = {
+            "definition": table_indexes.TOOL_DEFINITION, "version": table_indexes.TOOL_VERSION,
+            "function": indexes, "provenance": {"state_id": "atlas-schema-v1-a"},
+        }
+        target = {"type": "function_call", "call_id": "target", "name": "list_table_indexes",
+                  "arguments": json.dumps({"table_name": "atlas_app.customers"})}
+        unrelated = {**target, "call_id": "unrelated", "arguments": json.dumps({"table_name": "atlas_app.other"})}
+        self.client.responses.create.side_effect = [
+            model_response(self.calls[0]), model_response(target, unrelated),
+            model_response(answer="The foreign key references atlas_app.customers [S1], indexed by customers_external_code_key [S2]."),
+        ]
+
+        result = answer_question(self.client, self.generator, self.question, self.registry)
+
+        indexes.assert_called_once_with(table_name="atlas_app.customers")
+        self.assertEqual(result["outcome"], "answered")
+        self.assertEqual(result["citation_validation"]["cited_labels"], ["S1", "S2"])
 
     def test_independent_tools_share_one_turn_and_answer_finishes_the_next_turn(self):
         answer = "The table has an order_id column [S1] and an estimated 80,000 rows [S2]."

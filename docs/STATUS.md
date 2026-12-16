@@ -13,6 +13,79 @@ checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
 
+## Public README diagrams — 2026-12-16
+
+The [README](../README.md) explains workflow selection and the single Agentic
+fallback, describes PostgreSQL tracing, and includes six examples from the
+200-question benchmark. Its static workflow diagram shows all three paths.
+The ER diagram covers all 15 public tables, including Alembic metadata, and
+the six foreign keys verified against local PostgreSQL.
+
+## Agentic foreign-key follow-up fix — 2026-12-16
+
+Agentic now accepts schema-qualified foreign-key targets from a successful
+schema inspection as evidence for subsequent table tools. Only the target
+in a foreign-key constraint is added. A regression test accepts
+`atlas_app.customers` and rejects an unrelated table mentioned in a check
+constraint. An offline replay validates the previously rejected call in
+all three saved RTF10 attempts.
+
+In the live RTF10 recheck, both Routers and standalone Agentic followed the
+query plan to `atlas_app.orders`, inspected its schema, and obtained
+`customers_external_code_key` from the `atlas_app.customers` index tool.
+Tool argument rejections fell from two to zero per attempt. Both routed
+answers explicitly stated the foreign-key link and named the index.
+Standalone Agentic named the table and index but left the link implicit,
+so it received zero under the complete-answer rubric. All three gave a
+complete answer on the RTF04 control.
+
+All six attempts matched PostgreSQL. All 475 unit tests and 103 PostgreSQL
+integration tests passed. The targeted run and its separate judgments are
+under `outputs/evaluation/evaluation-20261216T175512119617Z/`. The earlier
+12-question comparison retains its original results.
+
+## Simple-or-Agentic Router follow-up — 2026-12-16
+
+The three policies from the 30-question pilot each ran on 12 new development
+questions in the same frozen Atlas scope. The
+[manifest](../data/evaluation/dev/router_two_route_followup_v1.json) gives
+the source references and scoring requirements. The set includes two
+document-only, four document-plus-tool, two dependent-tool, and four
+insufficient-evidence questions. The reference facts were checked against
+the corpus and PostgreSQL before the run. One editorial review scored the
+answers with policy labels hidden during grading.
+
+| Policy | Fully correct | Abstention F1 | API requests | Estimated API cost | Median | p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Router v5, three choices | 10/12 | 0.889 | 56 | $0.010584 | 35.41 s | 94.53 s |
+| Router candidate, two choices | 9/12 | 0.889 | 48 | $0.006875 | 15.53 s | 60.30 s |
+| Standalone Agentic | 9/12 | 0.800 | 38 | $0.006372 | 14.29 s | 59.59 s |
+
+The candidate sent ten questions directly to Agentic and two to Simple.
+V5 started eight questions in Enhanced, three in Agentic, and one in Simple.
+Five Enhanced attempts fell back to Agentic. The candidate's API estimate
+was 35.0% below v5 and 7.9% above standalone Agentic. Both Routers scored
+4/4 on document-plus-tool questions. Standalone Agentic scored 3/4.
+All policies withheld the unknown fact in all four insufficient-evidence
+cases. Some answers omitted a required explanation and scored zero for
+full correctness. With 12 questions, nearest-rank p95 is the maximum.
+
+On RTF10 all three policies selected Agentic and resolved the foreign-key
+target from the schema tool. The model proposed
+`list_table_indexes(table_name="atlas_app.customers")` in each run. The
+validator rejected it because argument grounding used only document search
+results and tables from query plans. It did not include referenced tables
+from schema results. An offline replay reproduced the rejection and
+accepted the same argument when supplied with the recorded schema evidence.
+This was a shared Agentic limitation.
+
+All 36 attempts matched their PostgreSQL traces. No attempt ended in a
+workflow error. The saved answers, judgments, and summaries are under
+`outputs/evaluation/evaluation-20261216T141756760750Z/`. The follow-up used
+the [comparison command](COMMANDS.md#compare-the-two-route-router-with-the-current-router-and-agentic).
+Router v5 remains the default. See the
+[targeted foreign-key fix and recheck](#agentic-foreign-key-follow-up-fix--2026-12-16).
+
 ## Simple-or-Agentic Router pilot — 2026-12-16
 
 The matched development pilot ran the same 30 previously used questions

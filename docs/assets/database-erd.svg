@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 779" role="img" aria-labelledby="title description">
+  <title id="title">PostgreSQL entity-relationship diagram</title>
+  <desc id="description">Public schema tables with primary keys and selected fields. A source snapshot has many chunks. Chunks and embedding indexes are linked by chunk embeddings. A trace has many spans, and spans can nest within the same trace. Replica lag states have many observations. The other sandbox state tables, tool embeddings, and Alembic version have independent keys.</desc>
+  <style>
+    text { fill: #f1f6ff; font-family: system-ui, -apple-system, Segoe UI, Arial, sans-serif; }
+    .title { font-size: 27px; font-weight: 700; }
+    .heading { font-size: 20px; font-weight: 700; }
+    .detail { font-size: 15px; fill: #bfcfe3; }
+    .entity rect { fill: #19273a; stroke: #495d7b; }
+    .entity text { font-family: ui-monospace, SFMono-Regular, Consolas, Liberation Mono, monospace; }
+    .name { font-size: 16px; font-weight: 700; }
+    .field { font-size: 14px; fill: #c6d5e7; }
+    .link { fill: none; stroke: #91a9c9; stroke-width: 1.7; stroke-linejoin: round; }
+    .cardinality { font-size: 13px; font-weight: 650; fill: #c6d5e7; }
+  </style>
+
+  <rect x="1" y="1" width="1118" height="777" rx="18" fill="#101827" stroke="#324059"/>
+  <text class="title" x="30" y="43">PostgreSQL schema</text>
+  <text class="detail" x="30" y="67">Public tables · primary keys and selected columns</text>
+
+  <rect x="24" y="92" width="650" height="291" rx="12" fill="#142238" stroke="#466796"/>
+  <text class="heading" x="44" y="122" style="fill:#a8c7ff">Document retrieval</text>
+  <rect x="692" y="92" width="404" height="291" rx="12" fill="#202139" stroke="#695c98"/>
+  <text class="heading" x="712" y="122" style="fill:#cfbbff">Tracing</text>
+
+  <path class="link" d="M289 179H392 M289 317H392 M522 227V275 M871 227V275"/>
+  <path class="link" d="M1009 302H1067V347H1009"/>
+  <g class="cardinality">
+    <text x="298" y="170">1</text><text x="358" y="170">0..*</text>
+    <text x="298" y="308">1</text><text x="358" y="308">0..*</text>
+    <text x="531" y="245">1</text><text x="531" y="266">0..*</text>
+    <text x="880" y="245">1</text><text x="880" y="266">0..*</text>
+    <text x="1018" y="294">0..1</text><text x="1018" y="366">0..*</text>
+  </g>
+
+  <g class="entity" transform="translate(44 139)">
+    <rect width="245" height="88" rx="8"/>
+    <text class="name" x="12" y="25">source_snapshots</text>
+    <text class="field" x="12" y="49">PK snapshot_id</text>
+    <text class="field" x="12" y="70">source_id, url, sha256</text>
+  </g>
+  <g class="entity" transform="translate(392 139)">
+    <rect width="261" height="88" rx="8"/>
+    <text class="name" x="12" y="25">chunks</text>
+    <text class="field" x="12" y="49">PK chunk_id · FK snapshot_id</text>
+    <text class="field" x="12" y="70">text, metadata</text>
+  </g>
+  <g class="entity" transform="translate(44 275)">
+    <rect width="245" height="88" rx="8"/>
+    <text class="name" x="12" y="25">embedding_indexes</text>
+    <text class="field" x="12" y="49">PK index_id</text>
+    <text class="field" x="12" y="70">model_id, dimensions</text>
+  </g>
+  <g class="entity" transform="translate(392 275)">
+    <rect width="261" height="88" rx="8"/>
+    <text class="name" x="12" y="25">chunk_embeddings</text>
+    <text class="field" x="12" y="49">PK/FK index_id, chunk_id</text>
+    <text class="field" x="12" y="70">embedding vector(768)</text>
+  </g>
+  <g class="entity" transform="translate(712 139)">
+    <rect width="297" height="88" rx="8"/>
+    <text class="name" x="12" y="25">traces</text>
+    <text class="field" x="12" y="49">PK trace_id</text>
+    <text class="field" x="12" y="70">question, workflow, final_answer</text>
+  </g>
+  <g class="entity" transform="translate(712 275)">
+    <rect width="297" height="88" rx="8"/>
+    <text class="name" x="12" y="25">spans</text>
+    <text class="field" x="12" y="46">PK span_id · FK trace_id</text>
+    <text class="field" x="12" y="64">FK (trace_id, parent_span_id)</text>
+    <text class="field" x="12" y="81">kind, inputs, outputs, usage</text>
+  </g>
+
+  <rect x="24" y="400" width="1072" height="260" rx="12" fill="#152a31" stroke="#456d73"/>
+  <text class="heading" x="44" y="430" style="fill:#a6ebdf">Frozen Atlas records</text>
+  <path class="link" d="M164 529V565"/>
+  <text class="cardinality" x="173" y="544">1</text>
+  <text class="cardinality" x="173" y="561">0..*</text>
+
+  <g class="entity" transform="translate(44 447)">
+    <rect width="240" height="82" rx="8"/>
+    <text class="name" x="12" y="25">replica_lag_states</text>
+    <text class="field" x="12" y="48">PK state_id</text>
+    <text class="field" x="12" y="68">fixture_sha256</text>
+  </g>
+  <g class="entity" transform="translate(44 565)">
+    <rect width="240" height="78" rx="8"/>
+    <text class="name" x="12" y="21" style="font-size:15px">replica_lag_observations</text>
+    <text class="field" x="12" y="39">PK observation_id</text>
+    <text class="field" x="12" y="54">FK state_id</text>
+    <text class="field" x="12" y="69">replay_lag_seconds</text>
+  </g>
+  <g class="entity" transform="translate(301 447)">
+    <rect width="245" height="82" rx="8"/>
+    <text class="name" x="12" y="25">table_schema_states</text>
+    <text class="field" x="12" y="48">PK state_id</text>
+    <text class="field" x="12" y="68">tables JSONB</text>
+  </g>
+  <g class="entity" transform="translate(565 447)">
+    <rect width="245" height="82" rx="8"/>
+    <text class="name" x="12" y="25">table_index_states</text>
+    <text class="field" x="12" y="48">PK state_id</text>
+    <text class="field" x="12" y="68">tables JSONB</text>
+  </g>
+  <g class="entity" transform="translate(830 447)">
+    <rect width="245" height="82" rx="8"/>
+    <text class="name" x="12" y="25">table_statistics_states</text>
+    <text class="field" x="12" y="48">PK state_id</text>
+    <text class="field" x="12" y="68">tables JSONB</text>
+  </g>
+  <g class="entity" transform="translate(301 565)">
+    <rect width="245" height="78" rx="8"/>
+    <text class="name" x="12" y="24">query_plan_states</text>
+    <text class="field" x="12" y="46">PK state_id</text>
+    <text class="field" x="12" y="66">plans JSONB</text>
+  </g>
+  <g class="entity" transform="translate(565 565)">
+    <rect width="245" height="78" rx="8"/>
+    <text class="name" x="12" y="24">backup_run_states</text>
+    <text class="field" x="12" y="46">PK state_id</text>
+    <text class="field" x="12" y="66">runs JSONB</text>
+  </g>
+  <text class="detail" x="841" y="589">State tables pin the fixture</text>
+  <text class="detail" x="841" y="611">used by each read-only tool.</text>
+
+  <g class="entity" transform="translate(24 677)">
+    <rect width="531" height="79" rx="10"/>
+    <text class="name" x="20" y="25">tool_embeddings</text>
+    <text class="field" x="20" y="46">PK (index_id, tool_name)</text>
+    <text class="field" x="20" y="66">card_text, input_schema, embedding vector(768)</text>
+  </g>
+  <g class="entity" transform="translate(574 677)">
+    <rect width="522" height="79" rx="10"/>
+    <text class="name" x="20" y="25">alembic_version</text>
+    <text class="field" x="20" y="46">PK version_num</text>
+    <text class="field" x="20" y="66">Applied migration revision</text>
+  </g>
+</svg>
