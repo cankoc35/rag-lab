@@ -22,8 +22,8 @@ The goal is to reduce total model calls and API cost while preserving answer
 accuracy.
 
 Simple and Enhanced check source quotes for each requested fact during answer
-generation. If evidence is insufficient, the router can run one fallback
-workflow without another routing request.
+generation. If evidence is insufficient, the router can run Agentic once
+without another routing request.
 
 ### Simple RAG
 

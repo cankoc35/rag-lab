@@ -3,6 +3,7 @@
 from importlib.resources import files
 import json
 from time import perf_counter
+from typing import Literal
 
 from rag_workflow_lab.config import GeneratorSettings
 from rag_workflow_lab.llm import generate_text
@@ -56,12 +57,13 @@ def choose_workflow(client, generator: GeneratorSettings, question: str, *, writ
 def answer_question(connection, writer, embedder, client, generator: GeneratorSettings, index_id: str,
                     question: str, *, run_id=None, question_id=None, enhanced_options: dict | None = None,
                     agentic_registry: dict | None = None, prompt_version: str = PROMPT_VERSION,
-                    evidence_fallback=True, evidence_prompt_version=DEFAULT_EVIDENCE_PROMPT_VERSION) -> dict:
+                    evidence_fallback=True, evidence_prompt_version=DEFAULT_EVIDENCE_PROMPT_VERSION,
+                    simple_document_fallback: Literal["agentic", "enhanced"] = "agentic") -> dict:
     """Run the routing decision and all workflow attempts under the same trace.
 
     Enhanced options supply its scorer, reranker settings and any tool state bindings.
     The Agentic registry supplies all tools available for that run.
-    The default checks evidence in Simple and Enhanced and permits one fallback.
+    By default, insufficient evidence in Simple or Enhanced permits one Agentic fallback.
     """
     if writer is connection or not writer.autocommit:
         raise ValueError("Tracing requires a separate autocommit writer connection.")
@@ -80,7 +82,8 @@ def answer_question(connection, writer, embedder, client, generator: GeneratorSe
         "elapsed_seconds": decision["elapsed_seconds"],
     }
     if evidence_fallback:
-        routing.update(evidence_fallback=True, evidence_prompt_version=evidence_prompt_version, final_workflow=selected)
+        routing.update(evidence_fallback=True, evidence_prompt_version=evidence_prompt_version,
+                       simple_document_fallback=simple_document_fallback, final_workflow=selected)
 
     def run_workflow(workflow, *, finalize_trace):
         options = ({"evidence_prompt_version": evidence_prompt_version, "finalize_trace": finalize_trace}
@@ -106,7 +109,7 @@ def answer_question(connection, writer, embedder, client, generator: GeneratorSe
         if defer:
             if result["ok"] and result.get("evidence_status") == answer_evidence.INSUFFICIENT:
                 missing_type = result["missing_evidence_type"]
-                fallback = "enhanced" if selected == "simple" and missing_type == "document" else "agentic"
+                fallback = simple_document_fallback if selected == "simple" and missing_type == "document" else "agentic"
                 available = enhanced_options is not None if fallback == "enhanced" else agentic_registry is not None
                 routing.update(initial_evidence_status=answer_evidence.INSUFFICIENT,
                                missing_evidence_type=missing_type)

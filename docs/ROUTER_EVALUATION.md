@@ -167,3 +167,52 @@ stored tool span is 1,027.57 s and the attempt timer is 36.97 s. Keep Agentic
 tool-time aggregates out of the thesis until reconciled. This issue concerns
 database-derived span durations. The end-to-end timer, request counts, and
 token-based estimates come from separate fields.
+
+## Why the checklist Router trailed standalone Agentic
+
+The [checklist run](STATUS.md#router-only-200-question-result--2026-12-16)
+scored 167/200 versus 176/200 for saved standalone Agentic. Agentic answered
+16 correctly that the Router missed. The Router answered seven correctly
+that Agentic missed. The Agentic baseline includes nine recovery attempts,
+and the two runs use different code snapshots.
+
+| What happened on the 16 Agentic-only successes | Questions |
+| --- | ---: |
+| Simple or Enhanced reported sufficient evidence and ended the run | 8 |
+| Simple escalated once to Enhanced | 5 |
+| Agentic was already the final workflow | 3 |
+
+- **Check coverage and correctness separately.** In N070, the backup record
+  supplied its completion time (01:37 UTC) and snapshot reference time
+  (01:01 UTC). The checklist selected the snapshot time for the age calculation.
+  Its quote matched the record, so the answer passed the evidence check.
+- **Match escalation to the evidence needed.** In N047, Simple classified
+  missing frozen row estimates as a document gap. Enhanced looked up orders
+  once and still lacked customers' statistics. In N068, a sandbox gap sent the
+  question from Enhanced to Agentic, which retrieved both table records.
+- **Account for the first attempt.** The Router ran 72 fallbacks. Thirty
+  occurred on questions with no complete answer in the fixed evidence scope.
+  The question labels were used in this review. At runtime, a repeat lookup
+  can only be skipped when the workflow has checked the same entity, parameters
+  and state and a second workflow would have the same evidence scope.
+
+### Offline two-route comparison
+
+The replay used the new Router's saved initial decisions. It kept Simple
+decisions and mapped Enhanced or Agentic decisions to standalone Agentic.
+It then selected the saved standalone answer for each question and added the
+new Router's recorded routing requests, token costs and decision times.
+No extra hosted calls were made.
+
+| Policy | All questions | Development | Previously reserved split | API requests | Estimated API cost |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Checklist Router, live | 167/200 | 99/120 | 68/80 | 694 | $0.16014 recorded usage |
+| Simple/Agentic replay | 168/200 | 101/120 | 67/80 | 561 | $0.09639 |
+| Standalone Agentic, saved | 176/200 | 102/120 | 74/80 | 508 | $0.12248 |
+
+The replay estimates savings while leaving an eight-answer gap to Agentic.
+It combines separately timed attempts and does not measure a live two-route
+policy. A next development experiment can select Simple for clear document
+questions and send frozen observations and dependent lookups directly to
+Agentic. Compare it against standalone Agentic and the current Router on
+the same development cases before considering changes to the default.

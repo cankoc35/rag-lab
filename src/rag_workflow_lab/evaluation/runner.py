@@ -23,6 +23,7 @@ ROUTER_COMPARISONS = {
     "v5-v6": ("router_v5", "router_v6"),
     "v5-fallback": ("router_v5", "router_v5_fallback"),
     "v5-checklist": ("router_v5_fallback", "router_v5_checklist"),
+    "v5-direct-fallback": ("router_v5_checklist", "router_v5_direct_fallback"),
 }
 
 

@@ -25,15 +25,24 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
+- **Router-only 200-question result:** The checklist Router scored 167/200
+  versus 166/200 for the previous Router and 176/200 for standalone Agentic.
+  The 72 fallbacks raised request volume and tail latency. All 200 results
+  matched their traces. [Results](STATUS.md#router-only-200-question-result--2026-12-16).
+  The [offline two-route replay](ROUTER_EVALUATION.md#offline-two-route-comparison)
+  reached 168/200 at an estimated $0.09639.
+
 - **Router-only launcher:** `bash scripts/run_router_200.sh --call-api` runs
   the current Router on the existing 200-question manifest. The IDs and texts
-  match the saved workflow baseline. The hosted batch is pending.
+  match the saved workflow baseline.
   [Command and outputs](COMMANDS.md#run-only-the-router-on-the-200-question-set).
 
 - **Router default:** Normal routed runs use Router v5 for the initial choice
-  and `answer_evidence_v2` for one possible fallback. Historical comparisons
-  select their original evidence policies explicitly.
-  [Status](STATUS.md#router-checklist-default--2026-12-16).
+  and `answer_evidence_v2` for one possible direct Agentic fallback.
+  Historical comparisons select their original evidence policies explicitly.
+  The seven-question live diagnostic scored 6/7 for direct Agentic and 5/7
+  for Enhanced. The direct policy used five more API requests.
+  [Results](STATUS.md#live-fallback-destination-comparison).
 
 - **Evidence checklist follow-up:** Ten additional development questions
   yielded 10/10 rubric correctness and two fallbacks per policy. Both policies

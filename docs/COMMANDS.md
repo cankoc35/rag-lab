@@ -1215,8 +1215,8 @@ quality for each split independently.
 ### Run only the Router on the 200-question set
 
 Use the current Router v5 with its default evidence checklist and one possible
-fallback. The run creates one routed record per question. Each record includes
-the workflow chosen by the Router and any fallback.
+direct Agentic fallback. The run creates one routed record per question. Each
+record includes the workflow chosen by the Router and any fallback.
 
 ```sh
 bash scripts/run_router_200.sh --call-api
@@ -1373,7 +1373,8 @@ questions, with both prompts running first equally often in each group.
 ### Compare Router v5 with and without evidence fallback
 
 Both policies use the same initial prompt. The fallback policy can try one more
-workflow when the initial sources are insufficient. The command makes paid API
+workflow when the initial sources are insufficient. This historical comparison
+keeps the Simple-to-Enhanced fallback for document gaps. The command makes paid API
 requests. Start with RB03, where Simple previously missed a required hostname,
 and two controls that Simple previously answered completely.
 
@@ -1393,6 +1394,7 @@ requirements before comparing correctness.
 Both policies use Router v5 and allow one fallback. The checklist asks for
 a source quote per requested fact in the existing answer request. The runner
 uses the same documents and tools for both policies and makes paid API calls.
+Both use the original Simple-to-Enhanced fallback for document gaps.
 
 ```sh
 PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python 3.11 \
@@ -1404,6 +1406,21 @@ The `answer_evidence_checklist` spans record the requested facts and whether
 each quote was found in its cited source. Apply the same answer requirements to
 both policies and use the trace to distinguish missed evidence from omissions
 in the final answer.
+
+### Compare Enhanced and Agentic as the Simple document fallback
+
+Use `--compare-routers v5-direct-fallback` to run the same Router v5 prompt
+and evidence checklist with the two fallback destinations. This command
+makes paid API calls.
+
+```sh
+PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python 3.11 \
+  scripts/run_evaluation.py data/evaluation/dev/router_document_boundary_v1.json \
+  --compare-routers v5-direct-fallback --question-id RB03 --call-api
+```
+
+Check the initial workflow and missing-evidence type before attributing a
+paired difference to the fallback destination.
 
 ## Replay a saved evaluation
 

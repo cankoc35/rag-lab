@@ -42,8 +42,9 @@ PRICES = {"normal": "0.10", "cached": "0.01", "write_30m": "0.125", "write_12h":
 PRICING_SOURCES = ["https://developers.openai.com/api/docs/models/gpt-6-luna",
                    "https://developers.openai.com/api/docs/guides/prompt-caching"]
 EVIDENCE_VARIANTS = {
-    "router_v5_fallback": answer_evidence.PROMPT_VERSION,
-    "router_v5_checklist": answer_evidence.CHECKLIST_VERSION,
+    "router_v5_fallback": (answer_evidence.PROMPT_VERSION, "enhanced"),
+    "router_v5_checklist": (answer_evidence.CHECKLIST_VERSION, "enhanced"),
+    "router_v5_direct_fallback": (answer_evidence.CHECKLIST_VERSION, "agentic"),
 }
 
 
@@ -146,11 +147,13 @@ def main(argv=None) -> int:
             routed = workflows["routed"]
             workflows, router_prompts = {}, set()
             for name in ROUTER_COMPARISONS[args.compare_routers]:
-                evidence_version = EVIDENCE_VARIANTS.get(name)
-                prompt_version = "router_v5" if evidence_version else name
+                evidence_variant = EVIDENCE_VARIANTS.get(name)
+                prompt_version = "router_v5" if evidence_variant else name
                 options = {"evidence_fallback": False}
-                if evidence_version:
-                    options = {"evidence_fallback": True, "evidence_prompt_version": evidence_version}
+                if evidence_variant:
+                    evidence_version, fallback_workflow = evidence_variant
+                    options = {"evidence_fallback": True, "evidence_prompt_version": evidence_version,
+                               "simple_document_fallback": fallback_workflow}
                     router_prompts.add(evidence_version)
                 workflows[name] = partial(routed, prompt_version=prompt_version, **options)
                 router_prompts.add(prompt_version)

@@ -219,7 +219,7 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         self.assertEqual([(name, usage) for name, kind, usage in spans if kind == "llm"],
                          list(zip(names, usages, strict=True)))
 
-    def test_router_retries_simple_with_enhanced_only_once(self):
+    def test_legacy_router_retries_simple_with_enhanced_only_once(self):
         self.scorer.return_value = .97
         self.documents[1]["text"] = "The exact reporting host is atlas-replica-01."
         insufficient = {
@@ -242,6 +242,7 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
                         "What are the reporting lag limit and exact host?", run_id="fallback", question_id=question_id,
                         enhanced_options={"score_passage": self.scorer, "reranker_settings": self.reranker},
                         agentic_registry={}, evidence_prompt_version=STATUS_PROMPT_VERSION,
+                        simple_document_fallback="enhanced",
                     )
                 self.assertEqual(result["answer"], final["answer"])
                 self.assertEqual(result["outcome"], "abstained" if final == insufficient else "answered")
@@ -275,35 +276,46 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
                          ["router_decision", "agentic_turn_1", "agentic_turn_2"])
         self.assertEqual([tool["name"] for tool in attempt["tools"]], ["search_documents", "get_replica_lag"])
 
-    def test_default_router_checklist_recovers_a_missing_hostname(self):
-        self.scorer.return_value = .97
+    def test_default_router_retries_simple_document_gap_with_agentic(self):
         self.documents[1]["text"] = "The exact reporting host is atlas-replica-01."
         limit = {"fact": "Lag limit", "source_label": "S1", "quote": "The reporting lag limit is 5 seconds."}
         missing = {"fact": "Exact reporting host", "source_label": None, "quote": None}
-        found = {**missing, "source_label": "S2", "quote": "The exact reporting host is atlas-replica-01."}
-        answer = "The limit is 5 seconds [S1]. The host is atlas-replica-01 [S2]."
+        question = "What are the reporting lag limit and exact host?"
+        answer = "The limit is 5 seconds and the host is atlas-replica-01 [S1]."
+        search_call = {"name": "search_documents", "call_id": "host-search",
+                       "arguments": json.dumps({"query": question})}
         self.client.responses.create.side_effect = [
             response('{"workflow":"simple"}'),
             response(json.dumps({"answer": "The limit is 5 seconds [S1]. The exact host is missing.",
                                  "requirements": [limit, missing], "missing_evidence_type": "document"})),
-            response(json.dumps({"answer": answer, "requirements": [limit, found], "missing_evidence_type": None})),
+            response(calls=[search_call]), response(answer),
         ]
+        search = Mock(return_value=self.documents[:2])
+        with patch("scripts.run_agentic_rag.get_embedding_index"):
+            registry = atlas_tools(self.reader, self.embedder.settings, document_search=search)
         with patch("rag_workflow_lab.tracing.retrieve", return_value=self.documents[:1]):
             result = answer_routed(
                 self.reader, self.writer, self.embedder, self.client, self.generator, "fixture-documents",
-                "What are the reporting lag limit and exact host?", run_id="checklist", question_id="host",
+                question, run_id="checklist", question_id="host", agentic_registry=registry,
                 enhanced_options={"score_passage": self.scorer, "reranker_settings": self.reranker},
             )
-        self.assertEqual((result["answer"], result["evidence_status"]), (answer, "sufficient"))
+        self.assertEqual((result["answer"], result["outcome"]), (answer, "answered"))
         attempt = read_attempt(self.writer, "checklist", "routed", "host", 0)
-        self.assertEqual(attempt["configuration"]["router"]["final_workflow"], "enhanced")
-        self.assertEqual(attempt["configuration"]["router"]["evidence_prompt_version"], CHECKLIST_VERSION)
-        self.assertEqual([call["name"] for call in attempt["model_calls"]], ["router_decision", "answer", "answer"])
+        routing = attempt["configuration"]["router"]
+        self.assertEqual(routing["selected_workflow"], "simple")
+        self.assertEqual(routing["final_workflow"], "agentic")
+        self.assertEqual(routing["missing_evidence_type"], "document")
+        self.assertEqual(routing["evidence_prompt_version"], CHECKLIST_VERSION)
+        self.assertEqual([call["name"] for call in attempt["model_calls"]],
+                         ["router_decision", "answer", "agentic_turn_1", "agentic_turn_2"])
+        self.assertEqual([tool["name"] for tool in attempt["tools"]], ["search_documents"])
+        search.assert_called_once_with(question)
+        self.document_search.assert_not_called()
         checks = self.writer.execute("""
             SELECT outputs FROM spans WHERE trace_id = %s AND name = 'answer_evidence_checklist' ORDER BY started_at
         """, (result["trace_id"],)).fetchall()
         self.assertEqual([[item["verified"] for item in row["requirements"]] for row, in checks],
-                         [[True, False], [True, True]])
+                         [[True, False]])
 
     def test_router_keeps_a_sufficient_simple_answer(self):
         answer = "The limit is 5 seconds [S1]."

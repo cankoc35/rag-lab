@@ -17,9 +17,10 @@ This is not the MOTIF-RAG evaluation library.
 
 - **2026-12-16, Router runtime default:** Use the evidence checklist
   (`answer_evidence_v2`) in routed Simple and Enhanced answers. Allow one
-  fallback when evidence is insufficient. Keep Router v5 for the initial
-  choice and preserve the previous policies for development comparisons.
-  [Implementation status](STATUS.md#router-checklist-default--2026-12-16).
+  direct Agentic fallback when either workflow reports insufficient evidence.
+  Keep Router v5's three choices for initial routing. Preserve the earlier
+  fallback path for development comparisons.
+  [Implementation status](STATUS.md#direct-agentic-fallback--2026-12-16).
 - **2026-11-01:** Use public PostgreSQL documentation, synthetic deployment/
   operations runbooks and frozen sandbox DB state. Include a meaningful
   non-retrieval capability and prior-knowledge controls.

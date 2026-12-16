@@ -13,13 +13,105 @@ checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
 
+## Direct Agentic fallback — 2026-12-16
+
+Simple and Enhanced now go directly to Agentic if their evidence is
+insufficient. Router v5 still has all three initial choices. Each question
+allows at most one fallback. The earlier Simple-to-Enhanced path is available
+through the historical comparison commands. The last 200-question result
+used that earlier path. All 473 unit tests and 103 local PostgreSQL
+integration tests passed.
+
+### Live fallback destination comparison
+
+The paired diagnostic ran seven previously evaluated questions through the
+same Router v5 prompt and evidence checklist. It changed only the configured
+destination for a document gap in Simple. The sample contains six development
+questions and one previously evaluated reserved case.
+
+| Simple document fallback | Fully correct | API requests | Estimated API cost | Median | Total question time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Enhanced | 5/7 | 26 | $0.00651140 | 39.86 s | 246.50 s |
+| Agentic | 6/7 | 31 | $0.00780358 | 38.39 s | 317.55 s |
+
+On the four pairs that started in Simple and reported a document gap in
+both runs, Agentic scored 4/4 and Enhanced scored 2/4. Both answered P121
+and RB03 completely. Agentic included the equality operator in P21 and
+identified the logical repository label while abstaining on the missing URI
+in P125. Agentic made four document searches for P125 and took 115.45 s.
+Enhanced stopped at 32.05 s with a generic abstention.
+
+Agentic omitted the trailing-page and lock exception on P57. The first
+attempt classified P57's gap as `document` under Enhanced fallback and
+`unknown` under direct fallback. On N047, the initial workflow also differed,
+although both final answers were correct. These cases limit attribution of
+the aggregate timing and answer differences to the destination alone.
+Both variants correctly withheld the URI in P125. Full correctness also
+requires the repository-label distinction. Answer grades use final content
+even when a trace's quote check reports insufficient evidence.
+
+All 14 attempts matched PostgreSQL. The input hashes and offline replay
+matched. The diagnostic uses
+`outputs/evaluation/router-direct-fallback-diagnostic-v1.json`.
+The scored results and matched subset are under
+`outputs/evaluation/evaluation-20261216T105311643346Z/`.
+[Comparison command](COMMANDS.md#compare-enhanced-and-agentic-as-the-simple-document-fallback).
+
+## Router-only 200-question result — 2026-12-16
+
+The checklist Router completed all 200 questions with zero terminal workflow
+errors. All results matched their PostgreSQL traces. Question IDs and texts,
+document dataset hash, shared prompt hashes, dependency versions and pricing
+rates matched the saved comparison. The runs used different code snapshots.
+The standalone Agentic baseline contains nine recovered attempts. One
+editorial review scored the new answers against the existing requirements.
+
+| Policy | Full correctness | Abstention F1 | API requests | Estimated API cost | Median | p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Simple | 122/200 | 0.619 | 200 | $0.05851 | 0.81 s | 1.43 s |
+| Enhanced | 168/200 | 0.875 | 391 | $0.15113 | 54.87 s | 70.36 s |
+| Agentic | 176/200 | 0.932 | 508 | $0.12248 | 37.18 s | 80.81 s |
+| Router v5 | 166/200 | 0.864 | 520 | $0.10247 | 2.13 s | 39.61 s |
+| Router v5 with checklist | 167/200 | 0.897 | 694 | $0.16014 recorded usage | 33.46 s | 126.57 s |
+
+The checklist run had one Enhanced tool-selection request error (`N064`)
+with no token usage. The workflow answered from document sources, and the
+cost estimate covers the 693 requests with reported usage. The estimated
+cost for that reported usage alone was 56.3% above the previous Router and
+30.8% above standalone Agentic.
+
+The new Router improved 13 paired answers and lost 12. It scored 99/120
+versus 103/120 on development, and 68/80 versus 63/80 on the previously
+reserved split. Agentic scored 74/80 on that split. Direct tool questions
+improved from 11/15 to 14/15. Both Router runs abstained on all 35
+unanswerable questions. The checklist reduced abstentions on answerable
+questions from 11 to 8. Rubric completeness and semantic abstention are
+scored separately.
+
+The Router executed 72 fallbacks (36%). These were 29 Simple to Enhanced,
+10 Simple to Agentic, and 33 Enhanced to Agentic. Thirty occurred on
+unanswerable questions. The initial workflow changed on 14 paired questions
+despite using the same Router prompt. Agentic finished 68 questions,
+compared with 26 in the previous Router run. For `N068`, Enhanced returned
+one table's statistics. The checklist flagged the missing second result and
+Agentic retrieved both. `N004` still reached the wrong verdict even though
+the answer calculated the 15-minute RTO miss.
+
+The run and the scored comparison are in
+`outputs/evaluation/evaluation-20261215T213141974469Z/` as `comparison.json`,
+`judgments.json`, `summary.json`, and `paired_comparison.json`. The baseline is
+`outputs/evaluation/evaluation-20261213T204224941202Z-agentic-recovered/`.
+The offline runtime and quality replays matched the saved summaries.
+[Failure analysis and two-route replay](ROUTER_EVALUATION.md#why-the-checklist-router-trailed-standalone-agentic)
+record where routing, evidence checks and final answers lost points.
+
 ## Router-only 200-question launcher — 2026-12-16
 
 The [Router-only command](COMMANDS.md#run-only-the-router-on-the-200-question-set)
 uses the same 200 question IDs and texts as the saved workflow baseline.
 The runner checkpoints one routed record per question and reports metrics for
 the 120 development and 80 held-out cases separately. An offline dry run
-verified all 200 routed calls using stubs. The hosted batch is pending.
+verified all 200 routed calls using stubs before the hosted batch.
 
 ## Router checklist default — 2026-12-16
 
