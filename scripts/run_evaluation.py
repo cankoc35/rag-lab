@@ -30,7 +30,7 @@ from rag_workflow_lab.store import get_tool_embedding_index
 from rag_workflow_lab.tool_retrieval import validate_tool_index
 from rag_workflow_lab.tools.retrieval import make_search_documents
 from rag_workflow_lab.tracing import MAX_MODEL_REQUEST_ATTEMPTS
-from rag_workflow_lab.workflows import agentic, answer_evidence, enhanced, router, simple
+from rag_workflow_lab.workflows import agentic, answer_evidence, answer_evidence_v3, enhanced, router, simple
 from scripts.check_retrieval import validate_index_scope
 from scripts.run_agentic_rag import DOCUMENT_INDEX_ID, ROOT, STATE_ID, atlas_tools
 from scripts.run_agentic_rag import run_question as run_agentic
@@ -48,6 +48,8 @@ EVIDENCE_VARIANTS = {
     "router_v6_direct_fallback": ("router_v6", answer_evidence.CHECKLIST_VERSION, "agentic"),
     "router_v7_evidence_aware": (router.EVIDENCE_AWARE_PROMPT_VERSION, answer_evidence.CHECKLIST_VERSION, "agentic"),
     "router_v8_evidence_aware": (router.EVIDENCE_AWARE_TWO_ROUTE_VERSION, answer_evidence.CHECKLIST_VERSION, "agentic"),
+    "router_v9_repaired": (router.EVIDENCE_AWARE_TWO_ROUTE_VERSION, answer_evidence_v3.VERSION, "agentic"),
+    "router_v7_repaired": (router.EVIDENCE_AWARE_PROMPT_VERSION, answer_evidence_v3.VERSION, "agentic"),
     router.SIMPLE_AGENTIC_PROMPT_VERSION: (
         router.SIMPLE_AGENTIC_PROMPT_VERSION, answer_evidence.CHECKLIST_VERSION, "agentic",
     ),
@@ -232,6 +234,8 @@ def main(argv=None) -> int:
                     options = {"evidence_fallback": True, "evidence_prompt_version": evidence_version,
                                "simple_document_fallback": fallback_workflow}
                     router_prompts.add(evidence_version)
+                    if evidence_version == answer_evidence_v3.VERSION:
+                        router_prompts.update({answer_evidence_v3.REVIEW_VERSION, agentic.REVIEWED_CONTROLLER_VERSION})
                 workflows[name] = partial(routed, prompt_version=prompt_version, **options)
                 router_prompts.add(prompt_version)
         metadata = {

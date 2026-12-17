@@ -23,6 +23,61 @@ def model_response(*calls, answer="", status="completed"):
     )
 
 
+class ReviewedAgenticTests(unittest.TestCase):
+    def setUp(self):
+        self.client = Mock()
+        self.generator = GeneratorSettings("gpt-6-luna")
+
+    def test_dependent_plan_call_is_revalidated_after_document_search(self):
+        query_id = "Q-ATLAS-UNBILLED"
+        search = Mock(return_value=[{"text": f"The unbilled queue is {query_id}."}])
+        plan = Mock(return_value={"status": "available", "plan": [{"Plan": {
+            "Schema": "atlas_app", "Relation Name": "orders", "Node Type": "Seq Scan",
+        }}]})
+        registry = {
+            "search_documents": {"definition": retrieval.TOOL_DEFINITION, "version": "fixture",
+                                 "function": search, "provenance": {}},
+            "explain_query": {"definition": query_plan.TOOL_DEFINITION, "version": "fixture",
+                              "function": plan, "provenance": {}},
+        }
+        calls = [{"type": "function_call", "call_id": "plan", "name": "explain_query",
+                  "arguments": json.dumps({"query_id": query_id})},
+                 {"type": "function_call", "call_id": "search", "name": "search_documents",
+                  "arguments": json.dumps({"query": "unbilled queue"})}]
+        payload = json.dumps({"requirements": [{"claim": "The plan scans orders.", "status": "supported",
+            "references": [{"source_label": "S2", "quote": "orders", "path": "/result/plan/0/Plan/Relation Name"}],
+            "calculation": None}], "missing_evidence_type": None})
+        self.client.responses.create.side_effect = [model_response(*calls),
+                                                   model_response(answer="The plan scans orders. [S2]"),
+                                                   model_response(answer=payload)]
+        result = answer_question(self.client, self.generator, "Find the unbilled queue's plan.", registry, reviewed=True)
+        plan.assert_called_once_with(query_id=query_id)
+        search.assert_called_once_with(query="unbilled queue")
+        self.assertEqual(result["answer"], "The plan scans orders. [S2]")
+        self.assertEqual(self.client.responses.create.call_count, 3)
+
+    def test_fallback_reuses_a_successful_existing_tool_result(self):
+        tool = Mock()
+        registry = {"list_table_indexes": {"definition": table_indexes.TOOL_DEFINITION, "version": "fixture",
+                                           "function": tool, "provenance": {}}}
+        previous = {"call_id": "original", "tool_name": "list_table_indexes", "tool_version": "fixture",
+                    "arguments": {"table_name": "atlas_app.orders"}, "provenance": {},
+                    "result": {"status": "available", "indexes": [{"name": "idx_example", "valid": False}]}}
+        context = {"chunks": [], "tool_results": [previous], "answer": "The index is invalid.", "requirements": []}
+        duplicate = {"type": "function_call", "call_id": "repeat", "name": "list_table_indexes",
+                     "arguments": json.dumps(previous["arguments"])}
+        payload = json.dumps({"requirements": [{"claim": "The index is invalid.", "status": "supported",
+            "references": [{"source_label": "S1", "quote": "false", "path": "/result/indexes/0/valid"}],
+            "calculation": None}], "missing_evidence_type": None})
+        self.client.responses.create.side_effect = [model_response(duplicate), model_response(answer="Invalid. [S1]"),
+                                                   model_response(answer=payload)]
+        result = answer_question(self.client, self.generator, "Is idx_example valid?", registry,
+                                 reviewed=True, initial_context=context)
+        tool.assert_not_called()
+        self.assertEqual(result["tool_results"], [previous])
+        self.assertEqual(result["answer"], "The index is invalid. [S1]")
+
+
 class FirstActionTests(unittest.TestCase):
     def setUp(self):
         self.query_id = "Q-ATLAS-CUSTOMER-LOOKUP"

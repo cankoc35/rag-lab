@@ -377,6 +377,79 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         self.assertEqual(self.client.responses.create.call_count, 3)
         self.document_search.assert_not_called()
 
+    def test_reviewed_router_calculates_hypothetical_lag_without_fallback(self):
+        question = "A valid observation is 4 seconds. Does it meet the lag limit?"
+        payload = json.dumps({"requirements": [{"claim": "Replay lag", "status": "derived", "references": [
+            {"source_label": "Q", "quote": "4 seconds", "path": None},
+            {"source_label": "S1", "quote": "5 seconds", "path": None},
+        ], "calculation": {"operation": "sum", "values": ["4"], "unit": "seconds", "limit": "5",
+                           "comparison": "at_most"}}], "missing_evidence_type": None})
+        self.client.responses.create.side_effect = [response('{"workflow":"simple"}'), response(payload), response(payload)]
+        with patch("rag_workflow_lab.tracing.retrieve", return_value=self.documents[:1]) as retrieve:
+            result = answer_routed(self.reader, self.writer, self.embedder, self.client, self.generator,
+                                   "fixture-documents", question, run_id="v9", question_id="hypothetical",
+                                   prompt_version="router_v8", evidence_prompt_version="answer_evidence_v3",
+                                   agentic_registry={})
+        retrieve.assert_called_once()
+        self.assertEqual(result["routing"]["final_workflow"], "simple")
+        self.assertIn("Passes the maximum of 5 seconds", result["answer"])
+        self.assertEqual(self.client.responses.create.call_count, 3)
+        attempt = read_attempt(self.writer, "v9", "routed", "hypothetical", 0)
+        self.assertEqual([call["name"] for call in attempt["model_calls"]], ["router_decision", "answer", "answer_review"])
+
+    def test_reviewed_fallback_preserves_chunks_and_adds_actual_tool_result(self):
+        question = "What is the policy limit and the observed lag for atlas-replica-01?"
+        limit = {"claim": "The reporting lag limit is 5 seconds.", "status": "supported", "references": [
+            {"source_label": "S1", "quote": "The reporting lag limit is 5 seconds.", "path": None},
+        ], "calculation": None}
+        missing = {"claim": "The recorded lag needs a sandbox lookup.", "status": "missing",
+                   "references": [], "calculation": None}
+        observed = {"claim": "The recorded lag is 12 seconds.", "status": "supported", "references": [
+            {"source_label": "S2", "quote": "12.0", "path": "/result/replay_lag_seconds"},
+        ], "calculation": None}
+        first = json.dumps({"requirements": [limit, missing], "missing_evidence_type": "sandbox"})
+        final = json.dumps({"requirements": [limit, observed], "missing_evidence_type": None})
+        self.client.responses.create.side_effect = [response('{"workflow":"simple"}'), response(first), response(first),
+                                                   response(calls=[self.call]), response("Limit 5 and observed 12."), response(final)]
+        with patch("scripts.run_agentic_rag.get_embedding_index"):
+            registry = atlas_tools(self.reader, self.embedder.settings)
+        with patch("rag_workflow_lab.tracing.retrieve", return_value=self.documents[:1]) as retrieve:
+            result = answer_routed(self.reader, self.writer, self.embedder, self.client, self.generator,
+                                   "fixture-documents", question, run_id="v9", question_id="fallback",
+                                   prompt_version="router_v8", evidence_prompt_version="answer_evidence_v3",
+                                   agentic_registry=registry)
+        retrieve.assert_called_once()
+        self.assertEqual(result["routing"]["final_workflow"], "agentic")
+        self.assertTrue(result["ok"])
+        self.assertIn("The reporting lag limit is 5 seconds. [S1]", result["answer"])
+        self.assertIn("The recorded lag is 12 seconds. [S2]", result["answer"])
+        self.assertEqual(result["routing"]["fallback_evidence"]["chunk_ids"], [self.documents[0]["chunk_id"]])
+        controller_input = json.loads(self.client.responses.create.call_args_list[3].kwargs["input"][0]["content"])
+        self.assertEqual(controller_input["sources"][0]["text"], self.documents[0]["text"])
+        self.assertIn("candidate_answer", controller_input)
+
+    def test_reviewed_enhanced_repairs_tool_quote_without_fallback(self):
+        self.scorer.return_value = .99
+        question = "What is the recorded replay lag for atlas-replica-01?"
+        item = {"claim": "The recorded replay lag is 12 seconds.", "status": "supported", "calculation": None,
+                "references": [{"source_label": "S6", "quote": '"replay_lag_seconds": ... 12', "path": None}]}
+        repaired = {**item, "references": [{"source_label": "S6", "quote": "12.0",
+                                            "path": "/result/replay_lag_seconds"}]}
+        initial = json.dumps({"requirements": [item], "missing_evidence_type": None})
+        final = json.dumps({"requirements": [repaired], "missing_evidence_type": None})
+        self.client.responses.create.side_effect = [response('{"workflow":"enhanced"}'), response(calls=[self.call]),
+                                                   response(initial), response(final)]
+        with patch("rag_workflow_lab.tracing.retrieve", return_value=self.documents):
+            result = answer_routed(self.reader, self.writer, self.embedder, self.client, self.generator,
+                                   "fixture-documents", question, run_id="v7-repaired", question_id="lag",
+                                   prompt_version="router_v7", evidence_prompt_version="answer_evidence_v3",
+                                   enhanced_options={"score_passage": self.scorer, "reranker_settings": self.reranker,
+                                                     "tool_index_id": "fixture-tools", "replica_state_id": self.state_id},
+                                   agentic_registry={})
+        self.assertEqual(result["routing"]["final_workflow"], "enhanced")
+        self.assertEqual(result["answer"], "The recorded replay lag is 12 seconds. [S6]")
+        self.assertEqual(self.client.responses.create.call_count, 4)
+
     def test_evaluation_batch_records_all_four_real_workflow_paths(self):
         question = "What is the estimated row count of atlas_app.orders?"
         answer = "The recorded estimate is 80,000 rows. [S1]"

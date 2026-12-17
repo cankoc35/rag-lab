@@ -25,6 +25,26 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
+- **Router v9 repairs:** `answer_evidence_v3.py`, `answer_review_v1.md`, and
+  `agentic_controller_v5.md` apply the diagnosed fixes. The candidate uses the
+  v8 initial router prompt with one bounded answer review per answer attempt,
+  grounded deterministic calculations and evidence-preserving Agentic fallback.
+  The three-route repair variant is `v7-repaired`. The focused 29-case run
+  completed with 20 correct answers, one terminal error, 121 model requests,
+  $0.044500 total estimated API cost and a 7.86 s median. On the same 29 questions,
+  Always Agentic had 25 correct at $0.021432; V7 had 19 at $0.031360.
+  Review alone accounts for 49.2% of V9 cost; 17 of 32 reviews failed the
+  structured check. P21 lost a correct operator during review, and N074 failed
+  after correct tool results due to reference formatting. Decide on the review
+  policy before running the pending full 200-question test.
+  [Matched diagnostic results](STATUS.md#router-v9-targeted-failure-evaluation--2026-12-18).
+
+- **Routed answer failure localization:** 56 failed attempts on 29 distinct
+  questions had a successful corresponding standalone initial or final
+  workflow. The evidence checklist sometimes triggered fallback despite an
+  adequate initial answer. The owner paused ongoing evaluations to investigate.
+  [Detailed cases and proposed repairs](ROUTED_FAILURE_ANALYSIS.md).
+
 - **Evidence-aware Router v8:** Same dense previews as v7, with only Simple
   and Agentic available to the routing model and direct Agentic fallback.
   Run `scripts/run_router_v8_200.sh --call-api` for its development comparison.

@@ -10,7 +10,7 @@ from rag_workflow_lab.tracing import (
     validate_citations_with_trace,
 )
 from rag_workflow_lab.validation import CITATION_VERSION
-from rag_workflow_lab.workflows import answer_evidence
+from rag_workflow_lab.workflows import answer_evidence, answer_evidence_v3
 
 
 PROMPT_VERSION = "answer_v1"
@@ -23,8 +23,11 @@ def answer_question(connection, writer, embedder, client, generator, index_id: s
     if writer is connection or not writer.autocommit:
         raise ValueError("Tracing requires a separate autocommit writer connection.")
     instructions = files("rag_workflow_lab").joinpath(f"prompts/{PROMPT_VERSION}.md").read_text(encoding="utf-8")
-    if evidence_prompt_version:
+    reviewed = evidence_prompt_version == answer_evidence_v3.VERSION
+    if evidence_prompt_version and not reviewed:
         instructions = answer_evidence.add_instructions(instructions, evidence_prompt_version)
+    traced_instructions = (answer_evidence.add_instructions(instructions, evidence_prompt_version)
+                           if reviewed else instructions)
     settings = embedder.settings
     trace_configuration = {
         **(configuration or {}), "generator": asdict(generator),
@@ -32,7 +35,7 @@ def answer_question(connection, writer, embedder, client, generator, index_id: s
                       "dimensions": settings.dimensions, "device": settings.device,
                       "max_tokens": settings.max_tokens},
         "retrieval": {"index_id": index_id, "method": "dense", "limit": 5, "distance_metric": "cosine"},
-        "answer_prompt": {"version": PROMPT_VERSION, "sha256": sha256(instructions.encode()).hexdigest()},
+        "answer_prompt": {"version": PROMPT_VERSION, "sha256": sha256(traced_instructions.encode()).hexdigest()},
         "citation_validation": CITATION_VERSION,
         "context_policy": "All retrieved chunks, whole and untruncated; no final token budget selected.",
     }
@@ -57,6 +60,8 @@ def answer_question(connection, writer, embedder, client, generator, index_id: s
     if evidence_prompt_version and not sources:
         result = {**answer_evidence.NO_EVIDENCE, "trace_id": trace_id, "sources": sources,
                   "ok": True, "outcome": "abstained", "citation_validation": None, "trace_error": None}
+        if reviewed:
+            result["context"] = matches
         if finalize_trace:
             finish_trace(writer, trace_id, answer=result["answer"])
         return result
@@ -65,19 +70,24 @@ def answer_question(connection, writer, embedder, client, generator, index_id: s
         error = {"type": type(exc).__name__, "message": "Answer generation failed."}
         finish_trace(writer, trace_id, error=error)
 
-    result = generate_with_trace(writer, trace_id, "answer", client, generator, instructions=instructions,
-                                 prompt=prompt, sources=sources, incomplete_error_type="IncompleteAnswer",
-                                 on_request_error=finish_failed_request,
-                                 text_format=answer_evidence.FORMATS.get(evidence_prompt_version))
-    if evidence_prompt_version:
-        try:
-            result = answer_evidence.unpack(result, version=evidence_prompt_version, prompt=prompt,
-                                            writer=writer, trace_id=trace_id)
-        except ValueError as exc:
-            finish_failed_request(exc)
-            raise
+    if reviewed:
+        result = answer_evidence_v3.generate_reviewed_answer(client, generator, prompt=prompt,
+                                                            instructions=instructions, writer=writer, trace_id=trace_id)
+    else:
+        result = generate_with_trace(writer, trace_id, "answer", client, generator, instructions=instructions,
+                                     prompt=prompt, sources=sources, incomplete_error_type="IncompleteAnswer",
+                                     on_request_error=finish_failed_request,
+                                     text_format=answer_evidence.FORMATS.get(evidence_prompt_version))
+        if evidence_prompt_version:
+            try:
+                result = answer_evidence.unpack(result, version=evidence_prompt_version, prompt=prompt,
+                                                writer=writer, trace_id=trace_id)
+            except ValueError as exc:
+                finish_failed_request(exc)
+                raise
 
-    ok = result["status"] == "completed" and bool(result["answer"].strip())
+    ok = (result["status"] == "completed" and bool(result["answer"].strip())
+          and result.get("evidence_status") != answer_evidence_v3.REPAIR_REQUIRED)
     error = None if ok else {"type": "IncompleteAnswer", "message": "No completed, nonempty answer was returned."}
     validation = None
     if ok:
@@ -95,6 +105,9 @@ def answer_question(connection, writer, embedder, client, generator, index_id: s
         finish_trace(writer, trace_id, answer=result["answer"], error=error)
     if evidence_prompt_version:
         result["outcome"] = ("abstained" if result.get("evidence_status") == answer_evidence.INSUFFICIENT
+                             or result.get("supported_abstention")
                              else "answered") if ok else "error"
         result["trace_error"] = error
+    if reviewed:
+        result["context"] = matches
     return {"trace_id": trace_id, "sources": sources, "ok": ok, "citation_validation": validation, **result}

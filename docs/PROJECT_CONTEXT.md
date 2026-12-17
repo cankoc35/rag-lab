@@ -15,6 +15,11 @@ This is not the MOTIF-RAG evaluation library.
 
 **Owner decisions:**
 
+- **2026-12-18, reviewed Router candidate:** Repair the identified evidence,
+  fallback, answer-completeness, calculation and dependent-tool failures.
+  V9 uses the v8 routing choices with revised answer and fallback behavior.
+  Preserve the saved baselines and measure the added review cost and answer
+  quality before adopting a runtime default.
 - **2026-12-18, evidence-aware two-route candidate:** Test v8 with the same
   initial document previews as v7. Select Simple when the available evidence
   is sufficient and Agentic when additional evidence or tools are required.

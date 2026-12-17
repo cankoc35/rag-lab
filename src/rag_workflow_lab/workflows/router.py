@@ -10,7 +10,7 @@ from rag_workflow_lab.llm import generate_text
 from rag_workflow_lab.tracing import (
     finish_trace, generate_with_trace, retrieve_with_trace, start_trace, update_trace_configuration,
 )
-from rag_workflow_lab.workflows import agentic, answer_evidence, enhanced, simple
+from rag_workflow_lab.workflows import agentic, answer_evidence, answer_evidence_v3, enhanced, simple
 
 
 PROMPT_VERSION = "router_v5"
@@ -92,6 +92,9 @@ def answer_question(connection, writer, embedder, client, generator: GeneratorSe
     if prompt_version == EVIDENCE_AWARE_TWO_ROUTE_VERSION and (
             fixed_workflow == "enhanced" or simple_document_fallback != "agentic"):
         raise ValueError("Router v8 supports only Simple and Agentic.")
+    reviewed = evidence_prompt_version == answer_evidence_v3.VERSION
+    if reviewed and simple_document_fallback != "agentic":
+        raise ValueError("Reviewed routing preserves evidence for direct Agentic fallback.")
 
     trace_id = start_trace(writer, question, "routed", run_id=run_id, question_id=question_id,
                            configuration={"router": {"prompt_version": prompt_version}})
@@ -127,8 +130,12 @@ def answer_question(connection, writer, embedder, client, generator: GeneratorSe
     if evidence_fallback:
         routing.update(evidence_fallback=True, evidence_prompt_version=evidence_prompt_version,
                        simple_document_fallback=simple_document_fallback, final_workflow=selected)
+    if reviewed:
+        routing.update(answer_review_version=answer_evidence_v3.REVIEW_VERSION,
+                       answer_output_token_limit=max(generator.max_output_tokens, answer_evidence_v3.MAX_OUTPUT_TOKENS),
+                       preserve_fallback_evidence=True)
 
-    def run_workflow(workflow, *, finalize_trace):
+    def run_workflow(workflow, *, finalize_trace, prior=None):
         options = ({"evidence_prompt_version": evidence_prompt_version, "finalize_trace": finalize_trace}
                    if evidence_fallback else {})
         if workflow == "simple":
@@ -142,25 +149,43 @@ def answer_question(connection, writer, embedder, client, generator: GeneratorSe
                                             **enhanced_options, **options)
         if agentic_registry is None:
             raise ValueError("The routed Agentic workflow requires a tool registry.")
+        agentic_options = {}
+        if reviewed:
+            agentic_options["reviewed"] = True
+            if prior is not None:
+                agentic_options["initial_context"] = {
+                    "chunks": prior.get("context", []), "tool_results": prior.get("tool_results", []),
+                    "answer": prior.get("answer"), "initial_candidate": prior.get("initial_candidate"),
+                    "requirements": prior.get("requirements", []),
+                }
         return agentic.answer_with_trace(writer, trace_id, client, generator, question, agentic_registry,
-                                         reader=connection)
+                                         reader=connection, **agentic_options)
 
     try:
         update_trace_configuration(writer, trace_id, {"router": routing})
         defer = evidence_fallback and selected != "agentic"
         result = run_workflow(selected, finalize_trace=not defer)
         if defer:
-            if result["ok"] and result.get("evidence_status") == answer_evidence.INSUFFICIENT:
-                missing_type = result["missing_evidence_type"]
+            needs_more = result["ok"] and result.get("evidence_status") == answer_evidence.INSUFFICIENT
+            needs_repair = reviewed and (not result["ok"] or
+                                         result.get("evidence_status") == answer_evidence_v3.REPAIR_REQUIRED)
+            if needs_more or needs_repair:
+                missing_type = result.get("missing_evidence_type") or "unknown"
                 fallback = simple_document_fallback if selected == "simple" and missing_type == "document" else "agentic"
                 available = enhanced_options is not None if fallback == "enhanced" else agentic_registry is not None
-                routing.update(initial_evidence_status=answer_evidence.INSUFFICIENT,
+                routing.update(initial_evidence_status=(answer_evidence_v3.REPAIR_REQUIRED if needs_repair
+                                                        else answer_evidence.INSUFFICIENT),
                                missing_evidence_type=missing_type)
                 if available:
                     routing["final_workflow"] = fallback
+                    if reviewed:
+                        routing["fallback_evidence"] = {
+                            "chunk_ids": [chunk["chunk_id"] for chunk in result.get("context", [])],
+                            "tool_call_ids": [tool["call_id"] for tool in result.get("tool_results", [])],
+                        }
                 update_trace_configuration(writer, trace_id, {"router": routing})
                 if available:
-                    result = run_workflow(fallback, finalize_trace=True)
+                    result = run_workflow(fallback, finalize_trace=True, prior=result)
                     return {**result, "routing": {**decision, **routing}}
             finish_trace(writer, trace_id, answer=result["answer"], error=result["trace_error"])
     except Exception as exc:

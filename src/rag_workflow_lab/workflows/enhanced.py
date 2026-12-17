@@ -15,7 +15,7 @@ from rag_workflow_lab.tracing import (
     validate_citations_with_trace,
 )
 from rag_workflow_lab.validation import CITATION_VERSION, validate_citations
-from rag_workflow_lab.workflows import answer_evidence
+from rag_workflow_lab.workflows import answer_evidence, answer_evidence_v3
 from rag_workflow_lab.workflows.enhanced_tools import ANSWER_PROMPT_VERSION as TOOL_ANSWER_PROMPT_VERSION
 from rag_workflow_lab.workflows.enhanced_tools import excluded_tools, prepare_tool_context, tool_workflow_version
 
@@ -179,25 +179,34 @@ def _answer_question(connection, embedder, client, generator, index_id, question
 
     instructions = files("rag_workflow_lab").joinpath(f"prompts/{prompt_version}.md").read_text(encoding="utf-8")
     options = {}
-    if evidence_prompt_version:
+    reviewed = evidence_prompt_version == answer_evidence_v3.VERSION
+    if evidence_prompt_version and not reviewed:
         instructions = answer_evidence.add_instructions(instructions, evidence_prompt_version)
         options["text_format"] = answer_evidence.FORMATS[evidence_prompt_version]
-    if writer is None:
+    if reviewed:
+        response = answer_evidence_v3.generate_reviewed_answer(client, generator, prompt=prompt,
+                                                              instructions=instructions, writer=writer, trace_id=trace_id)
+    elif writer is None:
         response = generate_text(client, generator, instructions=instructions, prompt=prompt, **options)
     else:
         response = generate_with_trace(writer, trace_id, "answer", client, generator,
                                        instructions=instructions, prompt=prompt, **options)
-    if evidence_prompt_version:
+    if evidence_prompt_version and not reviewed:
         response = answer_evidence.unpack(response, version=evidence_prompt_version, prompt=prompt,
                                           writer=writer, trace_id=trace_id)
-    ok = response["status"] == "completed" and bool(response["answer"].strip())
+    ok = (response["status"] == "completed" and bool(response["answer"].strip())
+          and response.get("evidence_status") != answer_evidence_v3.REPAIR_REQUIRED)
     validation = None
     if ok:
         validation = (validate_citations(response["answer"], sources) if writer is None
                       else validate_citations_with_trace(writer, trace_id, response["answer"], sources))
         ok = validation["valid"]
     evidence = {key: response[key] for key in ("evidence_status", "missing_evidence_type") if key in response}
-    outcome = ("abstained" if evidence.get("evidence_status") == answer_evidence.INSUFFICIENT else "answered") if ok else "error"
+    if reviewed:
+        evidence.update({key: response[key] for key in ("requirements", "supported_abstention", "initial_candidate")
+                         if key in response})
+    outcome = ("abstained" if evidence.get("evidence_status") == answer_evidence.INSUFFICIENT
+               or evidence.get("supported_abstention") else "answered") if ok else "error"
     return {**prepared, **evidence, "ok": ok, "outcome": outcome,
             "citation_validation": validation,
             "answer": response["answer"], "sources": sources, "generation": {

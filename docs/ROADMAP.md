@@ -7,6 +7,12 @@ The owner rejected MLflow on 2026-11-16. Project-owned PostgreSQL tracing is
 the new direction. Its [code and migration](TRACING_PLAN.md) were subsequently
 applied on the owner's instruction and verified with one real P04 query.
 
+**Router repair candidate, 2026-12-18:** V9 adds reviewed structured answers,
+deterministic calculation verdicts, evidence-preserving fallback and grounded
+tool-call recovery to the v8 routing policy. Evaluate the 29 diagnosed failure
+questions before a full matched benchmark. Report the additional review
+requests, token usage, latency and final-answer accuracy.
+
 **Router candidate, 2026-12-18:** V8 restricts evidence-aware routing to
 Simple or Agentic and preserves the v7 retrieval and direct fallback.
 Compare it with the saved v7 and Always Agentic runs before selecting a

@@ -714,6 +714,13 @@ Compare v8 with v7 and Always Agentic on the same questions. Both evidence-aware
 variants use the same preview size and one possible Agentic fallback. Only
 v7 can select Enhanced.
 
+V9 keeps v8's routing prompt and introduces the reviewed structured answer
+policy, deterministic calculations and evidence-preserving fallback. First
+evaluate the [29 diagnosed failures](ROUTED_FAILURE_ANALYSIS.md) as a targeted
+development diagnostic, including false/necessary fallbacks, repeated calls,
+answer correctness, abstention, API requests, cost and latency. The full
+200-question comparison and fresh final evaluation remain separate.
+
 The owner proposed adding 80 questions to the existing 120 and reporting
 metrics across all 200. Use the same questions and frozen source states
 for Simple, Enhanced, Agentic, and Router v5, for 800 workflow attempts.

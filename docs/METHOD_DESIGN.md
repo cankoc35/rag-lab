@@ -183,6 +183,15 @@ V8 uses the same evidence previews and fallback as v7, with only Simple
 and Agentic as admissible choices. This tests whether avoiding Enhanced
 routes reduces cost and latency while retaining answer quality.
 
+V9 keeps the v8 routing choice and replaces the evidence/answer policy.
+Verified claims cite document, tool or question evidence and can derive
+conclusions from multiple premises. Python computes grounded calculations
+and renders the resulting claims. A bounded review checks the candidate
+answer against the available evidence. If additional evidence is needed,
+Agentic receives the earlier documents, tool results and candidate rather
+than starting from an empty evidence set. Compare this development candidate
+on the diagnosed failures, accounting for the additional review request.
+
 ### Evidence-policy development comparison — 2026-11-26
 
 The owner approved separate unfiltered, maximum-score 0.95 gate and

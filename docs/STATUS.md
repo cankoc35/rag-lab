@@ -13,6 +13,127 @@ checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
 
+## Router v9 targeted failure evaluation — 2026-12-18
+
+The owner completed the 29-question diagnostic run, not the full 200-question
+benchmark. All 29 attempts and their saved trace fields matched PostgreSQL.
+A single editorial review applied the existing question requirements and saved
+binary correctness and semantic abstention judgments. The historical judgments
+remain intact. Some older scores for P21 and N058 used less strict interpretations
+of the explicit operator and buffer-counter requirements. The matched comparison
+uses those published scores and the new strict judgments, so the small accuracy
+differences merit a consistent re-review before final reporting.
+
+| Policy | Fully correct / 29 | API requests | Estimated API cost | Median | p95 | Abstention F1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Simple | 18 | 29 | $0.008476 | 0.82 s | 1.53 s | 0.533 |
+| Enhanced 4B | 24 | 57 | $0.022705 | 57.29 s | 67.10 s | 0.889 |
+| Enhanced 0.6B | 21 | 58 | $0.024390 | 20.23 s | 30.68 s | 0.889 |
+| Always Agentic | 25 | 83 | $0.021432 | 37.64 s | 83.63 s | 0.889 |
+| V5 original | 21 | 82 | $0.017588 | 5.29 s | 40.58 s | 0.800 |
+| V5 checklist | 16 | 115 | $0.026816 | 39.77 s | 126.57 s | 0.667 |
+| V5 direct | 13 | 119 | $0.027331 | 33.15 s | 173.98 s | 0.727 |
+| V6 direct | 14 | 105 | $0.022118 | 5.07 s | 163.38 s | 0.800 |
+| V7 | 19 | 116 | $0.031360 | 14.19 s | 162.38 s | 0.800 |
+| V9 | 20 | 121 | $0.044500 | 7.86 s | 86.73 s | 1.000 |
+
+V9 scored 20/29 (69.0%), including three of the four unanswerable cases as
+fully correct and all four as semantic abstentions. The initial routes were
+13 Simple and 16 Agentic. P09, P83 and N004 escalated to Agentic, so the final
+routes were 10 Simple and 19 Agentic. All three fallbacks answered correctly,
+although the initial model candidates already contained the requested facts or
+calculation. V9 corrected seven cases that V7 missed and lost six V7 successes.
+It cost 41.9% more than V7 and 107.6% more than Always Agentic on this subset.
+The total runtime was 680.92 seconds (excluding one-time model setup).
+
+The 32 answer-review requests cost $0.021890 (49.2% of total API cost) and took
+78.10 seconds in sum. Seventeen review outputs failed the structured evidence
+check. Thirteen Agentic attempts retained their original controller answers
+following invalid reviews; 12 of those were judged correct. N023's review
+repaired the structured validation but omitted the specific DDL requirement.
+P120's review added the missing sampling explanation. P21's accepted review
+removed the explicitly requested equality operator from an otherwise complete
+candidate. The final answer for N074 failed even though the correct tool data
+were acquired: both structured responses used JSON key-value fragments instead
+of field values for the scanned table references. N070 retained a controller
+answer with incorrect age arithmetic. The remaining failures were P58, P69,
+P84, P115, N023 and N058, which omitted rubric details.
+
+The run and editorial grades are in
+`outputs/evaluation/evaluation-20261217T224521363988Z/` (`comparison.json`,
+`judgments.json`, `summary.json`, and `paired_comparison.json`). Offline replay
+reproduced the recorded runtime summary. The 29 questions were selected from
+previous failures, so this result estimates repair performance on that set.
+The full V9 run remains pending. The next action is to decide whether to revise
+or remove the costly review and address the remaining format-related rejection
+before spending on a full matched benchmark. V9 is still experimental.
+
+## Reviewed and evidence-preserving Router v9 — 2026-12-18
+
+The owner approved repairs from the 29-question failure analysis. V9 uses the
+same routing prompt and two workflow choices as v8. It introduces a versioned
+structured answer and review policy, `answer_evidence_v3` and `answer_review_v1`.
+The same repair policy can also run with the three-route v7 prompt through
+`--compare-routers v7-repaired` to exercise Enhanced. Earlier evaluation
+variants and the runtime default remain available.
+
+- Question premises use label `Q`; derived claims cite their premises.
+  Multiple exact source quotes and JSON tool-field references are supported.
+  A supported abstention and invalid reference formatting have distinct
+  statuses from a genuinely missing obtainable fact.
+- Python renders verified claims and calculates grounded sums, differences,
+  products and elapsed minutes with inclusive threshold verdicts. A bounded
+  independent review checks completeness, sources and consistency and can
+  repair a candidate before escalation. Structured answer and review calls
+  allow up to 2,000 output tokens to reduce truncation risk.
+- Direct Agentic fallback carries the original chunks, successful tool
+  results, initial/reviewed candidates and requirements, with stable source
+  labels. Agentic can reuse an identical successful tool result and revalidate
+  a previously rejected model-proposed dependent call after obtaining evidence.
+  It uses `agentic_controller_v5` for this policy while retaining the original
+  bounded controller budget. One bounded answer-review request is additional.
+
+All 15 previously identified adequate initial answers across eight questions
+were replayed with manually structured claims and the original saved prompt
+sources. The deterministic v3 validator accepted all 15, including the N071
+index flag and N031/N049/N004/N070 arithmetic or question-premise cases.
+The offline report is `outputs/validation/router-v9-checklist-replay-20261218.json`.
+This verifies the correction mechanisms using historical evidence; live Luna
+correctness and the added API cost are still unmeasured.
+All 494 unit tests and 108 PostgreSQL integration tests passed, including
+the reviewed Simple and Enhanced paths, inherited Agentic evidence, repeated
+lookup reuse, same-turn dependency recovery, and incomplete-answer repair.
+Both launchers and the exact 29-case diagnostic selection were checked without
+hosted requests. `git diff --check` passed.
+
+The focused 29-question development run is now complete (see the result above).
+The full 200-question launcher is `scripts/run_router_v9_200.sh --call-api`.
+The owner intentionally paused the earlier evaluations for this investigation.
+[Commands](COMMANDS.md#run-reviewed-router-v9).
+
+## Routed answer failure localization — 2026-12-18
+
+Reviewed every scored failure in the five completed 200-question routed
+policies and compared the initial and final workflows with the corresponding
+saved standalone grades. There are 56 matched attempts across 29 distinct
+questions; 51 match the initial workflow and 49 match the final workflow.
+All 56 routed and 116 standalone trace records were verified against
+PostgreSQL. All 19 final Simple matches had identical dense chunks; all
+10 final Enhanced matches had identical reranked chunks. A re-read identified
+15 apparently correct or equivalent initial answers across eight questions
+that were replaced by incorrect fallback answers. No historical judgment
+was changed, and no hosted model request was made.
+
+The owner wants to investigate failures before continuing the incomplete
+v6/0.6B and v8 evaluations. Proposed priorities: distinguish question premises,
+derived facts, verified source facts and supported abstention in the evidence
+checklist; preserve existing evidence across fallback; improve completeness
+and verdict consistency; then verify dependent-tool recovery. The full
+[question-by-question analysis](ROUTED_FAILURE_ANALYSIS.md) includes all 29
+cases and the saved trace artifact. No runtime changes have been made for
+these proposals at the time of the review. The subsequent v9 implementation
+above applies the proposed mechanisms.
+
 ## Evidence-aware two-route Router v8 — 2026-12-18
 
 The owner requested a more selective evidence-aware policy after v7 selected

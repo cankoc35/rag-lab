@@ -13,6 +13,7 @@ from rag_workflow_lab.tracing import (
     MAX_MODEL_REQUEST_ATTEMPTS, finish_span, finish_trace, generate_with_trace, start_span, update_trace_configuration,
 )
 from rag_workflow_lab.validation import validate_citations
+from rag_workflow_lab.workflows import answer_evidence_v3
 
 
 ACTION_INSTRUCTIONS = (
@@ -22,20 +23,66 @@ ACTION_INSTRUCTIONS = (
 )
 ANSWER_PROMPT_VERSION = "answer_v1"
 CONTROLLER_PROMPT_VERSION = "agentic_controller_v4"
+REVIEWED_CONTROLLER_VERSION = "agentic_controller_v5"
 MAX_MODEL_CALLS = 5
 MAX_TOOLS_PER_TURN = 3
 
 
 def answer_question(client, generator: GeneratorSettings, question: str, registry: dict, *,
-                    writer=None, trace_id=None, reader=None) -> dict:
+                    writer=None, trace_id=None, reader=None, reviewed=False, initial_context=None) -> dict:
     """Run bounded tool selection and return the cited answer with the tool results."""
     tools = [entry["definition"] for entry in registry.values()]
-    prompt_file = files("rag_workflow_lab").joinpath(f"prompts/{CONTROLLER_PROMPT_VERSION}.md")
+    controller_version = REVIEWED_CONTROLLER_VERSION if reviewed else CONTROLLER_PROMPT_VERSION
+    prompt_file = files("rag_workflow_lab").joinpath(f"prompts/{controller_version}.md")
     instructions = prompt_file.read_text(encoding="utf-8")
     history = [{"role": "user", "content": question}]
     evidence = [question]
     decisions, tool_results, sources = [], [], []
     seen_call_ids = set()
+    chunks = []
+    prior_answer = None
+    if initial_context is not None:
+        chunks = list(initial_context["chunks"])
+        tool_results = list(initial_context["tool_results"])
+        prior_answer = {"reviewed_candidate": initial_context["answer"],
+                        "initial_candidate": initial_context.get("initial_candidate")}
+        existing, sources = build_mixed_answer_input(question, chunks, tool_results)
+        history = [{"role": "user", "content": json.dumps({**json.loads(existing),
+                    "candidate_answer": initial_context["answer"],
+                    "initial_candidate": initial_context.get("initial_candidate"),
+                    "candidate_requirements": initial_context["requirements"]}, ensure_ascii=False)}]
+        evidence.extend(evidence_text(chunk) for chunk in chunks)
+        for result in tool_results:
+            evidence.extend(_observation_evidence(result))
+            if isinstance(result["result"], dict) and result["result"].get("status") != "not_found":
+                evidence.extend(str(value) for value in result["arguments"].values())
+        seen_call_ids.update(result["call_id"] for result in tool_results)
+
+    def execute_calls(calls, outputs):
+        nonlocal sources
+        pending = []
+        for call in calls:
+            previous = next((result for result in tool_results if result["tool_name"] == call["name"]
+                             and result["arguments"] == call["arguments"]), None) if reviewed else None
+            if previous is None:
+                pending.append(call)
+                continue
+            source = next(source for source in sources if source.get("call_id") == previous["call_id"])
+            outputs[call["call_id"]] = {"label": source["label"], **previous, "reused": True}
+            if writer is not None:
+                reuse_span = start_span(writer, trace_id, "validation", "agentic_reused_tool",
+                                        {"name": call["name"], "arguments": call["arguments"]})
+                finish_span(writer, reuse_span, outputs={"original_call_id": previous["call_id"],
+                                                         "source_label": source["label"]})
+        results = execute_selected_tools({"ok": True, "calls": pending}, registry,
+                                         writer=writer, trace_id=trace_id, reader=reader, continue_on_error=True)
+        first_new_source = len(chunks) + len(tool_results)
+        tool_results.extend(results)
+        _, sources = build_mixed_answer_input(question, chunks, tool_results)
+        for result, source in zip(results, sources[first_new_source:], strict=True):
+            outputs[result["call_id"]] = {"label": source["label"], **result}
+            evidence.extend(_observation_evidence(result))
+        return results
 
     requests_left = MAX_MODEL_CALLS
     turn = 0
@@ -49,7 +96,12 @@ def answer_question(client, generator: GeneratorSettings, question: str, registr
         )
         requests_left -= response["request_attempts"]
         if response["status"] != "completed" or not response["tool_calls"]:
-            answer = _answer_result(response, sources, CONTROLLER_PROMPT_VERSION)
+            if reviewed and sources:
+                answer = generate_final_answer(client, generator, question, tool_results, writer=writer,
+                                               trace_id=trace_id, chunks=chunks, reviewed=True,
+                                               candidate=response, prior_answer=prior_answer)
+            else:
+                answer = _answer_result(response, sources, controller_version)
             break
 
         rejected = {}
@@ -68,39 +120,49 @@ def answer_question(client, generator: GeneratorSettings, question: str, registr
             span_id = start_span(writer, trace_id, "validation", "agentic_tool_arguments", {"turn": turn})
             finish_span(writer, span_id, outputs={"rejected_calls": rejected},
                         error={"type": "ToolValidationError", "message": "Some tool calls were rejected."})
-        results = execute_selected_tools({"ok": True, "calls": decision["validated_calls"]}, registry,
-                                         writer=writer, trace_id=trace_id, reader=reader, continue_on_error=True)
-        decisions.append(decision)
-        first_new_source = len(tool_results)
-        tool_results.extend(results)
-        _, sources = build_mixed_answer_input(question, [], tool_results)
-        history.extend(response["output"])
         outputs = {}
-        for result, source in zip(results, sources[first_new_source:], strict=True):
-            outputs[result["call_id"]] = {"label": source["label"], **result}
-            evidence.extend(_observation_evidence(result))
+        results = execute_calls(decision["validated_calls"], outputs)
+        remaining = MAX_TOOLS_PER_TURN - len(decision["validated_calls"])
+        if reviewed and results and rejected and remaining:
+            # A model-proposed dependent call can become grounded after a successful lookup.
+            retry = {**response, "tool_calls": [call for call in response["tool_calls"] if call["call_id"] in rejected]}
+            recovered = _validate_action(retry, tools, "\n".join(evidence), rejected={})["validated_calls"][:remaining]
+            if recovered:
+                execute_calls(recovered, outputs)
+                decision["validated_calls"].extend(recovered)
+                for call in recovered:
+                    rejected.pop(call["call_id"], None)
+                if writer is not None:
+                    span_id = start_span(writer, trace_id, "validation", "agentic_revalidated_arguments", {"turn": turn})
+                    finish_span(writer, span_id, outputs={"recovered_calls": recovered})
+        decisions.append(decision)
+        history.extend(response["output"])
         for call in response["tool_calls"]:
             call_id = call["call_id"]
             tool_output = outputs.get(call_id)
             if tool_output is None:
                 tool_output = {"status": "error", "message": rejected.get(call_id, "Tool execution failed.")}
+                if reviewed:
+                    tool_output.update(tool_name=call["name"],
+                                       guidance="Retry after obtaining the missing identifier from evidence if this lookup is still needed.")
             history.append({
                 "type": "function_call_output", "call_id": call_id,
                 "output": json.dumps(tool_output, ensure_ascii=False, allow_nan=False),
             })
     else:
         answer = generate_final_answer(client, generator, question, tool_results, writer=writer,
-                                       trace_id=trace_id, max_attempts=requests_left)
+                                       trace_id=trace_id, max_attempts=requests_left, chunks=chunks, reviewed=reviewed,
+                                       prior_answer=prior_answer)
 
     return {**answer, "tool_decisions": decisions, "tool_results": tool_results}
 
 
 def answer_with_trace(writer, trace_id, client, generator: GeneratorSettings, question: str, registry: dict,
-                      *, reader=None) -> dict:
+                      *, reader=None, reviewed=False, initial_context=None) -> dict:
     """Run Agentic on an open trace and finish it with the answer outcome."""
     update_trace_configuration(writer, trace_id, {
         "generator": asdict(generator),
-        "controller_prompt_version": CONTROLLER_PROMPT_VERSION,
+        "controller_prompt_version": REVIEWED_CONTROLLER_VERSION if reviewed else CONTROLLER_PROMPT_VERSION,
         "answer_prompt_version": ANSWER_PROMPT_VERSION,
         "max_model_calls": MAX_MODEL_CALLS,
         "max_tools_per_turn": MAX_TOOLS_PER_TURN,
@@ -109,7 +171,14 @@ def answer_with_trace(writer, trace_id, client, generator: GeneratorSettings, qu
         "tools": {name: {"version": entry["version"], "provenance": entry["provenance"]}
                   for name, entry in registry.items()},
     })
-    result = answer_question(client, generator, question, registry, writer=writer, trace_id=trace_id, reader=reader)
+    if reviewed:
+        update_trace_configuration(writer, trace_id, {"answer_evidence_version": answer_evidence_v3.VERSION,
+                                                       "answer_review_version": answer_evidence_v3.REVIEW_VERSION,
+                                                       "max_review_requests": 1})
+    result = answer_question(client, generator, question, registry, writer=writer, trace_id=trace_id, reader=reader,
+                             reviewed=reviewed, initial_context=initial_context)
+    if result.get("review_status"):
+        update_trace_configuration(writer, trace_id, {"answer_review_status": result["review_status"]})
     error = None if result["ok"] else {
         "type": "AgenticOutputError", "message": "The model returned an incomplete or invalid answer.",
     }
@@ -190,14 +259,27 @@ def run_next_action(client, generator: GeneratorSettings, question: str, first_a
 
 
 def generate_final_answer(client, generator: GeneratorSettings, question: str, tool_results: list[dict], *,
-                          writer=None, trace_id=None, max_attempts=MAX_MODEL_REQUEST_ATTEMPTS) -> dict:
+                          writer=None, trace_id=None, max_attempts=MAX_MODEL_REQUEST_ATTEMPTS,
+                          chunks=(), reviewed=False, candidate=None, prior_answer=None) -> dict:
     """Generate a final answer from executed tools and validate its citation labels."""
-    prompt, sources = build_mixed_answer_input(question, [], tool_results)
+    prompt, sources = build_mixed_answer_input(question, chunks, tool_results)
     response = None
     if sources:
         instructions = files("rag_workflow_lab").joinpath(f"prompts/{ANSWER_PROMPT_VERSION}.md").read_text(encoding="utf-8")
-        response = generate_with_trace(writer, trace_id, "answer", client, generator,
-                                       instructions=instructions, prompt=prompt, max_attempts=max_attempts)
+        if reviewed:
+            if prior_answer is not None:
+                prompt = json.dumps({**json.loads(prompt), "prior_answer": prior_answer}, ensure_ascii=False)
+            response = answer_evidence_v3.generate_reviewed_answer(
+                client, generator, prompt=prompt, instructions=instructions, writer=writer, trace_id=trace_id,
+                candidate=candidate["answer"] if candidate is not None else None, max_attempts=max_attempts,
+            )
+            if response.get("evidence_status") == answer_evidence_v3.REPAIR_REQUIRED and candidate is not None:
+                original = _answer_result(candidate, sources, REVIEWED_CONTROLLER_VERSION)
+                if original["ok"]:
+                    return {**original, "review_status": answer_evidence_v3.REPAIR_REQUIRED}
+        else:
+            response = generate_with_trace(writer, trace_id, "answer", client, generator,
+                                           instructions=instructions, prompt=prompt, max_attempts=max_attempts)
     return _answer_result(response, sources, ANSWER_PROMPT_VERSION)
 
 
@@ -208,8 +290,11 @@ def _answer_result(response: dict | None, sources: list[dict], prompt_version: s
                 "citation_validation": None, "answer": "The supplied evidence is insufficient to answer this question."}
     completed = response["status"] == "completed" and bool(response["answer"].strip())
     validation = validate_citations(response["answer"], sources) if completed else None
-    ok = validation is not None and validation["valid"]
-    return {"ok": ok, "outcome": "answered" if ok else "error", "sources": sources,
+    ok = (validation is not None and validation["valid"]
+          and response.get("evidence_status") != answer_evidence_v3.REPAIR_REQUIRED)
+    outcome = ("abstained" if response.get("supported_abstention") or
+               response.get("evidence_status") == answer_evidence_v3.INSUFFICIENT else "answered") if ok else "error"
+    return {"ok": ok, "outcome": outcome, "sources": sources,
             "answer": response["answer"] if ok else None, "citation_validation": validation, "generation": generation}
 
 

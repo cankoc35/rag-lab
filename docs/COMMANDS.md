@@ -1336,6 +1336,31 @@ caffeinate -i bash scripts/run_router_v8_200.sh --call-api
 Compare the saved answers, estimated API costs, latency, and fallback counts
 with v7 and Always Agentic using the same rubric.
 
+### Run reviewed Router v9
+
+V9 uses the v8 two-route decision and the repaired v3 answer policy. It
+performs one bounded answer review per answer attempt, computes supported
+arithmetic and threshold comparisons in Python, and preserves accepted
+evidence when falling back to Agentic. These additional API requests and
+their costs appear in the evaluation traces.
+
+Run the 29 previously identified failure questions first:
+
+```sh
+caffeinate -i bash scripts/run_router_v9_failures.sh --call-api
+```
+
+For the full 200-question development set:
+
+```sh
+caffeinate -i bash scripts/run_router_v9_200.sh --call-api
+```
+
+To exercise the same answer and fallback repairs with all three routes, use
+`--compare-routers v7-repaired` with `scripts/run_evaluation.py` and the same
+manifest. Use the saved rubric and compare the resulting cost and latency
+with prior runs. Each mode creates new comparison, judgment and runtime files.
+
 ### Compare Enhanced rerankers using fixed Router v6 choices
 
 Use the 24 Enhanced choices from the completed v6 benchmark. Both arms
