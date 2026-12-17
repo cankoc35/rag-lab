@@ -1,10 +1,60 @@
 # Qwen reranker development results
 
-**Measured:** 2026-11-25. The paired 0.6B/4B probe below covers four selected
-questions. A subsequent full 120-question **4B-only** run is verified in the
-final section. **Current owner decision:** continue with Qwen3-Reranker-4B
-for the school project/demo. The observed wait is accepted; the earlier
-10-second gate is withdrawn. Full-set 0.6B testing is optional.
+**Updated:** 2026-12-17. Enhanced now defaults to `Qwen/Qwen3-Reranker-0.6B`.
+Agentic document search retains `Qwen/Qwen3-Reranker-4B`. Both model profiles
+and the earlier retrieval-only experiments are preserved.
+
+## Paper and presentation results
+
+### Standalone Enhanced, same 200 questions
+
+| Metric | Qwen/Qwen3-Reranker-4B | Qwen/Qwen3-Reranker-0.6B |
+| --- | ---: | ---: |
+| Fully correct | 168/200 (84.0%) | 165/200 (82.5%) |
+| Abstention F1 | 0.875 | 0.897 |
+| Mean reranking time per question | 52.01 s | 16.78 s |
+| Median end-to-end latency | 54.87 s | 19.74 s |
+| p95 end-to-end latency | 70.36 s | 30.74 s |
+| Hosted API requests | 391 | 397 |
+| Estimated API cost (total) | $0.151127 | $0.165585 |
+
+The smaller model trades 1.5 percentage points of accuracy for about 64%
+lower median latency. API cost is about 9.6% higher in this standalone run.
+Local reranking has no per-request API charge. Multi-document correctness was
+28/33 with 4B and 19/33 with 0.6B; the overall accuracy difference hides
+this group-level difference. The runs used identical questions and matching
+recorded settings apart from reranker identity, but separate code snapshots
+and execution times. The 0.6B run shared local resources with a Router benchmark.
+These are descriptive development results.
+
+### Router v6, fixed initial Enhanced choices (24 questions)
+
+| Metric | Qwen/Qwen3-Reranker-4B | Qwen/Qwen3-Reranker-0.6B |
+| --- | ---: | ---: |
+| Fully correct | 18/24 | 17/24 |
+| Agentic fallbacks | 17 | 15 |
+| API requests including routing | 125 | 117 |
+| Estimated API cost including routing | $0.032438 | $0.032016 |
+| Median latency including routing | 64.99 s | 18.40 s |
+| p95 latency including routing | 187.03 s | 155.81 s |
+
+Both arms used the same initial routing decisions and 4B within Agentic.
+The smaller model reduced estimated median latency by 71.7% with one fewer
+fully correct answer. The 24 routing calls and their recorded times and costs
+were added to both arms. This is a selected subset of the 200 questions;
+it does not establish whole-policy accuracy.
+
+Saved graded runs under `outputs/evaluation/`:
+
+- `evaluation-20261213T204224941202Z-agentic-recovered/summary.json` (4B).
+- `evaluation-20261216T181139551714Z/summary.json` (0.6B).
+- `evaluation-20261217T184105714604Z/paired_comparison.json` (fixed routes).
+
+The [status notes](STATUS.md#fixed-route-enhanced-reranker-comparison--2026-12-17)
+record the matched-run controls and verification. Full Router evaluation with
+the split 0.6B/4B configuration is pending.
+
+## Earlier retrieval-only experiments (2026-11-25)
 
 The owner requested Qwen3-Reranker-0.6B after the 4B probe exceeded the
 10-second per-question reranking budget. Its separate
@@ -78,10 +128,8 @@ and cannot be compared across models as confidence in a correct answer.
 - Verified paired comparison: `outputs/reranking/qwen06b-vs-4b-20261125T183231798011Z.json`.
 
 The 0.6B model met the earlier latency budget with a quality loss on the
-difficult P05 case. Its broader quality remains unmeasured. A full-set
-[0.6B comparison](COMMANDS.md#run-the-qwen06b-profile) is optional after the
-owner selected 4B. No default or answer workflow changed during this paired
-probe; preserve its results as historical development evidence.
+difficult P05 case. At that checkpoint its broader quality was unmeasured.
+No default or answer workflow changed during this paired probe.
 
 ## Batch-four follow-up
 
@@ -140,14 +188,10 @@ non-exhaustive; these are development results, not a held-out comparison.
 - Mean / median per question: **43.69 / 43.08 seconds**.
 - p95: **58.91 seconds** (nearest-rank definition); range **26.23–63.32 seconds**.
 
-These timings include first inference and exclude retrieval/generation. The
-owner accepts the measured wait for a school project and a one- or two-question
-demo, selects **Qwen3-Reranker-4B** and withdraws the earlier under-10-second
-requirement. Continue recording timing; no new latency cutoff is imposed.
-The four-question 0.6B probe is not a matched full-set comparison, and a full
-0.6B run is optional. Next integrate selected 4B into Enhanced's document
-retrieval path. Existing pinned settings and the batch-one default already
-match the choice; live answer-workflow integration is still pending.
+These timings include first inference and exclude retrieval/generation. On
+November 25 the owner selected 4B and withdrew the earlier under-10-second
+requirement. This verified retrieval-only run preceded integration and the
+December end-to-end reranker comparisons reported above.
 
 Raw report: `outputs/reranking/qwen4b-probe-20261125T202218873027Z.json`
 (SHA-256 `f43ef09c008a7fefe88d39201c0f0accdab6958200b6d623a466940ee7560a4e`).

@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import json
 from unittest.mock import Mock, call, patch
 
-from rag_workflow_lab.evaluation.runner import POLICIES, ROUTER_COMPARISONS, replay_comparison, run_batch
+from rag_workflow_lab.evaluation.runner import ENHANCED_RERANKER_PAIR, POLICIES, ROUTER_COMPARISONS, replay_comparison, run_batch
 
 
 class EvaluationReplayTests(unittest.TestCase):
@@ -70,6 +70,23 @@ class EvaluationReplayTests(unittest.TestCase):
                 selected = read_question_cases(path, ["P01"])
                 self.assertEqual(list(selected), ["P01"])
                 self.assertEqual(selected["P01"]["question"], case["question"])
+
+    def test_enhanced_reranker_is_separate_from_agentic_document_search(self):
+        from scripts.run_evaluation import build_workflows
+
+        large_score, small_score, embedder = Mock(), Mock(), Mock()
+        large = {"model_id": "Qwen/Qwen3-Reranker-4B"}
+        small = {"model_id": "Qwen/Qwen3-Reranker-0.6B"}
+        registry = {name: {"provenance": {"state_id": "fixture"}}
+                    for name in ("get_replica_lag", "get_backup_run")}
+        with (patch("scripts.run_evaluation.make_search_documents") as search,
+              patch("scripts.run_evaluation.atlas_tools", return_value=registry)):
+            workflows = build_workflows(None, None, embedder, None, None, large_score, large,
+                                        enhanced_score=small_score, enhanced_reranker=small)
+        self.assertIs(search.call_args.args[-1], large_score)
+        self.assertIs(workflows["enhanced"].keywords["score_passage"], small_score)
+        self.assertEqual(workflows["routed"].keywords["enhanced_options"]["reranker_settings"], small)
+        self.assertIs(workflows["routed"].keywords["agentic_registry"], registry)
 
     def test_labeled_batch_reports_semantic_abstention_separately_from_correctness(self):
         self.saved["questions"]["P01"].update(group="document", expected_abstention=False)
@@ -180,6 +197,26 @@ class EvaluationReplayTests(unittest.TestCase):
                 self.assertEqual(case["expected_answer"], row["expected_answer"])
                 self.assertEqual(case["requirements"], [item["statement"] for item in row["answer_requirements"]])
 
+    def test_standalone_enhanced_batch_uses_enhanced_traces_and_replays(self):
+        attempt = {**self.saved["policies"]["enhanced"]["P01"], "status": "ok",
+                   "workflow": "enhanced", "stage_seconds": {"reranking": 0.25}}
+        enhanced = Mock(return_value={"outcome": "answered"})
+        labels = {"P01": {"group": "document", "expected_abstention": False}}
+        with TemporaryDirectory() as directory, patch(
+            "rag_workflow_lab.evaluation.runner.read_attempt", return_value=attempt
+        ) as read:
+            output = run_batch(None, {"P01": "Question"}, {"enhanced": enhanced}, Path(directory) / "enhanced-run",
+                               {"prices": self.saved["prices"]}, case_labels=labels)
+            saved = json.loads(output.read_text())
+            runtime = json.loads(output.with_name("runtime_summary.json").read_text())
+
+        enhanced.assert_called_once_with("Question", run_id="enhanced-run", question_id="P01")
+        self.assertEqual(read.call_args.args[1:4], ("enhanced-run", "enhanced", "P01"))
+        self.assertEqual(list(runtime), ["summary"])
+        self.assertEqual(runtime["summary"]["enhanced"]["component_seconds"]["reranking"], 0.25)
+        grades = {"enhanced": {"P01": {"full_correctness": 1, "abstained": False}}}
+        self.assertEqual(replay_comparison(saved, grades)["summary"]["enhanced"]["complete_answers"], 1)
+
     def test_router_comparisons_rotate_first_attempt_and_use_distinct_trace_runs(self):
         def attempt(writer, run_id, workflow, question_id, seconds):
             self.assertEqual(workflow, "agentic" if run_id.endswith("-agentic") else "routed")
@@ -188,7 +225,7 @@ class EvaluationReplayTests(unittest.TestCase):
             return {"trace_id": f"{run_id}-{question_id}", "status": "ok", "workflow": "enhanced",
                     "elapsed_seconds": seconds, "model_calls": calls if workflow == "routed" else []}
 
-        for version_set, versions in ROUTER_COMPARISONS.items():
+        for version_set, versions in (*ROUTER_COMPARISONS.items(), ("enhanced-rerankers", ENHANCED_RERANKER_PAIR)):
             with self.subTest(version_set=version_set):
                 questions = {f"P0{i}": f"Question {i}" for i in range(1, len(versions) + 1)}
                 labels = {qid: {"target_workflow": "enhanced"} for qid in questions}

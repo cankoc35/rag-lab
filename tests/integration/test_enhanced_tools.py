@@ -336,6 +336,47 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         self.assertEqual([call["name"] for call in attempt["model_calls"]], ["router_decision", "answer"])
         self.document_search.assert_not_called()
 
+    def test_evidence_aware_router_reuses_complete_simple_chunks(self):
+        question = "What is the lag limit?"
+        quote = "The reporting lag limit is 5 seconds."
+        answer = "The limit is 5 seconds [S1]."
+        match = {**self.documents[0], "text": "x" * 800 + "\n" + quote}
+        self.client.responses.create.side_effect = [response('{"workflow":"simple"}'), response(json.dumps({
+            "answer": answer, "missing_evidence_type": None,
+            "requirements": [{"fact": "Lag limit", "source_label": "S1", "quote": quote}],
+        }))]
+        with patch("rag_workflow_lab.tracing.retrieve", return_value=[match]) as retrieve:
+            result = answer_routed(self.reader, self.writer, self.embedder, self.client, self.generator,
+                                   "fixture-documents", question, run_id="v7", question_id="limit",
+                                   prompt_version="router_v7", agentic_registry={})
+        retrieve.assert_called_once_with(self.reader, self.embedder, "fixture-documents", question, limit=5)
+        self.assertEqual((result["answer"], result["outcome"]), (answer, "answered"))
+        self.assertEqual(self.client.responses.create.call_count, 2)
+        routing_request, answer_request = [json.loads(call.kwargs["input"]) for call in self.client.responses.create.call_args_list]
+        self.assertNotIn(quote, routing_request["document_candidates"][0]["text"])
+        self.assertEqual(answer_request["sources"][0]["text"], match["text"])
+        attempt = read_attempt(self.writer, "v7", "routed", "limit", 0)
+        self.assertEqual(attempt["configuration"]["router"]["pre_retrieval"]["chunk_ids"], [match["chunk_id"]])
+        self.assertTrue(attempt["configuration"]["retrieval"]["reused_router_retrieval"])
+        spans = self.writer.execute("SELECT name FROM spans ORDER BY started_at").fetchall()
+        self.assertEqual([name for name, in spans], ["router_dense_retrieval", "router_decision", "answer",
+                                                      "answer_evidence_checklist", "answer_citations"])
+
+    def test_v8_keeps_agentic_fallback_on_empty_context(self):
+        question = "What replay lag is recorded for atlas-replica-01?"
+        answer = "The recorded replay lag is 12 seconds [S1]."
+        self.client.responses.create.side_effect = [response('{"workflow":"simple"}'), response(calls=[self.call]), response(answer)]
+        with patch("scripts.run_agentic_rag.get_embedding_index"):
+            registry = atlas_tools(self.reader, self.embedder.settings)
+        with patch("rag_workflow_lab.tracing.retrieve", return_value=[]) as retrieve:
+            result = answer_routed(self.reader, self.writer, self.embedder, self.client, self.generator,
+                                   "fixture-documents", question, run_id="v8", question_id="lag",
+                                   prompt_version="router_v8", agentic_registry=registry)
+        retrieve.assert_called_once()
+        self.assertEqual((result["answer"], result["routing"]["final_workflow"]), (answer, "agentic"))
+        self.assertEqual(self.client.responses.create.call_count, 3)
+        self.document_search.assert_not_called()
+
     def test_evaluation_batch_records_all_four_real_workflow_paths(self):
         question = "What is the estimated row count of atlas_app.orders?"
         answer = "The recorded estimate is 80,000 rows. [S1]"

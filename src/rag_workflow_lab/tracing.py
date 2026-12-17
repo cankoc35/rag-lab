@@ -185,7 +185,8 @@ def retrieve_reranked_with_trace(connection, writer, embedder, index_id, questio
 
 
 def retrieve_with_trace(connection, writer, embedder, index_id: str, question: str, limit: int = 5,
-                        *, trace_id=None, run_id=None, question_id=None, configuration=None) -> tuple[list[dict], str]:
+                        *, trace_id=None, run_id=None, question_id=None, configuration=None,
+                        span_name="dense_retrieval") -> tuple[list[dict], str]:
     """Record one dense retrieval using a separate autocommit writer.
 
     Logging errors abort the call rather than silently dropping observations.
@@ -206,7 +207,7 @@ def retrieve_with_trace(connection, writer, embedder, index_id: str, question: s
             "retrieval": {"index_id": index_id, "method": "dense", "limit": limit,
                           "distance_metric": "cosine"},
         })
-    span_id = start_span(writer, trace_id, "retrieval", "dense_retrieval", {
+    span_id = start_span(writer, trace_id, "retrieval", span_name, {
         "question": question, "index_id": index_id, "limit": limit,
         "query_input_sha256": sha256((QUERY_PREFIX + question).encode()).hexdigest(),
     })

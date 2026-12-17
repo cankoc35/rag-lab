@@ -1,6 +1,6 @@
 # Project context
 
-**Updated:** 2026-12-16. This file records purpose and lasting decisions.
+**Updated:** 2026-12-18. This file records purpose and lasting decisions.
 Use [STATUS](STATUS.md) for progress, [ROADMAP](ROADMAP.md) for sequence,
 [HANDOFF](HANDOFF.md) for code/artifacts and [history](STATUS_HISTORY.md) for
 dated implementation details. Repository: `/Users/cankoc/Desktop/rag-workflow-lab`.
@@ -15,6 +15,20 @@ This is not the MOTIF-RAG evaluation library.
 
 **Owner decisions:**
 
+- **2026-12-18, evidence-aware two-route candidate:** Test v8 with the same
+  initial document previews as v7. Select Simple when the available evidence
+  is sufficient and Agentic when additional evidence or tools are required.
+  Enhanced remains available in the earlier policies and standalone runs.
+- **2026-12-17, evidence-aware Router candidate:** Add a versioned Router v7
+  that considers a dense top-five document preview with the question. Reuse
+  the retrieved chunks for Simple, preserve the single direct Agentic fallback,
+  and evaluate against question-only v6 using the split reranker profiles.
+  [Development status](STATUS.md#evidence-aware-router-v7--2026-12-17).
+- **2026-12-17, Enhanced reranker:** Use `Qwen/Qwen3-Reranker-0.6B` by
+  default in Enhanced, including routed Enhanced. Retain
+  `Qwen/Qwen3-Reranker-4B` in Agentic document search and as an explicit
+  Enhanced comparison profile. Report both profiles in the paper and
+  presentation using the [measured results](QWEN_RERANKER_COMPARISON.md).
 - **2026-12-16, Router runtime default:** Use the evidence checklist
   (`answer_evidence_v2`) in routed Simple and Enhanced answers. Allow one
   direct Agentic fallback when either workflow reports insufficient evidence.
@@ -41,7 +55,7 @@ This is not the MOTIF-RAG evaluation library.
   and access policies. The [allocation plan](RETRIEVAL_DATASET_PLAN.md) is
   complete; all 120 development records are now prepared. The final held-out
   set, scoring protocol and thesis sample size remain open.
-- **2026-11-25, current decision:** Select **Qwen3-Reranker-4B** for the school
+- **2026-11-25, earlier decision:** Select **Qwen3-Reranker-4B** for the school
   project and a one- or two-question demo. The owner accepts its measured
   43.69-second mean reranking time after the verified 120-question run. This
   supersedes the earlier under-10-second requirement; latency remains recorded
@@ -449,7 +463,7 @@ and [evaluation](EVALUATION_PLAN.md); neither is a finalized protocol.
 | Embeddings | Local `nomic-ai/nomic-embed-text-v1.5`, pinned revision, CPU float32, 768 dimensions |
 | Chunking | Whole blocks within sections; target 512 / ceiling 1024 tokens including context; no overlap or silent truncation |
 | Generator | Initial `gpt-6-luna` via OpenAI Responses API; reasoning `none`, maximum 1000 output tokens; SDK `3.51.0` |
-| Reranker | Selected `Qwen/Qwen3-Reranker-4B`, pinned local MPS/float16, batch-one default; 120-question run and Enhanced document integration verified; 0.6B optional |
+| Reranker | Enhanced: `Qwen/Qwen3-Reranker-0.6B`; Agentic: `Qwen/Qwen3-Reranker-4B`; pinned local MPS/float16, batch one; both evaluated |
 | Tracing | Project-owned `traces` / `spans` through raw SQL; separate writer for retrieval and LLM records |
 | Agent orchestration | Python with the existing OpenAI SDK; implementation pending |
 

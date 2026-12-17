@@ -9,7 +9,7 @@
 #   "openai==3.51.0",
 # ]
 # ///
-"""Record a matched workflow evaluation or run only the Router."""
+"""Record a workflow evaluation using the selected benchmark policies."""
 
 import argparse
 from datetime import datetime, timezone
@@ -24,7 +24,7 @@ import tomllib
 
 from rag_workflow_lab.config import load_database_settings, load_settings
 from rag_workflow_lab.embeddings import NomicEmbedder, file_sha256
-from rag_workflow_lab.evaluation.runner import ROUTER_COMPARISONS, run_batch
+from rag_workflow_lab.evaluation.runner import ENHANCED_RERANKER_PAIR, ROUTER_COMPARISONS, run_batch
 from rag_workflow_lab.qwen_reranker import load_reranker, score
 from rag_workflow_lab.store import get_tool_embedding_index
 from rag_workflow_lab.tool_retrieval import validate_tool_index
@@ -45,6 +45,9 @@ EVIDENCE_VARIANTS = {
     "router_v5_fallback": ("router_v5", answer_evidence.PROMPT_VERSION, "enhanced"),
     "router_v5_checklist": ("router_v5", answer_evidence.CHECKLIST_VERSION, "enhanced"),
     "router_v5_direct_fallback": ("router_v5", answer_evidence.CHECKLIST_VERSION, "agentic"),
+    "router_v6_direct_fallback": ("router_v6", answer_evidence.CHECKLIST_VERSION, "agentic"),
+    "router_v7_evidence_aware": (router.EVIDENCE_AWARE_PROMPT_VERSION, answer_evidence.CHECKLIST_VERSION, "agentic"),
+    "router_v8_evidence_aware": (router.EVIDENCE_AWARE_TWO_ROUTE_VERSION, answer_evidence.CHECKLIST_VERSION, "agentic"),
     router.SIMPLE_AGENTIC_PROMPT_VERSION: (
         router.SIMPLE_AGENTIC_PROMPT_VERSION, answer_evidence.CHECKLIST_VERSION, "agentic",
     ),
@@ -70,11 +73,13 @@ def read_question_cases(path: Path, question_ids: list[str] | None) -> dict:
     return cases
 
 
-def build_workflows(reader, writer, embedder, client, generator, score_passage, reranker) -> dict:
-    """Bind the same warmed models, index, and Atlas state for all four policies."""
+def build_workflows(reader, writer, embedder, client, generator, score_passage, reranker, *,
+                    enhanced_score=None, enhanced_reranker=None) -> dict:
+    """Bind warmed models and shared indexes and Atlas state for all four policies."""
     document_search = make_search_documents(reader, embedder, DOCUMENT_INDEX_ID, score_passage)
     registry = atlas_tools(reader, embedder.settings, document_search=document_search)
-    options = {"score_passage": score_passage, "reranker_settings": reranker, "tool_index_id": TOOL_INDEX_ID,
+    options = {"score_passage": enhanced_score or score_passage,
+               "reranker_settings": enhanced_reranker or reranker, "tool_index_id": TOOL_INDEX_ID,
                "replica_state_id": registry["get_replica_lag"]["provenance"]["state_id"],
                "schema_state_id": STATE_ID, "table_index_state_id": STATE_ID, "plan_state_id": STATE_ID,
                "backup_state_id": registry["get_backup_run"]["provenance"]["state_id"],
@@ -89,22 +94,65 @@ def build_workflows(reader, writer, embedder, client, generator, score_passage, 
     }
 
 
+def load_scoring_profile(path):
+    settings = tomllib.loads(path.read_text(encoding="utf-8"))["reranker"]
+    model_dir = path.parent / settings["models_dir"] / settings["model_id"].replace("/", "--") / settings["revision"]
+    model, tokenizer = load_reranker(settings, model_dir.resolve())
+    return partial(score, model, tokenizer, settings=settings), settings
+
+
+def recorded_enhanced_routes(source: Path, questions_path: Path, cases: dict) -> dict:
+    """Select only the questions previously routed to Enhanced by v6."""
+    saved = json.loads(source.read_text(encoding="utf-8"))
+    rows = saved["policies"]["router_v6_direct_fallback"]
+    if (saved["questions_sha256"] != file_sha256(questions_path)
+            or set(rows) != set(saved["questions"])):
+        raise ValueError("The source must contain a complete v6 run on the same manifest.")
+    routes = {}
+    for qid, case in cases.items():
+        row = rows[qid]
+        config = row["configuration"]["router"]
+        if case["question"] != saved["questions"][qid]["question"] or config["prompt_version"] != "router_v6":
+            raise ValueError("The saved route must match the question and Router v6 prompt.")
+        if config["selected_workflow"] == "enhanced":
+            routes[qid] = {
+                "trace_id": row["trace_id"],
+                "elapsed_seconds": config["elapsed_seconds"],
+                "model_calls": [call for call in row["model_calls"] if call["name"] == "router_decision"],
+            }
+    if not routes:
+        raise ValueError("The selected questions contain no saved Enhanced routes.")
+    return routes
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("questions", type=Path, help="Development questions JSON or a case manifest keyed by question ID.")
     parser.add_argument("--question-id", action="append", help="Select one question. Repeat to select a subset.")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--compare-routers", nargs="?", const="v2-v3", choices=ROUTER_COMPARISONS,
-                       help="Compare the selected Router policies on every question (default v2-v3).")
+                       help="Run the selected Router policies on every question (default v2-v3).")
     modes.add_argument("--router-only", action="store_true", help="Run only the current Router on each question.")
+    modes.add_argument("--enhanced-only", choices=("4b", "0.6b"),
+                       help="Run standalone Enhanced with the selected local reranker.")
+    modes.add_argument("--compare-enhanced-rerankers", type=Path,
+                       help="Compare Enhanced rerankers on the fixed Enhanced choices in a saved v6 run.")
+    parser.add_argument("--enhanced-reranker", choices=("4b", "0.6b"),
+                        help="Enhanced reranker for full or routed batches (default 0.6b). Agentic uses 4b.")
     parser.add_argument("--call-api", action="store_true", help="Allow hosted requests and trace writes.")
     args = parser.parse_args(argv)
+    if args.enhanced_reranker and (args.enhanced_only or args.compare_enhanced_rerankers):
+        parser.error("Select the reranker through the Enhanced-only or paired comparison mode.")
     if not args.call_api:
         parser.error("Pass --call-api to allow hosted requests and trace writes.")
     if not os.environ.get("OPENAI_API_KEY", "").strip():
         parser.error("Set OPENAI_API_KEY or load .env with uv --env-file.")
     try:
         cases = read_question_cases(args.questions, args.question_id)
+        recorded_routes = None
+        if args.compare_enhanced_rerankers:
+            recorded_routes = recorded_enhanced_routes(args.compare_enhanced_rerankers, args.questions, cases)
+            cases = {qid: cases[qid] for qid in recorded_routes}
         questions = {qid: case["question"] for qid, case in cases.items()}
         labels = {qid: {"group": case["group"], "expected_abstention": case["expected_abstention"]}
                   for qid, case in cases.items() if "expected_abstention" in case}
@@ -127,9 +175,11 @@ def main(argv=None) -> int:
 
     os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1",
                       TOKENIZERS_PARALLELISM="false")
-    reranker_path = ROOT / "configs/reranker.toml"
-    reranker = tomllib.loads(reranker_path.read_text(encoding="utf-8"))["reranker"]
-    model_dir = reranker_path.parent / reranker["models_dir"] / reranker["model_id"].replace("/", "--") / reranker["revision"]
+    small_path = ROOT / "configs/reranker_qwen06b.toml"
+    large_path = ROOT / "configs/reranker.toml"
+    reranker_path = small_path if args.enhanced_only == "0.6b" else large_path
+    enhanced_path = (large_path if recorded_routes is not None or
+                     (args.enhanced_only or args.enhanced_reranker) == "4b" else small_path)
     database = load_database_settings().connect_kwargs()
     with (psycopg.connect(**database, options="-c statement_timeout=5000 -c default_transaction_read_only=on",
                           autocommit=True) as reader,
@@ -140,10 +190,30 @@ def main(argv=None) -> int:
         validate_tool_index(get_tool_embedding_index(reader, TOOL_INDEX_ID), settings.embedding)
         started = perf_counter()
         embedder = NomicEmbedder.from_local(settings.embedding)
-        model, tokenizer = load_reranker(reranker, model_dir.resolve())
+        primary_score, reranker = load_scoring_profile(reranker_path)
+        enhanced_score, enhanced_reranker = primary_score, reranker
+        if enhanced_path != reranker_path:
+            enhanced_score, enhanced_reranker = load_scoring_profile(enhanced_path)
         workflows = build_workflows(reader, writer, embedder, client, settings.generator,
-                                    partial(score, model, tokenizer, settings=reranker), reranker)
+                                    primary_score, reranker, enhanced_score=enhanced_score,
+                                    enhanced_reranker=enhanced_reranker)
         router_prompts = {router.PROMPT_VERSION, router.DEFAULT_EVIDENCE_PROMPT_VERSION}
+        if recorded_routes is not None:
+            small_score, small = load_scoring_profile(small_path)
+            routed = partial(workflows["routed"], prompt_version="router_v6", fixed_workflow="enhanced")
+            small_options = {
+                **routed.keywords["enhanced_options"],
+                "score_passage": small_score,
+                "reranker_settings": small,
+            }
+            workflows = {
+                ENHANCED_RERANKER_PAIR[0]: routed,
+                ENHANCED_RERANKER_PAIR[1]: partial(routed, enhanced_options=small_options),
+            }
+            router_prompts = {"router_v6", router.DEFAULT_EVIDENCE_PROMPT_VERSION}
+        if args.enhanced_only:
+            workflows = {"enhanced": workflows["enhanced"]}
+            router_prompts = set()
         if args.router_only:
             workflows = {"routed": workflows["routed"]}
         if args.compare_routers:
@@ -171,6 +241,15 @@ def main(argv=None) -> int:
             "model_setup_seconds": perf_counter() - started, "timing": "Models loaded once before all timed attempts.",
             "questions_path": str(args.questions), "questions_sha256": file_sha256(args.questions),
             "document_dataset_sha256": file_sha256(DOCUMENT_DATASET),
+            "reranker": {key: reranker[key] for key in ("model_id", "revision", "device", "dtype", "max_tokens",
+                                                        "instruction")},
+            "reranker_config": str(reranker_path.relative_to(ROOT)),
+            "reranker_config_sha256": file_sha256(reranker_path),
+            "enhanced_reranker": {key: enhanced_reranker[key] for key in (
+                "model_id", "revision", "device", "dtype", "max_tokens", "instruction",
+            )},
+            "enhanced_reranker_config": str(enhanced_path.relative_to(ROOT)),
+            "enhanced_reranker_config_sha256": file_sha256(enhanced_path),
             "git_head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
             "git_dirty": bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True)),
             "libraries": {name: version(name) for name in (
@@ -181,6 +260,13 @@ def main(argv=None) -> int:
                 agentic.CONTROLLER_PROMPT_VERSION, agentic.ANSWER_PROMPT_VERSION,
             )},
         }
+        if recorded_routes is not None:
+            metadata["fixed_routes"] = recorded_routes
+            metadata["fixed_routes_source"] = str(args.compare_enhanced_rerankers)
+            metadata["fixed_routes_source_sha256"] = file_sha256(args.compare_enhanced_rerankers)
+            metadata["small_reranker_config"] = str(small_path.relative_to(ROOT))
+            metadata["small_reranker_config_sha256"] = file_sha256(small_path)
+            metadata["small_reranker"] = {key: small[key] for key in metadata["reranker"]}
         run_id = datetime.now(timezone.utc).strftime("evaluation-%Y%m%dT%H%M%S%fZ")
         output = run_batch(writer, questions, workflows, ROOT / "outputs/evaluation" / run_id, metadata,
                            case_labels=labels)

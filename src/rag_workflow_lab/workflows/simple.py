@@ -18,7 +18,7 @@ PROMPT_VERSION = "answer_v1"
 
 def answer_question(connection, writer, embedder, client, generator, index_id: str, question: str,
                     *, run_id=None, question_id=None, configuration=None, trace_id=None,
-                    evidence_prompt_version: str | None = None, finalize_trace=True) -> dict:
+                    evidence_prompt_version: str | None = None, finalize_trace=True, retrieved_matches=None) -> dict:
     """Use only the raw question and retrieved chunks; callers own clients/connections."""
     if writer is connection or not writer.autocommit:
         raise ValueError("Tracing requires a separate autocommit writer connection.")
@@ -38,16 +38,20 @@ def answer_question(connection, writer, embedder, client, generator, index_id: s
     }
     if evidence_prompt_version:
         trace_configuration["answer_prompt"]["evidence_version"] = evidence_prompt_version
+    if retrieved_matches is not None:
+        trace_configuration["retrieval"]["reused_router_retrieval"] = True
     if trace_id is None:
         trace_id = start_trace(writer, question, "simple", run_id=run_id, question_id=question_id,
                                configuration=trace_configuration)
     else:
         update_trace_configuration(writer, trace_id, trace_configuration)
-    try:
-        matches, _ = retrieve_with_trace(connection, writer, embedder, index_id, question, trace_id=trace_id)
-    except Exception as exc:
-        finish_trace(writer, trace_id, error={"type": type(exc).__name__, "message": "Simple retrieval failed."})
-        raise
+    matches = retrieved_matches
+    if matches is None:
+        try:
+            matches, _ = retrieve_with_trace(connection, writer, embedder, index_id, question, trace_id=trace_id)
+        except Exception as exc:
+            finish_trace(writer, trace_id, error={"type": type(exc).__name__, "message": "Simple retrieval failed."})
+            raise
 
     prompt, sources = build_answer_input(question, matches)
     if evidence_prompt_version and not sources:

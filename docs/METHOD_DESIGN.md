@@ -160,14 +160,28 @@ DB read-back. Broader evaluation remains pending.
 
 During development, measure dense-only, hybrid-only and hybrid-plus-reranking
 conditions in sequence to distinguish component contributions. These are
-development ablations, not additional primary RAG workflows. The owner selected
-Qwen3-Reranker-4B on 2026-11-25 after the 120-question development run, accepting
-its observed latency for the school project/demo. The earlier 10-second gate
-is withdrawn; timing is still measured. The existing pinned local profile and
-batch-one default remain; 0.6B testing is optional. Candidate counts, fusion
+development ablations, not additional primary RAG workflows. On 2026-12-17,
+the owner selected `Qwen/Qwen3-Reranker-0.6B` for Enhanced after end-to-end
+comparisons, retaining `Qwen/Qwen3-Reranker-4B` for Agentic document search.
+The [development results](QWEN_RERANKER_COMPARISON.md) include both model sizes
+for publication and presentation. The pinned profiles and batch-one default
+remain. Candidate counts, fusion
 parameters, final context limits and final generator
 settings remain open. Luna is the initial client; choose/version final settings
 on development data before final testing.
+
+The evidence-aware Router v7 candidate adds a dense top-five search before
+the workflow decision. The routing prompt receives the question and five
+bounded chunk previews (700 characters per chunk). It selects the workflow
+using both required evidence and evidence available from the initial search.
+If it selects Simple, the complete pre-retrieved chunks are used for answer
+generation. Compare v7 with the question-only v6 policy using identical
+reranker profiles and fallback rules, and include routing retrieval and
+preview-token usage in latency and estimated cost.
+
+V8 uses the same evidence previews and fallback as v7, with only Simple
+and Agentic as admissible choices. This tests whether avoiding Enhanced
+routes reduces cost and latency while retaining answer quality.
 
 ### Evidence-policy development comparison — 2026-11-26
 

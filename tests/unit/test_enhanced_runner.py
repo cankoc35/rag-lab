@@ -21,9 +21,11 @@ class EnhancedRunnerTests(unittest.TestCase):
             {"question_id": qid, "question": f"Raw {qid}?", "expected_answer": "GOLD_MUST_NOT_LEAK"}
             for qid in ("P07", "P19", "P05")]}))
         (self.root / "configs").mkdir()
-        (self.root / "configs/reranker.toml").write_text(
+        (self.root / "configs/reranker_qwen06b.toml").write_text(
             '[reranker]\nmodel_id="fixture/reranker"\nrevision="pinned"\nmodels_dir="../models"\n'
             'device="mps"\ndtype="float16"\nmax_tokens=2048\ninstruction="Score the passage."\n')
+        (self.root / "configs/reranker.toml").write_text(
+            (self.root / "configs/reranker_qwen06b.toml").read_text().replace("fixture/reranker", "fixture/large"))
         self.reader, self.writer, self.client = MagicMock(), MagicMock(), MagicMock()
         for resource in (self.reader, self.writer, self.client):
             resource.__enter__.return_value = resource
@@ -103,6 +105,12 @@ class EnhancedRunnerTests(unittest.TestCase):
         self.assertEqual(self.answer.call_args.args[5], "Raw P19?")
         self.assertEqual(self.answer.call_args.kwargs["mode"], "baseline")
         self.scope.assert_called_once_with(self.reader, "index", json.loads(self.dataset.read_text()))
+
+    def test_4b_profile_can_still_be_selected(self):
+        self.assertEqual(self.run_cli("--question-id", "P07", "--reranker", "4b"), 0)
+        _, report = self.read_report()
+        self.assertEqual(report["reranker_settings"]["model_id"], "fixture/large")
+        self.assertIn("configs/reranker.toml", report["code_sha256"])
 
     def test_small_batch_reuses_models_and_preserves_explicit_question_order(self):
         self.assertEqual(self.run_cli("--question-id", "P05", "--question-id", "P07"), 0)

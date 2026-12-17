@@ -1,6 +1,6 @@
 # Current status
 
-**Last updated:** 2026-12-16. This is the current implementation boundary.
+**Last updated:** 2026-12-18. This is the current implementation boundary.
 Detailed dated records are in [STATUS_HISTORY.md](STATUS_HISTORY.md);
 plans are in [ROADMAP](ROADMAP.md), decisions in [PROJECT_CONTEXT](PROJECT_CONTEXT.md),
 and code/artifact paths in [HANDOFF](HANDOFF.md).
@@ -12,6 +12,284 @@ artifact caveats and next live-retrieval increment. Its report/runtime-code hash
 checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
+
+## Evidence-aware two-route Router v8 — 2026-12-18
+
+The owner requested a more selective evidence-aware policy after v7 selected
+Enhanced 68 times and fell back 72 times. V8 uses the same dense top-five
+search and 700-character previews. Its response schema offers Simple and
+Agentic only. Simple reuses the complete chunks and can fall back directly to
+Agentic once. Enhanced remains available as a standalone workflow and in
+previous router policies. The runtime default remains v5.
+All 482 unit tests and 105 PostgreSQL integration tests passed. The user must
+explicitly start the paid benchmark.
+
+Run `scripts/run_router_v8_200.sh --call-api` and compare the new results
+with the saved v7 and Always Agentic records. [Commands](COMMANDS.md#run-evidence-aware-router-v8).
+
+## Evidence-aware Router v7 evaluation — 2026-12-18
+
+The full v7 run completed all 200 questions with zero terminal workflow
+errors. A single editorial review scored the saved answers against the
+unchanged manifest. All 200 traces, router retrieval spans, preview inputs,
+and reranker profiles matched PostgreSQL; offline replay reproduced the
+runtime and graded summaries.
+
+| Policy | Fully correct | Abstention F1 | API requests | Estimated API cost | Median | p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Router v7, Enhanced 0.6B | 169/200 (84.5%) | 0.946 | 715 | $0.181493 | 8.13 s | 136.42 s |
+| Router v6, Enhanced 4B | 166/200 (83.0%) | 0.959 | 664 | $0.123069 | 3.98 s | 135.58 s |
+| Router v5, Enhanced 4B | 169/200 (84.5%) | 0.933 | 720 | $0.144031 | 6.24 s | 150.75 s |
+| Always Agentic 4B | 176/200 (88.0%) | 0.932 | 508 | $0.122475 | 37.18 s | 80.81 s |
+
+V7 scored 97/120 development and 72/80 previously reserved questions.
+All 35 insufficient-evidence answers were correct, with four additional
+semantic abstentions on answerable questions. Seven questions were correct
+only with v7 and four only with v6/4B. The initial v7 distribution was
+Simple 110, Enhanced 68, Agentic 22. After 72 fallbacks (65 fully correct),
+the final distribution was Simple 83, Enhanced 23, Agentic 94. V6/4B
+initially chose Enhanced 24 times and fell back 48 times. V7 chose Enhanced
+for nine of 15 direct-tool questions and 27 of 35 insufficient-evidence cases.
+
+The v7 initial retrieval took 14.64 seconds in total. Its 200 router
+requests used 234,646 tokens and an estimated $0.030154, compared with
+69,327 tokens and $0.008006 for v6/4B. The 51 additional downstream requests
+and more routing tokens contributed to a 47.5% higher total API estimate.
+V7 had 7 fewer correct answers and 48.2% greater API cost than Always Agentic,
+with a 78.1% lower median latency. These are descriptive comparisons across
+different Enhanced profiles and run times.
+
+Artifacts: `outputs/evaluation/evaluation-20261217T195938946790Z/` contains
+`comparison.json`, `judgments.json`, `summary.json` and `paired_comparison.json`.
+The v6/0.6B run `evaluation-20261217T194321247546Z` had 36/200 completed
+records and a suspended process at the time of review. The matching-model
+v6/v7 comparison remains pending. Keep v5 as the runtime default.
+
+## Evidence-aware Router v7 — 2026-12-17
+
+The owner approved evidence-aware routing. V7 performs dense top-five
+retrieval before a single Luna routing request. It sends the question and
+up to five text previews capped at 700 characters each. If Simple is chosen,
+its answer receives the original complete chunks without a second retrieval.
+Enhanced and Agentic retain their existing retrieval and tool behavior. The
+answer evidence checklist and single direct Agentic fallback are retained.
+The `router_dense_retrieval` span and router LLM inputs record the initial
+search and prompt. Router configuration records the preview limit, retrieved
+chunk IDs and elapsed retrieval time. Existing v5 and v6 policies remain
+available for comparison. V7 uses Enhanced 0.6B and Agentic 4B in its launcher.
+V5 remains the default until the candidate is evaluated. All 481 unit tests
+and 105 PostgreSQL integration tests passed, including full-chunk reuse,
+bounded previews and the Agentic fallback for empty initial results.
+No hosted model requests were made for this increment.
+
+The owner completed the 200-question v7 evaluation above. The matching
+v6/0.6B run remains pending. [Commands](COMMANDS.md#run-evidence-aware-router-v7).
+
+## Oracle routing analysis — 2026-12-17
+
+The offline [oracle analysis](ORACLE_ROUTER_ANALYSIS.md) selected the least
+expensive correct saved standalone answer for each of 200 questions. With
+Enhanced 0.6B and Agentic 4B, the observed hindsight result is 186/200
+(93.0%), versus 176/200 for Always Agentic. With recorded v6 routing overhead,
+the reconstructed API cost is $0.080464 and median latency is 2.11 s.
+Enhanced 4B produces 184/200 under the same selection procedure. The 0.6B
+oracle selects Simple 129 times, Enhanced eight times and Agentic 63 times.
+All 14 questions with no correct saved standalone answer select Simple and
+score zero. These results use answer judgments and realized costs after
+execution; they are an offline diagnostic, not a new runtime policy.
+The replay script and per-question JSON are linked in the analysis.
+Independent recomputation verified all 400 oracle choices and their totals;
+479 offline unit tests also passed. No additional hosted requests were made.
+The live Router v6/0.6B evaluation remains separate.
+
+## Enhanced reranker default — 2026-12-17
+
+The owner selected `Qwen/Qwen3-Reranker-0.6B` for Enhanced. Standalone
+Enhanced and routed Enhanced now default to the pinned smaller profile.
+Agentic document search retains the 4B profile, including routed fallback.
+The evaluation runner records the two profiles independently. The historical
+4B comparisons remain reproducible using explicit profile selection.
+[Results for the paper and presentation](QWEN_RERANKER_COMPARISON.md).
+Verification: 479 offline unit tests and 103 PostgreSQL integration tests
+passed; CLI help and `git diff --check` passed. No hosted model calls were
+made for the default change.
+
+Next run the complete Router v6 policy on the same 200 questions using
+Enhanced 0.6B and Agentic 4B, then compare with the saved 4B policy and
+standalone Agentic. Router v5 remains the current runtime prompt.
+
+The [200-question v6 launcher](COMMANDS.md#run-router-v6-with-enhanced-06b-on-the-200-question-set)
+is ready for the owner to run. It selects only the v6 direct-fallback policy
+with the split reranker profiles. The paid evaluation is pending.
+All 479 unit tests passed. The launcher arguments, 200-question manifest,
+and selected v6 policy were verified without hosted requests.
+
+## Fixed-route Enhanced reranker comparison — 2026-12-17
+
+The matched run used all 24 questions assigned to Enhanced by the complete
+v6 benchmark. The initial decision was fixed in both arms. The document
+gate, evidence checklist, and single direct Agentic fallback were shared.
+Enhanced used the 4B or 0.6B reranker; fallback Agentic used 4B in both
+arms. Both models loaded before timing. The first arm alternated by
+question.
+
+| Enhanced reranker | Fully correct | Agentic fallbacks | Live API requests | Live API estimate | Median | p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4B | 18/24 | 17 | 101 | $0.0314413 | 64.36 s | 185.28 s |
+| 0.6B | 17/24 | 15 | 93 | $0.0310196 | 17.48 s | 155.21 s |
+
+Adding the same 24 recorded routing requests ($0.0009964, 22.58 s total)
+to each arm gives the following estimated routed totals on this subset:
+
+| Enhanced reranker | API requests | Estimated API cost | Median | p95 |
+| --- | ---: | ---: | ---: | ---: |
+| 4B | 125 | $0.0324377 | 64.99 s | 187.03 s |
+| 0.6B | 117 | $0.0320160 | 18.40 s | 155.81 s |
+
+The 0.6B arm reduced the estimated routed median by 71.7%, the total
+question time by 49.7%, and the API estimate by 1.3%. The 4B arm alone
+met the rubric for P09 and P47, while 0.6B alone met it for P102.
+Sixteen answers were complete in both arms. N036 returned the correct
+backup record in both arms; 0.6B finished in Enhanced in 9.2 s and 4B
+fell back to Agentic in 82.7 s. Both missed N031's 24-hour policy
+threshold and N071's recorded index validity. These outcomes include
+variation in subsequent tool decisions and answers.
+
+All 48 attempts completed without a terminal workflow error and matched
+PostgreSQL. The fixed routes matched the original v6 traces, model
+identity was checked in each attempt, and fallback Agentic provenance
+showed 4B in both arms. The 477 unit tests and 103 integration tests
+passed. One editorial review applied the existing requirements.
+All judgments, summaries and the paired comparison are saved under
+`outputs/evaluation/evaluation-20261217T184105714604Z/`. The measured
+result covers the selected Enhanced routes. This experiment preceded the
+owner's 0.6B Enhanced default decision.
+[Reproduce the run](COMMANDS.md#compare-enhanced-rerankers-using-fixed-router-v6-choices).
+
+## Router v5 and v6 direct-fallback comparison — 2026-12-17
+
+Both Router prompts completed the 200-question benchmark with the same 4B
+reranker, evidence checklist, and one possible direct Agentic fallback.
+One editorial review scored all 400 answers using the frozen requirements.
+All trace records matched PostgreSQL, and offline replay reproduced the
+runtime summary. Both prompts and the input manifest matched their saved
+hashes. The earlier part of the run overlapped with the separate 0.6B
+Enhanced benchmark.
+
+| Policy | Fully correct | Abstention F1 | API requests | Estimated API cost | Median | p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Router v5, direct fallback | 169/200 (84.5%) | 0.933 | 720 | $0.144031 | 6.24 s | 150.75 s |
+| Router v6, direct fallback | 166/200 (83.0%) | 0.959 | 664 | $0.123069 | 3.98 s | 135.58 s |
+| Standalone Agentic, earlier run | 176/200 (88.0%) | 0.932 | 508 | $0.122475 | 37.18 s | 80.81 s |
+
+V6 reduced the estimated API cost by 14.6%, the median latency by 36.3%,
+and the total elapsed question time by 19.1% relative to v5. It had one
+terminal workflow error, N004. V5 had zero. Both correctly withheld
+unknown facts on all 35 unanswerable questions.
+
+| Evidence group | V5 fully correct | V6 fully correct |
+| --- | ---: | ---: |
+| Single document | 73/87 | 71/87 |
+| Multiple documents | 23/33 | 21/33 |
+| Direct sandbox tool | 15/15 | 15/15 |
+| Documents and sandbox tool | 12/15 | 11/15 |
+| Dependent tools | 13/15 | 14/15 |
+| Insufficient evidence | 33/35 | 34/35 |
+
+| Decision | V5 | V6 |
+| --- | ---: | ---: |
+| Initial Simple | 118 | 118 |
+| Initial Enhanced | 55 | 24 |
+| Initial Agentic | 27 | 58 |
+| Agentic fallbacks | 73 | 48 |
+| Final Agentic | 100 | 106 |
+
+Both prompts scored 95/120 on development questions. V5 scored 74/80 and
+v6 scored 71/80 on the previously reserved split. They answered the same
+158 questions completely. V5 alone answered 11 completely, and v6 alone
+answered eight. On 15 of those 19 discordant outcomes, the initial route
+was identical, so the comparison also reflects downstream answer
+variation.
+
+V6 sent all 15 direct sandbox questions to Agentic, while v5 chose Enhanced
+for ten and Simple for five. Both achieved 15/15. P118 lost required
+approval details under v6's Simple answer. V6 recovered the dependent
+plan-and-statistics answer on N074. Both Routers scored N070 zero because
+they used snapshot reference time instead of recorded completion for the
+maintenance prerequisite.
+
+V5 has the highest observed full-correctness score among the live
+200-question Router runs. V6 has lower API cost and median latency in this
+paired run. Router v5 remains the runtime default. The earlier standalone
+Agentic baseline used a different code snapshot and nine recovery attempts.
+The next proposed experiment holds the initial routing decision fixed and
+changes only Enhanced's reranker to 0.6B.
+
+The full `judgments.json`, `summary.json`, and
+`paired_comparison.json` are saved in
+`outputs/evaluation/evaluation-20261216T181219530830Z/`.
+
+## 200-question reranker and Router benchmarks — 2026-12-16
+
+Two launchers use the existing 200-question manifest. The
+[standalone Enhanced run](COMMANDS.md#run-enhanced-with-the-06b-reranker-on-the-200-question-set)
+uses `Qwen/Qwen3-Reranker-0.6B` and keeps the 0.95 document gate. The
+[paired Router run](COMMANDS.md#compare-router-v5-and-v6-on-the-200-question-set)
+uses `Qwen/Qwen3-Reranker-4B`, the same evidence checklist, and one possible
+direct Agentic fallback for each prompt version. Both benchmarks record
+the reranker profile and replay the saved timings and API usage separately
+from the answer judgments. The owner will run the paid batches before
+scoring and comparing them with the saved baselines.
+
+The 476 unit tests and 103 PostgreSQL integration tests passed. A local
+smoke test used both cached reranker models, the real database, temporary
+trace tables, and a simulated hosted model. It verified the 0.6B model
+identity and both Router prompts' direct Agentic fallback.
+
+The standalone 0.6B run completed all 200 attempts with zero workflow
+errors. All attempts matched PostgreSQL and the offline runtime replay.
+It used 397 API requests at an estimated $0.165585 and had a median of
+19.74 s and p95 of 30.74 s. The saved 4B Enhanced run used 391 requests
+at an estimated $0.1511269, with a 54.87 s median and 70.36 s p95.
+These timings came from separate runs. The 0.6B run overlapped with the
+v5/v6 batch and shared local inference resources.
+
+### Enhanced answer quality with 0.6B and 4B
+
+One editorial review scored the 200 new 0.6B answers against the frozen
+requirements. The comparison uses the saved 4B grades. Question IDs and
+texts, prompt hashes, library versions, and recorded Enhanced settings
+matched across the runs, with the reranker as the recorded settings
+difference. The runs used separate code snapshots and execution times.
+
+| Question group | 0.6B fully correct | 4B fully correct |
+| --- | ---: | ---: |
+| All questions | 165/200 (82.5%) | 168/200 (84.0%) |
+| Single document | 76/87 | 77/87 |
+| Multiple documents | 19/33 | 28/33 |
+| Direct sandbox tool | 13/15 | 13/15 |
+| Documents and sandbox tool | 12/15 | 13/15 |
+| Dependent tools | 10/15 | 6/15 |
+| Insufficient evidence | 35/35 | 31/35 |
+
+Both runs scored 155 of the same questions as fully correct. Ten questions
+were correct only with 0.6B and thirteen only with 4B. The original 120
+questions scored 99/120 and 103/120, and the previously reserved 80 scored
+66/80 and 65/80, respectively. Abstention F1 was 0.897 for 0.6B and 0.875
+for 4B. Both withheld the missing fact on all 35 insufficient-evidence
+questions. The 4B run omitted required details or made an unsupported
+claim on four of those abstentions.
+
+On P05, the 4B top five contained the multicolumn-index section and the
+answer explained skip scan. The 0.6B top five omitted that section. On
+N015, 0.6B retrieved the recorded plan and called the table-statistics
+tool for `atlas_app.device_events`. The 4B attempt returned the plan cost
+and omitted the table's recorded bytes. Different evidence and tool calls
+can affect the final result.
+
+The saved `judgments.json`, `summary.json`, and `paired_comparison.json`
+are in `outputs/evaluation/evaluation-20261216T181139551714Z/`. Offline replay
+recreated both runs' summaries from their saved judgments.
 
 ## Public README diagrams — 2026-12-16
 

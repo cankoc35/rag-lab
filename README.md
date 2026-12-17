@@ -29,6 +29,11 @@ and API cost. Routed Simple and Enhanced check source quotes during answer
 generation. If either reports insufficient evidence, Python runs Agentic
 once without a second routing request.
 
+An experimental evidence-aware Router also considers five document previews
+before making its workflow choice. If it selects Simple, the initial search
+results are reused for the answer. A two-route variant selects between Simple
+and Agentic.
+
 ### Simple RAG
 
 1. Embed the question and find the five most similar document chunks with pgvector.
@@ -73,7 +78,8 @@ its initial workflow and any fallback under the same trace.
   sandbox records, traces, and embeddings. PostgreSQL provides keyword search
   and pgvector supports similarity search.
 - **`nomic-ai/nomic-embed-text-v1.5`** creates embeddings locally.
-  **`Qwen/Qwen3-Reranker-4B`** reranks document chunks locally.
+  **`Qwen/Qwen3-Reranker-0.6B`** reranks document chunks in Enhanced, and
+  **`Qwen/Qwen3-Reranker-4B`** handles Agentic document search.
 - **OpenAI `gpt-6-luna`** generates answers and makes routing and tool decisions.
 
 ## Evaluation

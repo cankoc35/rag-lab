@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-12-16. Use [STATUS](STATUS.md) for the current boundary and
+**Updated:** 2026-12-18. Use [STATUS](STATUS.md) for the current boundary and
 [STATUS_HISTORY](STATUS_HISTORY.md) for dated evidence. Scaffolds are not features.
 
 ## Read first
@@ -24,6 +24,51 @@ the current owner decisions in PROJECT_CONTEXT when their older next-step
 wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
+
+- **Evidence-aware Router v8:** Same dense previews as v7, with only Simple
+  and Agentic available to the routing model and direct Agentic fallback.
+  Run `scripts/run_router_v8_200.sh --call-api` for its development comparison.
+  The runtime default remains v5. [Commands](COMMANDS.md#run-evidence-aware-router-v8).
+
+- **Evidence-aware Router v7:** `router_v7.md` and `workflows/router.py`
+  implement dense top-five previews before one routing decision. Simple
+  reuses the complete retrieved chunks; Enhanced and Agentic retain their
+  normal retrieval and fallback. The completed 200-question run scored
+  169/200, with 715 API requests, $0.181493 estimated cost and an 8.13 s
+  median. The v6/0.6B run was suspended at 36/200; complete it before a
+  matching-model comparison. V5 remains the default.
+  [Results](STATUS.md#evidence-aware-router-v7-evaluation--2026-12-18).
+
+- **Oracle routing diagnostic:** The saved standalone results give a
+  hindsight oracle of 186/200 with Enhanced 0.6B and 184/200 with Enhanced 4B.
+  The 0.6B oracle with recorded v6 decision overhead estimates $0.080464 and
+  a 2.11 s median. It does not change the runtime router. See the
+  [analysis and reproduction command](ORACLE_ROUTER_ANALYSIS.md).
+
+- **Enhanced default, 2026-12-17:** Standalone and routed Enhanced now use
+  `Qwen/Qwen3-Reranker-0.6B`; Agentic document search uses 4B. The explicit
+  4B comparison remains available. Router v5 remains the initial-choice default.
+  Next evaluate the full v6 policy with the split model configuration on the
+  200-question manifest using `scripts/run_router_v6_06b_200.sh --call-api`.
+  [Run command](COMMANDS.md#run-router-v6-with-enhanced-06b-on-the-200-question-set).
+  [Paper/presentation results](QWEN_RERANKER_COMPARISON.md).
+
+- **Fixed-route reranker comparison:** The 24 Enhanced routes from v6
+  scored 18/24 with 4B and 17/24 with 0.6B. When the recorded routing
+  overhead is added, the medians are 64.99 s and 18.40 s, respectively.
+  Both arms use 4B inside Agentic. All 48 live attempts matched PostgreSQL.
+  [Results](STATUS.md#fixed-route-enhanced-reranker-comparison--2026-12-17).
+
+- **Full v5/v6 comparison:** V5 scored 169/200 and v6 scored 166/200.
+  V6 reduced estimated API cost by 14.6% and median latency by 36.3%.
+  All 400 attempts matched PostgreSQL. V5 remains the default.
+  Both scores and the paired review are saved.
+  [Results](STATUS.md#router-v5-and-v6-direct-fallback-comparison--2026-12-17).
+
+- **200-question reranker benchmark:** Standalone 0.6B Enhanced scored 165/200
+  against 168/200 for the saved 4B run. The 0.6B judgments, replayed summary,
+  and paired comparison are saved.
+  [Results](STATUS.md#enhanced-answer-quality-with-06b-and-4b).
 
 - **Agentic foreign-key follow-up:** A successful schema result now grounds
   calls on its foreign-key target. All three policies ran the previously
@@ -1440,7 +1485,7 @@ Do not rerun 4B
 unnecessarily; the supervisor diagram now
 includes the verified result and owner decision.
 
-**Current owner decision:** keep **Qwen3-Reranker-4B** for the school project and
+**Owner decision at the November checkpoint:** keep **Qwen3-Reranker-4B** for the school project and
 a one- or two-question demo. The owner accepts the measured 43.69-second mean;
 the earlier under-10-second gate is withdrawn. Timing remains recorded, not a
 model-selection blocker. Full-set 0.6B and batching studies are optional.

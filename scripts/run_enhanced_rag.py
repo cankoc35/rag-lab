@@ -89,6 +89,7 @@ def main(argv=None) -> int:
     selection.add_argument("--question", help="Ask one raw question; the dataset still pins document/index scope.")
     selection.add_argument("--all", action="store_true", help="Run every question; tool-enabled mode can make two hosted calls per question.")
     parser.add_argument("--mode", choices=RUNTIME_MODES, default="threshold", help="Document policy; default: threshold.")
+    parser.add_argument("--reranker", choices=("0.6b", "4b"), default="0.6b", help="Document reranker; default: 0.6b.")
     parser.add_argument("--tool-index-id", help="Enable the mixed-evidence path using this tool collection.")
     parser.add_argument("--replica-state-id", help="Frozen replica observation state for get_replica_lag.")
     parser.add_argument("--schema-state-id", help="Frozen schema state for inspect_table_schema.")
@@ -136,7 +137,7 @@ def main(argv=None) -> int:
         settings = load_settings(ROOT / "configs/pilot.toml")
         if settings.embedding is None or settings.generator is None:
             raise ValueError("Pilot config requires embedding and generator settings.")
-        reranker_path = ROOT / "configs/reranker.toml"
+        reranker_path = ROOT / "configs" / ("reranker_qwen06b.toml" if args.reranker == "0.6b" else "reranker.toml")
         reranker = tomllib.loads(reranker_path.read_text())["reranker"]
         model_dir = (reranker_path.parent / reranker["models_dir"] /
                      reranker["model_id"].replace("/", "--") / reranker["revision"]).resolve()
@@ -152,7 +153,8 @@ def main(argv=None) -> int:
             "git_dirty": bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True)),
             "code_sha256": {name: file_sha256(ROOT / name) for name in (
                 "scripts/run_enhanced_rag.py", "scripts/run_enhanced_rag.py.lock", "scripts/reranker_smoke.py",
-                "scripts/check_document_questions.py", "scripts/check_retrieval.py", "configs/pilot.toml", "configs/reranker.toml",
+                "scripts/check_document_questions.py", "scripts/check_retrieval.py", "configs/pilot.toml",
+                str(reranker_path.relative_to(ROOT)),
                 "src/rag_workflow_lab/config.py", "src/rag_workflow_lab/evaluation/dataset.py",
                 "src/rag_workflow_lab/embeddings.py", "src/rag_workflow_lab/store.py", "src/rag_workflow_lab/retrieval.py",
                 "src/rag_workflow_lab/qwen_reranker.py", "src/rag_workflow_lab/evidence.py",

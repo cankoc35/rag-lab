@@ -7,6 +7,22 @@ The owner rejected MLflow on 2026-11-16. Project-owned PostgreSQL tracing is
 the new direction. Its [code and migration](TRACING_PLAN.md) were subsequently
 applied on the owner's instruction and verified with one real P04 query.
 
+**Router candidate, 2026-12-18:** V8 restricts evidence-aware routing to
+Simple or Agentic and preserves the v7 retrieval and direct fallback.
+Compare it with the saved v7 and Always Agentic runs before selecting a
+runtime default.
+
+**Router candidate, 2026-12-17:** Evidence-aware v7 is implemented as a
+separate experiment. It retrieves five dense chunks before routing and reuses
+them for Simple. Evaluate it against v6 with Enhanced 0.6B and Agentic 4B,
+including preview-token cost and the initial retrieval time.
+
+**Runtime update, 2026-12-17:** Enhanced now defaults to
+`Qwen/Qwen3-Reranker-0.6B`; Agentic document search retains 4B. Compare
+the full Router v6 policy with this split on the existing 200 questions,
+using the saved v6/4B and standalone Agentic runs as comparison points.
+Preserve both reranker profiles and their [development results](QWEN_RERANKER_COMPARISON.md).
+
 **Runtime update, 2026-12-03:** Enhanced generates directly from assembled
 sources and keeps the 0.95 document gate. The separate sufficiency call was
 removed from runtime. Compare answer quality and abstention on identical

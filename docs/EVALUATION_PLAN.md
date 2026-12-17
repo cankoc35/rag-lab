@@ -593,7 +593,7 @@ development ablation, not a frozen final experiment or a claimed result.
 | Tool behavior | Log tool name, arguments, result, call order, and whether the call was useful/necessary. | Annotation rules for multiple valid tool paths. |
 | Monetary cost | Sum billed LLM input/output, router calls, and paid tool/API calls per query; record price version. | Treatment of local compute, embeddings, and shared ingestion cost. |
 | Latency | Wall time from question receipt through router and selected workflow to final answer; also report component times. | Warm-up, concurrency, network variability, retry and timeout rules. |
-| Router decision | Compare selected arm with the set of arms meeting the quality criterion at lowest measured cost, for analysis only. | Whether this oracle-style comparison is included; never use test labels to tune the router. |
+| Router decision | Compare selected arm with the set of arms meeting the quality criterion at lowest measured cost, for analysis only. The [oracle diagnostic](ORACLE_ROUTER_ANALYSIS.md) is implemented for the 200 saved questions. | Final-study inclusion; never use test labels as runtime inputs. |
 
 Report quality, cost, and latency separately before combining them into any
 single score. A cost saving is meaningful only alongside the measured quality
@@ -695,6 +695,24 @@ cases alongside this development comparison. A later held-out set measures
 generalization beyond the development material.
 
 ## Proposed 200-question final comparison
+
+The 200-question standalone Enhanced comparisons and 24-question fixed-route
+reranker experiment are recorded in [Qwen reranker results](QWEN_RERANKER_COMPARISON.md).
+Report both model sizes, including accuracy, abstention, API usage and latency.
+The next full routed comparison uses Enhanced 0.6B and Agentic 4B, with
+the same question manifest and grading requirements as the saved v6/4B run.
+
+The evidence-aware v7 candidate adds an initial top-five dense retrieval
+to the routing decision. Compare it with v6 using the same 0.6B Enhanced
+and 4B Agentic profiles, evidence checklist, direct fallback, and questions.
+Report routing choices, accuracy, abstention, total API cost including preview
+tokens, and total latency including pre-retrieval. The initial retrieval
+time and candidate IDs are recorded in the trace configuration.
+
+After the v7 run, the owner requested a two-route evidence-aware candidate.
+Compare v8 with v7 and Always Agentic on the same questions. Both evidence-aware
+variants use the same preview size and one possible Agentic fallback. Only
+v7 can select Enhanced.
 
 The owner proposed adding 80 questions to the existing 120 and reporting
 metrics across all 200. Use the same questions and frozen source states

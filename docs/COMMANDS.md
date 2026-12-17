@@ -125,9 +125,11 @@ or paid calls. Dataset path/hash and the scope-check code are recorded as proven
 
 ## Enhanced RAG
 
-Requires applied `0002`, the existing expanded index, cached Nomic/Qwen4B and
+Requires applied `0002`, the existing expanded index, cached Nomic/Qwen0.6B and
 an API key. The runner reads [pilot.toml](../configs/pilot.toml) and
-[reranker.toml](../configs/reranker.toml); it downloads no model files.
+[reranker_qwen06b.toml](../configs/reranker_qwen06b.toml) by default.
+Use `--reranker 4b` to reproduce the larger-model Enhanced profile.
+The runner downloads no model files.
 Set the shared index once, then run one question:
 
 ```sh
@@ -151,6 +153,7 @@ PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python
 | `--question TEXT` | Ask one raw question instead of `--question-id`/`--all`; the dataset still pins document scope, not an expected answer. |
 | `--all` | Use every question in dataset order, instead of `--question-id`; the default dataset has 120 questions. |
 | `--dataset PATH` | Optional; defaults to expanded development v1.8. |
+| `--reranker 0.6b\|4b` | Local Enhanced reranker; default 0.6b. |
 | `--mode MODE` | Defaults to `threshold` (0.95). Use `baseline` for document-only generation without the gate. |
 | `--tool-index-id ID` | Enable additional-tool discovery with at least one state flag. Requires `threshold`. |
 | `--replica-state-id ID` | Bind the frozen observation state for `get_replica_lag`. Requires `--tool-index-id`. |
@@ -724,9 +727,8 @@ Compare those times with the batch-size-one baseline; no linear speedup is assum
 
 ### Run the Qwen0.6B profile
 
-Qwen4B is the selected project/demo reranker and remains the default. This
-0.6B profile is an optional comparison, not a required next step. Select the
-separate pinned 0.6B profile explicitly. Download its approximately 1.19-GB
+Qwen0.6B is the Enhanced runtime default. Retrieval-only probes select its
+separate pinned profile explicitly. Download its approximately 1.19-GB
 weights and run the toy
 smoke when setting up a fresh machine:
 
@@ -1192,6 +1194,7 @@ contains 120 development and 80 held-out questions. Run from the repository
 root on macOS with PostgreSQL active. The
 [launcher](../scripts/run_evaluation_200.sh) sends paid API requests for 800
 workflow attempts across Simple, Enhanced, Agentic, and Router v5.
+Enhanced uses 0.6B and Agentic uses 4B in current runs.
 
 ```sh
 mkdir -p outputs/evaluation
@@ -1217,6 +1220,8 @@ quality for each split independently.
 Use the current Router v5 with its default evidence checklist and one possible
 direct Agentic fallback. The run creates one routed record per question. Each
 record includes the workflow chosen by the Router and any fallback.
+Enhanced uses 0.6B and Agentic uses 4B. Pass `--enhanced-reranker 4b` to
+the shared Python evaluation runner for the earlier all-4B configuration.
 
 ```sh
 bash scripts/run_router_200.sh --call-api
@@ -1234,6 +1239,123 @@ new `outputs/evaluation/evaluation-*/` directory. The final log line gives the
 exact path. The saved `judgments.json` and `runtime_summary.json` cover the
 `routed` policy. Match the new results with the original 200-question records
 by question ID and grade them against the same manifest.
+
+### Run Enhanced with the 0.6B reranker on the 200-question set
+
+Run from the repository root with PostgreSQL active and both the embedding
+model and [0.6B reranker snapshot](#run-the-qwen06b-profile) cached locally.
+This makes paid model requests for 200 standalone Enhanced attempts.
+
+```sh
+caffeinate -i bash scripts/run_enhanced_06b_200.sh --call-api
+```
+
+The benchmark uses `Qwen/Qwen3-Reranker-0.6B` with the existing document index,
+RRF candidates, tool configuration, and 0.95 document gate. Compare its
+answers with the saved Enhanced 4B baseline using the same references.
+For a fresh standalone 4B baseline on the same code, use
+`--enhanced-only 4b` with the shared runner.
+
+### Compare Router v5 and v6 on the 200-question set
+
+```sh
+caffeinate -i bash scripts/run_router_v5_v6_200.sh --call-api
+```
+
+This makes paid model requests for 400 attempts. Both Router versions use
+`answer_evidence_v2` and one possible direct Agentic fallback, with
+`Qwen/Qwen3-Reranker-4B` for document reranking. The runner alternates
+which version runs first for each question. Each version gets its own traces.
+
+Run the two benchmarks sequentially so their local inference times are
+measured without contention between the benchmarks. Both commands checkpoint
+`comparison.json` after every attempt and print its path when complete.
+Their `runtime_summary.json` files report model requests, estimated hosted
+API cost, end-to-end latency, and reranking duration. Score the saved
+answers in `judgments.json` against the shared manifest, then
+[replay the evaluation](#replay-a-saved-evaluation) to compare correctness
+and abstention. Local reranking time is a latency measure.
+
+### Run Router v6 with Enhanced 0.6B on the 200-question set
+
+Run from the repository root with PostgreSQL active and both rerankers cached.
+The launcher makes paid API requests for 200 routed attempts. It uses Router
+v6, the evidence checklist, and at most one direct Agentic fallback.
+Enhanced uses 0.6B and Agentic uses 4B.
+
+```sh
+caffeinate -i bash scripts/run_router_v6_06b_200.sh --call-api
+```
+
+The runner checkpoints `comparison.json` under a new
+`outputs/evaluation/evaluation-*/` directory. It also writes
+`judgments.json` and `runtime_summary.json`. The policy key is
+`router_v6_direct_fallback`. Grade the saved answers against the same
+200-question manifest before comparing with the previous v6/4B run.
+
+### Run evidence-aware Router v7
+
+Router v7 runs one dense top-five document search before its routing request.
+It sends five previews of up to 700 characters each to Luna and reuses the
+whole retrieved chunks if it chooses Simple. Enhanced and Agentic keep their
+normal document search and tool behavior. Enhanced uses 0.6B and Agentic uses
+4B. The earlier evidence checklist and single direct Agentic fallback remain.
+
+Run a selected development question first:
+
+```sh
+PYTHONPATH=src:. uv run --offline --locked --no-project --env-file .env --python 3.11 \
+  scripts/run_evaluation.py data/evaluation/workflow_comparison_200_v1.json \
+  --compare-routers v7-evidence-aware --enhanced-reranker 0.6b --question-id P04 --call-api
+```
+
+For all 200 questions:
+
+```sh
+caffeinate -i bash scripts/run_router_v7_200.sh --call-api
+```
+
+Both commands write a new evaluation directory with policy key
+`router_v7_evidence_aware`. Review the judgments and compare with v6/0.6B on
+matching questions. The router's pre-retrieval span and request inputs are
+stored under the same trace; total latency includes the extra search and API
+cost includes the preview tokens.
+
+### Run evidence-aware Router v8
+
+V8 uses the same dense retrieval and bounded previews as v7. Its routing
+response permits only Simple and Agentic. Simple reuses the full chunks and
+may fall back directly to Agentic once. Agentic retains its 4B document
+reranker. The evaluation uses the existing 200-question manifest and records
+the `router_v8_evidence_aware` policy.
+
+```sh
+caffeinate -i bash scripts/run_router_v8_200.sh --call-api
+```
+
+Compare the saved answers, estimated API costs, latency, and fallback counts
+with v7 and Always Agentic using the same rubric.
+
+### Compare Enhanced rerankers using fixed Router v6 choices
+
+Use the 24 Enhanced choices from the completed v6 benchmark. Both arms
+reuse those initial routes and run the evidence checklist with at most
+one Agentic fallback. The 4B model supplies Agentic document retrieval in
+both arms. Only Enhanced's reranker changes between the 48 live attempts.
+Both local models load before the timed attempts.
+
+```sh
+PYTHONPATH=src:. caffeinate -i uv run --offline --locked --no-project --env-file .env --python 3.11 \
+  scripts/run_evaluation.py data/evaluation/workflow_comparison_200_v1.json \
+  --compare-enhanced-rerankers outputs/evaluation/evaluation-20261216T181219530830Z/comparison.json \
+  --call-api
+```
+
+The run records the previous Router trace IDs, decision times and token
+usage in `fixed_routes`. Its new traces record a fixed initial choice and
+the actual downstream requests. Report measured downstream cost and time.
+Add the recorded decision overhead to each arm when estimating the
+corresponding routed totals.
 
 ### Run the 20-question development batch in the background
 

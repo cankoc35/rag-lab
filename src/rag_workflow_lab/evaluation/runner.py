@@ -16,6 +16,7 @@ from rag_workflow_lab.evaluation.records import read_attempt
 
 POLICIES = ("simple", "enhanced", "agentic", "routed")
 ROUTER_PAIR = ("router_v2", "router_v3")
+ENHANCED_RERANKER_PAIR = ("router_v6_enhanced_4b", "router_v6_enhanced_06b")
 ROUTER_COMPARISONS = {
     "v2-v3": ROUTER_PAIR,
     "v2-v3-v4": (*ROUTER_PAIR, "router_v4"),
@@ -24,22 +25,26 @@ ROUTER_COMPARISONS = {
     "v5-fallback": ("router_v5", "router_v5_fallback"),
     "v5-checklist": ("router_v5_fallback", "router_v5_checklist"),
     "v5-direct-fallback": ("router_v5_checklist", "router_v5_direct_fallback"),
+    "v5-v6-direct-fallback": ("router_v5_direct_fallback", "router_v6_direct_fallback"),
+    "v6-direct-fallback": ("router_v6_direct_fallback",),
+    "v7-evidence-aware": ("router_v7_evidence_aware",),
+    "v8-evidence-aware": ("router_v8_evidence_aware",),
     "v5-simple-agentic": ("router_v5_direct_fallback", "router_simple_agentic_v1", "agentic"),
 }
 
 
 def policy_order(available: dict) -> tuple[str, ...]:
-    for policies in (POLICIES, ("routed",), *ROUTER_COMPARISONS.values()):
+    for policies in (POLICIES, ("routed",), ("enhanced",), ENHANCED_RERANKER_PAIR, *ROUTER_COMPARISONS.values()):
         if available.keys() == set(policies):
             return policies
-    raise ValueError("Expected all four workflows, the current Router, or a supported Router comparison.")
+    raise ValueError("Expected all four workflows, standalone Enhanced, the current Router, or a Router comparison.")
 
 
 def run_batch(writer, questions: dict[str, str], workflows: dict, directory: Path, metadata: dict,
               *, case_labels: dict | None = None) -> Path:
     """Run a matched batch and save each finalized attempt."""
     policies = policy_order(workflows)
-    router_comparison = "routed" not in policies
+    router_comparison = any(policy not in POLICIES for policy in policies)
     if not questions:
         raise ValueError("Expected at least one evaluation question.")
     directory.mkdir(parents=True)
@@ -154,7 +159,6 @@ def _replay_comparison(saved: dict, judgments: dict | None, *, runtime_only: boo
     questions = saved["questions"]
     policies = saved["policies"]
     ordered_policies = policy_order(policies)
-    router_comparison = "routed" not in ordered_policies
     if not questions:
         raise ValueError("Expected at least one evaluation question.")
     if judgments is not None and (judgments.keys() != policies.keys()
@@ -210,7 +214,7 @@ def _replay_comparison(saved: dict, judgments: dict | None, *, runtime_only: boo
             summary[policy].update(summarize_quality(questions, records, grades))
         if policy == "routed":
             router_calls = [call for call in calls if call["name"] == "router_decision"]
-        if router_comparison and policy not in POLICIES:
+        if policy not in POLICIES:
             decision_times = []
             for record in records.values():
                 request_times = [call["elapsed_seconds"] for call in record["model_calls"]
@@ -225,7 +229,7 @@ def _replay_comparison(saved: dict, judgments: dict | None, *, runtime_only: boo
                 "target_route_questions": len(targets),
             })
 
-    if router_comparison:
+    if "routed" not in policies:
         return {"summary": summary}
     overhead = summarize_calls(router_calls, prices)
     return {"summary": summary, "router_routes": dict(Counter(
