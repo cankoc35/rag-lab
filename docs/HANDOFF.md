@@ -28,9 +28,14 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 - **40-question matched diagnostic:** `scripts/run_evaluation_40.sh --call-api`
   selects the original 29 cases plus 11 regression and control questions
   and runs all 160 attempts (Simple, Enhanced, Agentic, repaired V9).
-  Launcher and full tests pass. The owner will start the paid run from
-  the terminal. Review saved answers and compare the four latest arms
-  after completion. [Scope and command](STATUS.md#four-workflow-40-question-diagnostic--2026-12-18).
+  The live run completed: Simple 20/40, Enhanced 29/40, Agentic 28/40,
+  V9 32/40, with zero terminal errors. V9 costs $0.047005 versus Agentic's
+  $0.024617, with a 6.48 s versus 25.03 s median. V9 improved 20 to 23 on
+  the original 29; review validation failures fell from 17/32 to 3/30.
+  N047, N068 and N055 tool-call repairs succeeded, but review removed
+  requested facts in V9 N047/N068/P125. Decide on a selective or simpler
+  review before the next full run. All 160 records matched PostgreSQL.
+  [Results](STATUS.md#four-workflow-40-question-results--2026-12-18).
 
 - **Standalone tool validation repairs:** Enhanced now uses
   `tool_selection_v5` and permits distinct arguments for repeated function

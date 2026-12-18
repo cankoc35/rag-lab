@@ -13,6 +13,77 @@ checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
 
+## Four-workflow 40-question results — 2026-12-18
+
+The owner completed all 160 attempts. All records matched their PostgreSQL
+traces and the offline replay reproduced runtime metrics. Trace configuration
+confirms the latest `tool_selection_v5`, `agentic_tool_evidence_v2` and
+`answer_reference_v2`. A single editorial review scored all 160 answers
+against the unchanged explicit requirements. The historical runs retain their
+original judgments, which included some less strict treatment of omitted
+operators, counters and small arithmetic discrepancies.
+
+| Workflow | Fully correct / 40 | Abstention F1 | API requests | Estimated API cost | Median | p95 | Rejected tool calls |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Simple | 20 (50.0%) | 0.480 | 40 | $0.011328 | 1.08 s | 1.86 s | 0 |
+| Enhanced 0.6B | 29 (72.5%) | 0.800 | 80 | $0.033588 | 9.12 s | 12.41 s | 1 |
+| Agentic 4B | 28 (70.0%) | 0.714 | 108 | $0.024617 | 25.03 s | 76.42 s | 9 |
+| Router V9 | 32 (80.0%) | 1.000 | 164 | $0.047005 | 6.48 s | 55.76 s | 2 |
+
+All four paths completed without terminal errors. V9 has four more fully
+correct answers than the current Agentic arm and three more than Enhanced,
+but 90.9% higher API cost than Agentic. Its median latency is 74.1% lower.
+All six unanswerable questions produced a semantic abstention in V9; five
+met the full explanation rubric. The total measured API cost of the four arms
+is $0.116538. On the same 40 IDs, historical saved grades were Simple 22,
+Enhanced 0.6B 28, Agentic 33, V5 original 25, V5 direct 23, V6 24, and V7 29.
+Those are historical comparisons, with model variation and rubric differences,
+so the new 32/40 does not establish superiority over Always Agentic generally.
+
+| Question group | Simple | Enhanced | Agentic | V9 |
+| --- | ---: | ---: | ---: | ---: |
+| Single document (12) | 10 | 9 | 10 | 11 |
+| Multi-document (9) | 6 | 7 | 4 | 6 |
+| Direct tool (4) | 0 | 4 | 4 | 2 |
+| Document plus tool (4) | 0 | 2 | 1 | 3 |
+| Dependent tools (5) | 0 | 2 | 5 | 5 |
+| Insufficient evidence (6) | 4 | 5 | 4 | 5 |
+
+### Repair results and remaining failures
+
+On the original 29 questions, V9 improved from 20 to 23 correct, from
+121 to 116 requests, and from $0.044500 to $0.037687 (15.3% lower). The
+newly correct cases were P21, P115, N023, N058 and N074; P125 and N004
+regressed. Review validation failures decreased from 17/32 to 3/30 on those
+same questions. Across all 40, 38 of 41 reviews passed. V9 initially selected
+16 Simple and 24 Agentic, with one P106 fallback, giving 15 Simple and 25
+Agentic final routes. Review cost $0.019938 (42.4% of the V9 API total).
+
+N047 and N068 both succeeded in standalone Enhanced with two statistics calls
+and zero rejections. N055 succeeded in standalone Agentic and V9 with the
+previously rejected date lookup now accepted. N074's correct V9 tool results
+now reach the user as a fully correct answer. N034 and N076 also succeeded in
+standalone Agentic and V9.
+
+V9's remaining eight incomplete answers are P58, P69, P84, P125, N004,
+N070, N047 and N068. In three cases (P125, N047 and N068) the initial
+Agentic answer was complete but its accepted review dropped necessary facts.
+N047's numeric estimates and N068's byte counts appear in the reviewer
+references but the user-facing claim strings omit the actual values.
+Three clear review content gains were P115 (actual WHERE filters), P120
+(sampling and policy explanation), and N049 (correct negative verdict and
+computed margin). These observations compare saved candidates with reviews,
+not a live review-free ablation. The review's semantic completeness remains
+an issue even when validation passes.
+
+The local run `outputs/evaluation/evaluation-20261218T092927652886Z/` contains
+`comparison.json`, `runtime_summary.json`, `judgments.json` (rubric-based
+scores and failure notes), `summary.json` and `paired_comparison.json`
+(the matched historical subsets and review diagnostics). The next decision
+is whether to keep the unconditional review, which adds substantial API cost
+and can remove correctly answered facts, or test a simpler selective policy.
+The 40-question set is failure-enriched and used for development.
+
 ## Four-workflow 40-question diagnostic — 2026-12-18
 
 The owner requested a matched live test of the latest standalone Simple,
@@ -33,8 +104,8 @@ structured answer review and one direct Agentic fallback. The runner loads
 both pinned rerankers once and rotates the first arm for each question.
 All 160 attempts use the same reference manifest and state. The launcher,
 exact IDs, paid-call opt-in, and four-arm checkpoint order passed offline
-checks. All 499 unit and 109 integration tests passed. The live run has not
-started; the owner will execute the command in their terminal.
+checks. All 499 unit and 109 integration tests passed. The live run is now
+complete (results above).
 [Command](COMMANDS.md#run-the-current-four-workflows-on-40-diagnostic-questions).
 
 ## Standalone tool validation repairs — 2026-12-18
