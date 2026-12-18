@@ -25,13 +25,23 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
+- **V10 failure localization:** Five errors passed technical validation.
+  Three lacked requested details, N049 contradicted its own verdict, and N070
+  used the wrong timestamp and missed policy retrieval. Route-level analysis
+  isolates +4 correct on Simple routes and +3 on the updated Agentic routes.
+  The next matched Always Agentic variant should use the same V10 status and
+  controller behavior to isolate Router value. [Analysis](ROUTER_V10_FAILURE_ANALYSIS.md).
+
 - **Router V10 conditional answer status:** `answer_status.py` uses the new
   answer/status schema, technical checks, and one repair only for an invalid
   output. Valid Simple insufficiency goes straight to Agentic with the existing
   evidence; the Agentic controller returns the final status in its last turn.
-  All 503 unit and 113 DB integration tests pass. Run only V10 on the same 40
-  questions with `scripts/run_evaluation_40.sh --call-api --v10-only` when the
-  owner starts the live test. [Status](STATUS.md#router-v10-conditional-answer-status--2026-12-18).
+  All 503 unit and 113 DB integration tests pass. The live 40-question
+  comparison completed: V10 35/40, V9 32/40, Enhanced 29/40, Agentic 28/40,
+  Simple 20/40. V10 cost $0.024104 versus V9 $0.047005; its median was 2.70 s
+  versus 6.48 s. Zero review calls, zero fallbacks and zero terminal errors.
+  See the saved question-by-question answers and five remaining V10 failures.
+  [Results](STATUS.md#router-v10-40-question-results--2026-12-18).
 
 - **40-question matched diagnostic:** `scripts/run_evaluation_40.sh --call-api`
   selects the original 29 cases plus 11 regression and control questions

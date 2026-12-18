@@ -13,6 +13,85 @@ checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
 
+## Router V10 failure localization and route-level comparison — 2026-12-18
+
+The five V10 failures all passed technical validation and had no rejected tool
+arguments. P84 and P115 omitted support already in the retrieved chunks; N058
+withheld the correct unavailable measurement but did not identify both counters;
+N049 gave contradictory verdicts despite correct arithmetic; N070 stopped
+before retrieving the maintenance policy and used snapshot time rather than
+completion time. All 42 V10, V9 and Always Agentic traces on the 14 distinct
+failure or V10-only success IDs matched PostgreSQL. No hosted calls were made.
+
+On V10's 15 Simple routes, V10 scored 14/15 versus Always Agentic 10/15;
+API cost was $0.006927 versus $0.010627. On the other 25 questions, V10's
+Agentic path scored 21/25 versus standalone Agentic 18/25; API cost was
+$0.017177 versus $0.013990. The nine V10-only successes and two Agentic-only
+successes explain the seven-answer net gain. N071 shows a direct benefit from
+same-turn tool argument revalidation; several other gains reflect different
+model retrieval and answer decisions. A matching Always Agentic V10 controller
+and status-policy arm would isolate the routing contribution from the revised
+Agentic path. [Detailed analysis](ROUTER_V10_FAILURE_ANALYSIS.md).
+
+## Router V10 40-question results — 2026-12-18
+
+All 40 V10 attempts completed without terminal errors. The new run uses the
+same question text, manifest hash, document dataset, reranker configurations
+and prices as the saved four-arm run. All 200 attempts across the five arms
+matched PostgreSQL, and offline replay reproduced both runtime summaries.
+The existing four-arm judgments are reused. A single editorial review scored
+the new answers against the same explicit requirements.
+
+| Workflow | Fully correct / 40 | Abstention F1 | Requests | Estimated API cost | Median | p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Simple | 20 (50.0%) | 0.480 | 40 | $0.011328 | 1.08 s | 1.86 s |
+| Enhanced 0.6B | 29 (72.5%) | 0.800 | 80 | $0.033588 | 9.12 s | 12.41 s |
+| Always Agentic | 28 (70.0%) | 0.714 | 108 | $0.024617 | 25.03 s | 76.42 s |
+| Router V9 | 32 (80.0%) | 1.000 | 164 | $0.047005 | 6.48 s | 55.76 s |
+| Router V10 | 35 (87.5%) | 1.000 | 121 | $0.024104 | 2.70 s | 34.17 s |
+
+Compared with V9, V10 gained three correct answers (7.5 percentage points),
+reduced API cost by 48.7%, model requests by 26.2%, and median latency by
+58.3%. It has seven more correct answers than the matched Always Agentic
+arm, 2.1% less estimated API cost and 89.2% lower median latency, despite
+12.0% more requests. V10 retained every question that Simple or Enhanced
+answered correctly in the saved comparison. It gained nine Agentic misses
+and lost two Agentic successes. These are observed results for a failure-enriched
+development set and a single generation per arm, not general performance claims.
+
+| Question group | Simple | Enhanced | Agentic | V9 | V10 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Single document (12) | 10 | 9 | 10 | 11 | 11 |
+| Multi-document (9) | 6 | 7 | 4 | 6 | 8 |
+| Direct tool (4) | 0 | 4 | 4 | 2 | 4 |
+| Document plus tool (4) | 0 | 2 | 1 | 3 | 2 |
+| Dependent tools (5) | 0 | 2 | 5 | 5 | 5 |
+| Insufficient evidence (6) | 4 | 5 | 4 | 5 | 5 |
+
+V10 made zero repair/review requests. The model selected Simple 15 times
+and Agentic 25 times and no fallback ran. All 40 technical checks succeeded.
+The model returned `answered` on 33 cases and `insufficient_evidence` on seven;
+editorial semantic abstention identified the six expected cases (F1 1.0).
+N070's model status was insufficient, but the actual answer gave a definite
+negative verdict with incorrect age evidence. Citation validation recognized
+bracketed labels in 21 answers and recognized none in 19 answers, which passed
+under the existing label-membership rule. This is relevant when interpreting
+citation-validation results; no review was triggered by an unknown label.
+
+V10 recovered P58, P69, P125, N004, N047 and N068 from V9's failures. It lost
+P115 (missing WHERE filter detail), N049 (contradictory initial Yes), and
+N058 (missing shared hit/read counters). P84 (missing subset-search detail)
+and N070 (wrong timestamp field) remain incorrect in both versions. In
+particular, N047 and N068 now retain the numeric values that V9's
+unconditional review removed. V10 addresses the observed review/formatting
+cost problem, but the remaining content errors still require evaluation.
+
+The local run `outputs/evaluation/evaluation-20261218T124701797725Z/` contains
+`comparison.json`, `judgments.json`, `summary.json`, `validation_diagnostics.json`,
+`paired_comparison.json` and `question_comparison.md` (the 40-by-five score
+matrix and all recorded answers side by side). V10 is the strongest candidate
+on this diagnostic. A full matched 200-question comparison remains pending.
+
 ## Router V10 conditional answer status — 2026-12-18
 
 The owner approved a simpler answer policy. V10 uses the existing evidence-aware
@@ -42,8 +121,7 @@ that a semantically wrong but technically valid answer can pass validation.
 The launcher was verified offline against the exact 40 IDs in the completed
 four-arm run. No hosted model call was sent. Run
 `scripts/run_evaluation_40.sh --call-api --v10-only` to compare the new Router
-with the saved V9 and standalone results. The live answer quality, API
-compatibility and cost remain to be measured.
+with the saved V9 and standalone results. The live 40-question comparison is complete (see the results above).
 
 ## Four-workflow 40-question results — 2026-12-18
 
