@@ -710,6 +710,17 @@ generalization beyond the development material.
 
 ## Proposed 200-question final comparison
 
+**Matched V10 development comparison, 2026-12-18:** The owner requests a
+fresh run of all four workflows on the existing 200 questions. Use
+`v10-all` with the two-route V10 policy, matching status-mode standalone
+Simple and Agentic, and current standalone Enhanced. Keep the split rerankers
+(0.6B Enhanced, 4B Agentic), source scope, and grading requirements. Report
+full correctness, abstention F1, runtime, token usage, API cost, tool calls,
+initial and final route distributions, and fallback and repair counts. The
+200 cases have already informed development; the new run is a development
+comparison. The [launcher](COMMANDS.md#run-all-four-current-workflows-on-the-200-question-set-router-v10)
+is prepared, with hosted execution pending.
+
 The 200-question standalone Enhanced comparisons and 24-question fixed-route
 reranker experiment are recorded in [Qwen reranker results](QWEN_RERANKER_COMPARISON.md).
 Report both model sizes, including accuracy, abstention, API usage and latency.

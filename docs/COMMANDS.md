@@ -1215,6 +1215,34 @@ as shown in the [30-question instructions](#run-the-30-question-development-batc
 The replay's `by_split` section reports runtime and, after grading, answer
 quality for each split independently.
 
+### Run all four current workflows on the 200-question set (Router V10)
+
+From the repository root, with PostgreSQL active and `.env` configured:
+
+```sh
+mkdir -p outputs/evaluation
+nohup caffeinate -i bash scripts/run_evaluation_200_v10.sh --call-api > outputs/evaluation/v10-full-$(date +%Y%m%d-%H%M%S).log 2>&1 < /dev/null &
+```
+
+Follow progress with:
+
+```sh
+tail -f "$(ls -t outputs/evaluation/v10-full-*.log | head -1)"
+```
+
+The [launcher](../scripts/run_evaluation_200_v10.sh) runs the same 200
+questions through standalone Simple, Enhanced, Agentic, and Router V10
+(800 attempts). Simple uses `answer_status_v1`. Standalone Agentic uses
+`agentic_controller_v5` with the same answer-status and conditional repair
+policy as routed Agentic. Enhanced uses `tool_selection_v5`, `answer_tools_v6`
+and `Qwen/Qwen3-Reranker-0.6B`; Agentic document search uses
+`Qwen/Qwen3-Reranker-4B`. The order rotates across questions.
+
+The runner creates its own timestamped evaluation directory, checkpoints
+each answer, and writes `runtime_summary.json` and `judgments.json`. After
+the run, grade all four arms against the same requirements and replay the
+judgments. Ctrl+C stops the log viewer while the background run continues.
+
 ### Run only the Router on the 200-question set
 
 Use the current Router v5 with its default evidence checklist and one possible

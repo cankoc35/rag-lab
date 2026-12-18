@@ -470,6 +470,27 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         self.assertEqual([call["name"] for call in attempt["model_calls"]],
                          ["router_decision", "agentic_turn_1", "agentic_turn_2"])
 
+    def test_v10_standalone_uses_matching_simple_and_agentic_status_policy(self):
+        question = "What is the observed lag for atlas-replica-01?"
+        missing = json.dumps({"answer": "No observation in the documents.", "status": "insufficient_evidence"})
+        answer = "The observed lag is 12 seconds. [S1]"
+        final = json.dumps({"answer": answer, "status": "answered"})
+        self.client.responses.create.side_effect = [response(missing), response(calls=[self.call]), response(final)]
+        with (patch("scripts.run_agentic_rag.get_embedding_index"),
+              patch("rag_workflow_lab.tracing.retrieve", return_value=self.documents[:1])):
+            workflows = build_workflows(self.reader, self.writer, self.embedder, self.client, self.generator,
+                                        self.scorer, self.reranker, status_mode=True)
+            simple = workflows["simple"](question, run_id="matched-v10", question_id="lag")
+            agentic = workflows["agentic"](question, run_id="matched-v10", question_id="lag")
+        self.assertEqual(simple["outcome"], "abstained")
+        self.assertEqual((agentic["outcome"], agentic["answer"]), ("answered", answer))
+        simple_record = read_attempt(self.writer, "matched-v10", "simple", "lag", 0)
+        agentic_record = read_attempt(self.writer, "matched-v10", "agentic", "lag", 0)
+        self.assertEqual(simple_record["configuration"]["answer_prompt"]["evidence_version"], "answer_status_v1")
+        self.assertEqual(agentic_record["configuration"]["answer_evidence_version"], "answer_status_v1")
+        self.assertEqual(agentic_record["configuration"]["controller_prompt_version"], "agentic_controller_v5")
+        self.assertEqual(self.client.responses.create.call_count, 3)
+
     def test_reviewed_fallback_preserves_chunks_and_adds_actual_tool_result(self):
         question = "What is the policy limit and the observed lag for atlas-replica-01?"
         limit = {"claim": "The reporting lag limit is 5 seconds.", "status": "supported", "references": [

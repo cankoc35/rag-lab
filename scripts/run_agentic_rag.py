@@ -75,14 +75,16 @@ def atlas_tools(connection, embedding: EmbeddingSettings, *, document_search=Non
     return registry
 
 
-def run_question(writer, client, generator, question, registry, *, run_id=None, question_id=None, reader=None) -> dict:
+def run_question(writer, client, generator, question, registry, *, run_id=None, question_id=None, reader=None,
+                 status_mode=False) -> dict:
     """Persist one trace and report operation duration and provider token usage."""
     from psycopg.rows import dict_row
 
     started = perf_counter()
     trace_id = start_trace(writer, question, "agentic", run_id=run_id, question_id=question_id)
     try:
-        result = agentic.answer_with_trace(writer, trace_id, client, generator, question, registry, reader=reader)
+        result = agentic.answer_with_trace(writer, trace_id, client, generator, question, registry,
+                                           reader=reader, status_mode=status_mode)
         error = result["error"]
     except Exception as exc:
         result = {"outcome": "error", "answer": None}

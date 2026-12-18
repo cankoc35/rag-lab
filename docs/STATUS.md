@@ -13,6 +13,22 @@ checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
 
+## Matched 200-question evaluation with Router V10 — 2026-12-18
+
+The owner requested a fresh comparison of all four current workflows on all
+200 existing questions. `scripts/run_evaluation_200_v10.sh --call-api` selects
+the `v10-all` mode (800 attempts). Standalone Simple and Agentic use the same
+answer-status policy as V10, and Agentic uses `agentic_controller_v5` in both
+arms. Enhanced retains its latest standalone selector and 0.6B reranker;
+Agentic retains 4B document search. The existing benchmark and historical
+launchers are preserved. The runner rotates the policy order and saves all
+runtime records for a new review against the existing rubric.
+
+All 503 unit tests and 114 local PostgreSQL integration tests passed. The
+launcher arguments, four-policy selection and 200-case count were checked
+offline. The hosted evaluation is pending the owner's execution.
+[Command](COMMANDS.md#run-all-four-current-workflows-on-the-200-question-set-router-v10).
+
 ## Router V10 failure localization and route-level comparison — 2026-12-18
 
 The five V10 failures all passed technical validation and had no rejected tool

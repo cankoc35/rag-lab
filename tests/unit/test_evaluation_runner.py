@@ -82,11 +82,14 @@ class EvaluationReplayTests(unittest.TestCase):
         with (patch("scripts.run_evaluation.make_search_documents") as search,
               patch("scripts.run_evaluation.atlas_tools", return_value=registry)):
             workflows = build_workflows(None, None, embedder, None, None, large_score, large,
-                                        enhanced_score=small_score, enhanced_reranker=small)
+                                        enhanced_score=small_score, enhanced_reranker=small, status_mode=True)
         self.assertIs(search.call_args.args[-1], large_score)
         self.assertIs(workflows["enhanced"].keywords["score_passage"], small_score)
         self.assertEqual(workflows["routed"].keywords["enhanced_options"]["reranker_settings"], small)
         self.assertIs(workflows["routed"].keywords["agentic_registry"], registry)
+        self.assertEqual(workflows["simple"].keywords["evidence_prompt_version"], "answer_status_v1")
+        self.assertTrue(workflows["agentic"].keywords["status_mode"])
+        self.assertNotIn("evidence_prompt_version", workflows["enhanced"].keywords)
 
     def test_labeled_batch_reports_semantic_abstention_separately_from_correctness(self):
         self.saved["questions"]["P01"].update(group="document", expected_abstention=False)

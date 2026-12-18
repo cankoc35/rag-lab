@@ -25,6 +25,13 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
+- **Matched 200-question V10 comparison:** `scripts/run_evaluation_200_v10.sh`
+  runs all 800 attempts with status-mode Simple and Agentic, current Enhanced
+  0.6B and Router V10. The owner will run it from the terminal. The launcher
+  passed offline selection checks and all 503 unit/114 local DB tests passed.
+  Next verify the new saved attempts and grade all four arms consistently.
+  [Command](COMMANDS.md#run-all-four-current-workflows-on-the-200-question-set-router-v10).
+
 - **V10 failure localization:** Five errors passed technical validation.
   Three lacked requested details, N049 contradicted its own verdict, and N070
   used the wrong timestamp and missed policy retrieval. Route-level analysis

@@ -77,7 +77,7 @@ def read_question_cases(path: Path, question_ids: list[str] | None) -> dict:
 
 
 def build_workflows(reader, writer, embedder, client, generator, score_passage, reranker, *,
-                    enhanced_score=None, enhanced_reranker=None) -> dict:
+                    enhanced_score=None, enhanced_reranker=None, status_mode=False) -> dict:
     """Bind warmed models and shared indexes and Atlas state for all four policies."""
     document_search = make_search_documents(reader, embedder, DOCUMENT_INDEX_ID, score_passage)
     registry = atlas_tools(reader, embedder.settings, document_search=document_search)
@@ -89,10 +89,12 @@ def build_workflows(reader, writer, embedder, client, generator, score_passage, 
                "statistics_state_id": STATE_ID}
     simple_args = (reader, writer, embedder, client, generator, DOCUMENT_INDEX_ID)
     return {
-        "simple": partial(simple.answer_question, *simple_args),
+        "simple": partial(simple.answer_question, *simple_args,
+                          evidence_prompt_version=answer_status.VERSION if status_mode else None),
         "enhanced": partial(enhanced.answer_question, reader, embedder, client, generator, DOCUMENT_INDEX_ID,
                             mode="threshold", writer=writer, **options),
-        "agentic": partial(run_agentic, writer, client, generator, registry=registry, reader=reader),
+        "agentic": partial(run_agentic, writer, client, generator, registry=registry, reader=reader,
+                           status_mode=status_mode),
         "routed": partial(router.answer_question, *simple_args, enhanced_options=options, agentic_registry=registry),
     }
 
@@ -199,7 +201,8 @@ def main(argv=None) -> int:
             enhanced_score, enhanced_reranker = load_scoring_profile(enhanced_path)
         workflows = build_workflows(reader, writer, embedder, client, settings.generator,
                                     primary_score, reranker, enhanced_score=enhanced_score,
-                                    enhanced_reranker=enhanced_reranker)
+                                    enhanced_reranker=enhanced_reranker,
+                                    status_mode=args.compare_routers == "v10-all")
         router_prompts = {router.PROMPT_VERSION, router.DEFAULT_EVIDENCE_PROMPT_VERSION}
         if recorded_routes is not None:
             small_score, small = load_scoring_profile(small_path)
