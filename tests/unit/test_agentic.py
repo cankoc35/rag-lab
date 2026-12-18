@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from rag_workflow_lab.config import GeneratorSettings, load_settings
-from rag_workflow_lab.tools import query_plan, retrieval, table_indexes, table_schema, table_statistics
+from rag_workflow_lab.tools import backup_run, query_plan, retrieval, table_indexes, table_schema, table_statistics
 from rag_workflow_lab.workflows.agentic import (
     answer_question, generate_final_answer, propose_first_action, propose_next_action, run_first_action, run_next_action,
 )
@@ -255,6 +255,31 @@ class ControllerTests(unittest.TestCase):
         indexes.assert_called_once_with(table_name="atlas_app.customers")
         self.assertEqual(result["outcome"], "answered")
         self.assertEqual(result["citation_validation"]["cited_labels"], ["S1", "S2"])
+
+    def test_backup_lookup_uses_date_from_previous_plan_parameter(self):
+        question = "Does ATLAS-BACKUP-DAILY have a run on the date in the Q-ATLAS-CUSTOMER-LOOKUP plan?"
+        plan = Mock(return_value={"status": "available", "plan": [],
+                                  "parameters": {"$1": 42017, "$2": "2026-11-01T00:00:00"}})
+        backup = Mock(return_value={"status": "not_found"})
+        registry = {
+            "explain_query": {"definition": query_plan.TOOL_DEFINITION, "version": "fixture",
+                              "function": plan, "provenance": {}},
+            "get_backup_run": {"definition": backup_run.TOOL_DEFINITION, "version": "fixture",
+                               "function": backup, "provenance": {}},
+        }
+        first = {"type": "function_call", "call_id": "plan", "name": "explain_query",
+                 "arguments": '{"query_id":"Q-ATLAS-CUSTOMER-LOOKUP"}'}
+        correct = {"type": "function_call", "call_id": "backup", "name": "get_backup_run",
+                   "arguments": '{"job_id":"ATLAS-BACKUP-DAILY","run_date":"2026-11-01"}'}
+        wrong = {**correct, "call_id": "wrong", "arguments": correct["arguments"].replace("11-01", "11-02")}
+        self.client.responses.create.side_effect = [model_response(first), model_response(correct, wrong),
+                                                   model_response(answer="No matching run for November 1. [S2]")]
+        result = answer_question(self.client, self.generator, question, registry)
+        backup.assert_called_once_with(job_id="ATLAS-BACKUP-DAILY", run_date="2026-11-01")
+        self.assertEqual(result["answer"], "No matching run for November 1. [S2]")
+        feedback = self.client.responses.create.call_args.kwargs["input"][-1]
+        self.assertEqual(feedback["call_id"], "wrong")
+        self.assertEqual(json.loads(feedback["output"])["status"], "error")
 
     def test_independent_tools_share_one_turn_and_answer_finishes_the_next_turn(self):
         answer = "The table has an order_id column [S1] and an estimated 80,000 rows [S2]."

@@ -45,6 +45,18 @@ class ToolSelectionTests(unittest.TestCase):
         for entry in self.registry.values():
             entry["function"].assert_not_called()
 
+    def test_same_candidate_can_run_for_different_arguments_within_call_limit(self):
+        raw = [{**call, "name": "first"} for call in self.calls]
+        duplicate = {**raw[0], "call_id": "duplicate"}
+        extra = {**raw[0], "call_id": "extra", "arguments": '{"resource_id":"resource-4"}'}
+        calls, rejected = validate_calls([raw[0], duplicate, *raw[1:], extra], self.candidates)
+        self.assertEqual([call["call_id"] for call in calls], [call["call_id"] for call in raw])
+        self.assertEqual([item["index"] for item in rejected], [1, 4])
+        results = execute_selected_tools({"ok": True, "calls": calls}, self.registry)
+        self.assertEqual([result["arguments"]["resource_id"] for result in results],
+                         ["resource-1", "resource-2", "resource-3"])
+        self.assertEqual(self.registry["first"]["function"].call_count, 3)
+
     def test_rejects_missing_extra_nonstring_and_malformed_arguments(self):
         for arguments in ({}, {"resource_id": "resource-1", "state_id": "arbitrary"},
                           {"resource_id": None}, {"resource_id": " "}):

@@ -7,6 +7,12 @@ The owner rejected MLflow on 2026-11-16. Project-owned PostgreSQL tracing is
 the new direction. Its [code and migration](TRACING_PLAN.md) were subsequently
 applied on the owner's instruction and verified with one real P04 query.
 
+**Tool validation repair, 2026-12-18:** Enhanced supports up to three
+independent calls, including repeated functions with different arguments.
+Agentic can use dates from returned plan parameters in dependent lookups.
+The saved failure calls for N047, N068 and N055 pass read-only replay;
+measure answer quality and cost in a fresh matched run.
+
 **Router repair candidate, 2026-12-18:** V9 adds reviewed structured answers,
 deterministic calculation verdicts, evidence-preserving fallback and grounded
 tool-call recovery to the v8 routing policy. Evaluate the 29 diagnosed failure

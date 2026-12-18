@@ -770,7 +770,7 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         trace = self.writer.execute("SELECT status, configuration FROM traces WHERE trace_id=%s", (result["trace_id"],)).fetchone()
         self.assertEqual(trace[0], "ok")
         self.assertTrue(trace[1]["tool_path"]["document_gate_only"])
-        self.assertEqual(trace[1]["tool_path"]["selector_prompt_version"], "tool_selection_v4")
+        self.assertEqual(trace[1]["tool_path"]["selector_prompt_version"], "tool_selection_v5")
         self.assertIn("Examples using a fictional daily report", spans["tool_selection"][1]["instructions"])
         self.assertEqual(trace[1]["workflow_version"], "enhanced_tools_v2")
 
@@ -828,6 +828,24 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         spans = dict(self.writer.execute("SELECT name, status FROM spans").fetchall())
         self.assertEqual(spans["get_replica_lag"], "error")
         self.assertEqual(spans["get_table_statistics"], "ok")
+
+    def test_enhanced_runs_two_statistics_calls_in_one_selection(self):
+        calls = [{"call_id": table, "name": "get_table_statistics",
+                  "arguments": json.dumps({"table_name": table})}
+                 for table in ("atlas_app.orders", "atlas_app.customers")]
+        self.client.responses.create.side_effect = [response(calls=calls),
+                                                   response("80,000 [S1] versus 12,000 [S2].")]
+        result = answer_question(self.reader, self.embedder, self.client, self.generator, "fixture-documents",
+                                 "Compare the recorded row estimates of orders and customers.", self.scorer,
+                                 mode="threshold", writer=self.writer, reranker_settings=self.reranker,
+                                 tool_index_id="fixture-tools", statistics_state_id="atlas-schema-v1-a")
+        self.assertEqual(result["outcome"], "answered")
+        self.assertEqual([row["result"]["estimated_rows"] for row in result["tool_results"]], [80_000, 12_000])
+        self.assertEqual([source["label"] for source in result["sources"]], ["S1", "S2"])
+        self.assertEqual(self.client.responses.create.call_count, 2)
+        spans = self.writer.execute("SELECT status FROM spans WHERE trace_id=%s AND name='get_table_statistics'",
+                                    (result["trace_id"],)).fetchall()
+        self.assertEqual(spans, [("ok",), ("ok",)])
 
     def test_failed_selector_request_is_logged_and_answer_uses_documents(self):
         self.scorer.return_value = .95

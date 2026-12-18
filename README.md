@@ -46,8 +46,9 @@ calculations, and preserves evidence during Agentic fallback.
    rank fusion (RRF).
 2. Rerank the candidates locally. Use up to five chunks if the top score meets
    the 0.95 document threshold.
-3. Shortlist up to three sandbox tools and let the model select calls in one
-   pass. Generate an answer from accepted chunks and available tool results.
+3. Shortlist up to three sandbox tools and let the model select up to three
+   calls in one pass, including the same tool with different arguments.
+   Generate an answer from accepted chunks and available tool results.
 
 ### Agentic RAG
 

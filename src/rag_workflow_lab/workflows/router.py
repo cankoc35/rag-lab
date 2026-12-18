@@ -132,6 +132,7 @@ def answer_question(connection, writer, embedder, client, generator: GeneratorSe
                        simple_document_fallback=simple_document_fallback, final_workflow=selected)
     if reviewed:
         routing.update(answer_review_version=answer_evidence_v3.REVIEW_VERSION,
+                       reference_validation_version=answer_evidence_v3.VALIDATION_VERSION,
                        answer_output_token_limit=max(generator.max_output_tokens, answer_evidence_v3.MAX_OUTPUT_TOKENS),
                        preserve_fallback_evidence=True)
 

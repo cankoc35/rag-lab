@@ -14,6 +14,7 @@ from rag_workflow_lab.tracing import MAX_MODEL_REQUEST_ATTEMPTS, finish_span, ge
 
 VERSION = "answer_evidence_v3"
 REVIEW_VERSION = "answer_review_v1"
+VALIDATION_VERSION = "answer_reference_v2"
 MAX_OUTPUT_TOKENS = 2000
 REPAIR_REQUIRED = "repair_required"
 INSUFFICIENT = "insufficient_evidence"
@@ -57,18 +58,37 @@ FORMAT = {
 }
 
 
+def matches_quote(quote, text):
+    """Allow an initial case difference as well as the existing quote recovery."""
+    return source_quote(quote, text) is not None or source_quote(quote[:1].upper() + quote[1:], text) is not None
+
+
+def matches_field_value(quote, value):
+    if type(value) in (int, float):
+        try:
+            return number(quote) == number(str(value))
+        except (ValueError, InvalidOperation):
+            return False
+    return quote == json.dumps(value, ensure_ascii=False) or (isinstance(value, str) and quote == value)
+
+
 def verify_reference(reference, question, sources):
     """Check literal user/source quotes or an exact JSON field in a tool result."""
     label, quote, path = (reference[key] for key in ("source_label", "quote", "path"))
     if not isinstance(quote, str) or not quote.strip():
         return False
     if label == "Q":
-        return path is None and source_quote(quote, question) is not None
+        return path is None and matches_quote(quote, question)
     if label not in sources:
         return False
     source = sources[label]
     if path is None:
-        return source_quote(quote, evidence_text(source)) is not None
+        if matches_quote(quote, evidence_text(source)):
+            return True
+        if source.get("tool_name") == "search_documents":
+            chunks = json.loads(source["text"])["result"]
+            return any(matches_quote(quote, chunk["text"]) for chunk in chunks)
+        return False
     if source.get("kind") != "tool" or not path.startswith("/"):
         return False
     try:
@@ -78,12 +98,24 @@ def verify_reference(reference, question, sources):
             value = value[int(key)] if isinstance(value, list) and key.isdecimal() else value[key]
     except (ValueError, TypeError, KeyError, IndexError):
         return False
-    if type(value) in (int, float):
-        try:
-            return number(quote) == number(str(value))
-        except (ValueError, InvalidOperation):
-            return False
-    return quote == json.dumps(value, ensure_ascii=False) or (isinstance(value, str) and quote == value)
+    if matches_field_value(quote, value):
+        return True
+    # The model may quote the whole JSON property instead of its value.
+    try:
+        field = json.loads("{" + quote + "}")
+    except ValueError:
+        return False
+    return field.keys() == {key} and matches_field_value(json.dumps(field[key], ensure_ascii=False), value)
+
+
+def resolve_reference(reference, question, sources):
+    """Correct a text citation only when exactly one supplied source matches."""
+    if (reference["path"] is not None or reference["source_label"] not in sources
+            or verify_reference(reference, question, sources)):
+        return reference
+    matches = [{**reference, "source_label": label} for label in sources
+               if verify_reference({**reference, "source_label": label}, question, sources)]
+    return matches[0] if len(matches) == 1 else reference
 
 
 def number(value):
@@ -197,6 +229,7 @@ def check_answer(response, prompt, *, writer=None, trace_id=None):
             if not isinstance(claim, str) or not claim.strip() or status not in (
                     "supported", "derived", "unavailable", "missing"):
                 raise ValueError("Invalid requirement.")
+            references = [resolve_reference(ref, data["question"], sources) for ref in references]
             verified = bool(references) and all(verify_reference(ref, data["question"], sources) for ref in references)
             if item["calculation"] is not None and verified:
                 try:
@@ -212,7 +245,7 @@ def check_answer(response, prompt, *, writer=None, trace_id=None):
             elif verified:
                 citations = "".join(f"[{label}]" for label in labels)
                 lines.append(f"{claim} {citations}".strip())
-            checked.append({**item, "verified": verified})
+            checked.append({**item, "references": references, "verified": verified})
         invalid = any(not item["verified"] and item["status"] != "missing" for item in checked)
         missing = any(item["status"] == "missing" for item in checked)
         state = REPAIR_REQUIRED if invalid else INSUFFICIENT if missing else "sufficient"
@@ -224,7 +257,8 @@ def check_answer(response, prompt, *, writer=None, trace_id=None):
         result = {**response, "answer": "The answer could not be verified.", "evidence_status": REPAIR_REQUIRED,
                   "missing_evidence_type": None, "requirements": [], "supported_abstention": False}
     if writer is not None:
-        span_id = start_span(writer, trace_id, "validation", "answer_evidence_checklist", {"version": VERSION})
+        span_id = start_span(writer, trace_id, "validation", "answer_evidence_checklist",
+                             {"version": VERSION, "reference_validation_version": VALIDATION_VERSION})
         finish_span(writer, span_id, outputs={key: result[key] for key in (
             "evidence_status", "missing_evidence_type", "requirements", "supported_abstention",
         )})

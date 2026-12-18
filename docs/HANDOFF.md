@@ -25,6 +25,14 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
+- **Standalone tool validation repairs:** Enhanced now uses
+  `tool_selection_v5` and permits distinct arguments for repeated function
+  calls within three total calls. Agentic extracts ISO calendar dates from
+  successful plan parameters (`agentic_tool_evidence_v2`). Read-only replay
+  of N047, N068 and N055 succeeded, with 499 unit and 109 integration tests.
+  Earlier runs retain their saved answers and judgments.
+  [Verification](STATUS.md#standalone-tool-validation-repairs--2026-12-18).
+
 - **Router v9 repairs:** `answer_evidence_v3.py`, `answer_review_v1.md`, and
   `agentic_controller_v5.md` apply the diagnosed fixes. The candidate uses the
   v8 initial router prompt with one bounded answer review per answer attempt,
@@ -36,7 +44,13 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
   Review alone accounts for 49.2% of V9 cost; 17 of 32 reviews failed the
   structured check. P21 lost a correct operator during review, and N074 failed
   after correct tool results due to reference formatting. Decide on the review
-  policy before running the pending full 200-question test.
+  policy before running the pending full 200-question test. The subsequent
+  `answer_reference_v2` validation repair recovered 12 of 17 rejected reviews
+  (27/32 pass) and three of five rejected first answers in offline replay.
+  N074 now renders the correct tool data. Five reviews still fail calculation
+  or literal-quote validation. Re-run the same 29 cases with the existing
+  launcher only when authorized.
+  [Validation repair](STATUS.md#router-v9-reference-validation-repair--2026-12-18).
   [Matched diagnostic results](STATUS.md#router-v9-targeted-failure-evaluation--2026-12-18).
 
 - **Routed answer failure localization:** 56 failed attempts on 29 distinct

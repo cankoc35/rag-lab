@@ -13,6 +13,89 @@ checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
 
+## Standalone tool validation repairs — 2026-12-18
+
+The owner approved both tool-validation repairs. Enhanced uses
+`tool_selection_v5`, with up to three calls in its single selector response.
+One eligible function may run with different validated arguments. Identical
+function-and-argument pairs still fail duplicate validation. All successful
+results retain separate call IDs and source labels. Agentic now records
+`agentic_tool_evidence_v2` in its trace configuration and grounds a date from
+an available query plan's ISO date or timestamp parameter. Unrelated dates
+still fail the argument check. Both changes also apply when these workflows
+run under the Router. Earlier Router prompt versions retain their original
+routing criteria and historical comparisons.
+
+Replayed the original model-proposed calls using the current validators and
+read-only PostgreSQL tool execution. All five previously necessary calls ran
+successfully across the three corrected cases (the plan itself was also read
+back and matched its saved result).
+
+| Question | Workflow | Verified tool results |
+| --- | --- | --- |
+| N047 | Enhanced | `atlas_app.orders`: 80,000 rows; `atlas_app.customers`: 12,000 rows; difference 68,000 |
+| N068 | Enhanced | `atlas_app.devices`: unknown rows, 16,777,216 bytes; `atlas_app.orders_staging`: zero rows, zero bytes |
+| N055 | Agentic | Plan parameter `2026-11-01T00:00:00`; backup lookup for `2026-11-01`: `not_found` |
+
+The replay artifact is
+`outputs/evaluation/standalone-tool-validation-replay-20261218.json`.
+All 499 unit tests and 109 PostgreSQL integration tests passed, including
+separate source labels for the two Enhanced statistics calls and rejection
+of an unrelated Agentic backup date. No hosted model calls were sent; final
+answer accuracy and API usage need a new matched run with these revisions.
+
+## Standalone validation check — 2026-12-18
+
+The individual benchmark workflows use citation-label validation rather than
+V9's additional structured answer review. The saved 200-question runs had
+zero terminal errors for Simple, Enhanced 0.6B and recovered Agentic. Enhanced
+0.6B rejected 14 tool calls on 14 questions (four incorrect final answers);
+Agentic rejected 42 tool calls on 30 questions (five incorrect final answers).
+These are historical rejection counts, not a causal accuracy measurement.
+
+Two remaining issues were reproduced with the current validators and saved
+inputs. Enhanced rejected the second valid `get_table_statistics` call for
+N047 and N068 because it allows at most one call per distinct function.
+Agentic N055 rejected a backup lookup for `2026-11-01` even though the preceding
+plan result contained that date in its lower-bound parameter: plan observation
+validation currently extracts table names but not dates from parameters.
+Historical foreign-key target rejections (N034, N054 and N076) are addressed by
+the 16 December grounding repair. No runtime changes or hosted requests were
+made for this check.
+
+## Router v9 reference validation repair — 2026-12-18
+
+The owner requested a fix for false reference rejections. The reviewed V9
+answer path now records `answer_reference_v2` in the router configuration
+and validation spans. The validator checks quoted search result text against
+the original decoded chunks, accepts a JSON key-value fragment when its key
+and value match the referenced field, and supports an initial case difference
+in text quotes. A wrong text source label is corrected only when exactly one
+other supplied source matches. The calculation prompt now asks the model to
+combine totals or elapsed times with their threshold and cite the policy in
+the calculation claim itself. Earlier non-reviewed policies are unchanged.
+
+Offline replay used all 46 structured generation and review responses from
+the completed 29-question run, with the original inputs and model outputs.
+The review validation pass count increased from 15/32 to 27/32. Twelve of
+17 previous review failures passed; three of five previously rejected first
+structured answers also passed. All previously accepted results still pass.
+The N074 first answer and review both now render the correct table and
+statistics (4,000 pages and 50,331,648 bytes). P09 and P83's original Simple
+answers and reviews now pass, which could avoid their unnecessary fallback.
+
+Five review outputs remain rejected: N004 (two incompatible calculation
+structures), N049 (uncited calculated operand), N070 (age comparisons omit the
+limit source), and N071 (a nonliteral source quote). The repaired prompt
+addresses calculation formatting on future calls. The replay measures validation,
+not live answer quality; e.g. P127's newly accepted review gives the wrong
+reason for withholding the scan node. Keep the historical 29-question scores
+and compare a fresh run with the same question IDs before deciding on review.
+The offline artifact is `outputs/evaluation/evaluation-20261217T224521363988Z/reference_validation_v2_replay.json`.
+All 497 unit tests and 108 PostgreSQL integration tests passed. No hosted
+model calls were made. The existing `scripts/run_router_v9_failures.sh --call-api`
+launcher uses the repaired validation for an owner-authorized live recheck.
+
 ## Router v9 targeted failure evaluation — 2026-12-18
 
 The owner completed the 29-question diagnostic run, not the full 200-question
@@ -58,6 +141,19 @@ were acquired: both structured responses used JSON key-value fragments instead
 of field values for the scanned table references. N070 retained a controller
 answer with incorrect age arithmetic. The remaining failures were P58, P69,
 P84, P115, N023 and N058, which omitted rubric details.
+
+An offline replay of all 17 rejected reviews reproduced the exact validation
+results. Thirteen had tool reference representation problems: nine included
+quotes that match decoded tool text but fail against its escaped JSON
+serialization, and eight used complete JSON key-value fragments where a JSON
+pointer requires a field value (four reviews had both problems). The four
+remaining reviews had two calculation-contract failures (both N004), one
+wrong source label (P09), and one nonmatching quote (P83). N071 also had a
+nonmatching quote alongside tool formatting failures. Exact rejected references,
+resolved field values and calculation errors are saved in
+`review_validation_failures.json` in the run directory. This diagnostic isolates
+serialization and output-contract failures from answer correctness; no model
+requests or runtime changes were needed.
 
 The run and editorial grades are in
 `outputs/evaluation/evaluation-20261217T224521363988Z/` (`comparison.json`,

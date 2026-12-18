@@ -19,11 +19,13 @@ v1 runs below used a sufficiency call. Three additional proposals are optional.
 4. One Luna Responses API function-selection request receives the question,
    accepted documents and candidate contracts. It may choose zero to three calls.
 5. Python checks each selection against the retrieved candidates and its argument
-   contract. It enforces distinct names/call IDs, the three-call limit, required
-   string arguments, and tool-specific formats and enums. Values may be normalized
-   by the model without appearing verbatim in the question or the documents.
+   contract. It enforces unique call IDs and function/argument pairs, the
+   three-call limit, required string arguments, and tool-specific formats and
+   enums. Values may be normalized by the model without appearing verbatim in
+   the question or the documents.
    The application binds the database state.
-6. Execute valid calls in order, at most once per tool. Rejected calls are logged.
+6. Execute valid calls in order. The same tool can run with different arguments
+   within the three-call limit. Rejected calls are logged.
    Each execution uses a separate transaction or savepoint so a SQL failure
    leaves the remaining calls usable.
 7. Assemble accepted documents and successful tool results. An incomplete or
@@ -54,7 +56,7 @@ result cannot be selected in this one-pass workflow. Agentic remains separate.
 | Discovery with completed-tool exclusions | [tool_retrieval.py](../src/rag_workflow_lab/tool_retrieval.py), [store.py](../src/rag_workflow_lab/store.py) |
 | Mixed-source labeling and Responses calls | [llm.py](../src/rag_workflow_lab/llm.py) |
 | Document gate | [evidence.py](../src/rag_workflow_lab/evidence.py) |
-| Prompts | `tool_selection_v4`, `answer_tools_v1` for replica-only, `answer_tools_v2` with a schema state, `answer_tools_v3` with an index state, `answer_tools_v4` with a plan state, `answer_tools_v5` with a backup state, `answer_tools_v6` with a statistics state |
+| Prompts | `tool_selection_v5`, `answer_tools_v1` for replica-only, `answer_tools_v2` with a schema state, `answer_tools_v3` with an index state, `answer_tools_v4` with a plan state, `answer_tools_v5` with a backup state, `answer_tools_v6` with a statistics state |
 
 Pass `tool_index_id` and at least one of `replica_state_id`, `schema_state_id`,
 `table_index_state_id`, `plan_state_id`, `backup_state_id` or `statistics_state_id`

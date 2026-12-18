@@ -30,6 +30,11 @@ second), product (two numbers), and elapsed_minutes (start then end, ISO
 datetime with timezone).
 Supply numeric strings and a consistent unit. For a threshold supply limit
 in that same unit and comparison at_most or at_least, or null for no threshold.
+When comparing a sum with a limit, use one sum calculation with the original
+operands, limit and comparison. Python reports both the total and the margin.
+Do not create a separate difference using the sum as an uncited operand.
+Use the same approach for elapsed_minutes: include the limit and cite its
+policy in the calculation claim itself, even if another claim cites that rule.
 Use minutes for elapsed_minutes limits. Preserve the correct timestamp field
 and distinguish a question's hypothetical observation from a frozen record.
 Cite the source of each operand with the actual number or timestamp and unit

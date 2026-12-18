@@ -180,6 +180,13 @@ one live state-b execution is verified below; broader state/model comparisons re
 This verifies execution, not answer quality. Current v1.8 and document policies
 are unchanged.
 
+**Tool validation update, 2026-12-18:** Separate the limit of three unique
+Enhanced candidates from the limit of three independent calls. Multiple
+arguments to a single candidate are valid; identical function/argument pairs
+are duplicate calls. Agentic plan-parameter dates can ground subsequent backup
+lookups. Preserve the previous run records and report the new selector prompt
+and argument-evidence versions with new live results.
+
 **Tool-selection decision, 2026-11-29:** the owner approved hybrid retrieval
 over tool cards with at most **three distinct enabled tool candidates**, followed
 by one Luna selection/argument pass and Python execution. Document context stays

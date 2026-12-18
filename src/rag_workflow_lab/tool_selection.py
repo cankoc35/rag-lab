@@ -13,7 +13,7 @@ from rag_workflow_lab.tools.table_schema import is_table_name
 from rag_workflow_lab.tracing import finish_span, generate_with_trace, start_span
 
 
-PROMPT_VERSION = "tool_selection_v4"
+PROMPT_VERSION = "tool_selection_v5"
 # Keep the two row-estimate descriptions consistent with native Agentic tool calling.
 ROW_ESTIMATE_TOOLS = {"explain_query", "get_table_statistics"}
 
@@ -74,22 +74,25 @@ def select_tools(client, generator, question: str, documents: list[dict], candid
 def validate_calls(raw_calls: list[dict], candidates: list[dict]) -> tuple[list[dict], list[dict]]:
     """Keep valid calls and describe rejected calls by their index in the selector output."""
     available = {item["tool_name"]: item for item in candidates}
-    calls, rejected, names, ids = [], [], set(), set()
+    calls, rejected, signatures, ids = [], [], set(), set()
     for index, call in enumerate(raw_calls):
         try:
             name, call_id = call["name"], call["call_id"]
-            if name not in available or name == "search_documents" or name in names:
-                raise ValueError("Selected tools must be distinct eligible candidates.")
+            if name not in available or name == "search_documents":
+                raise ValueError("Selected tools must be eligible candidates.")
             if not isinstance(call_id, str) or not call_id.strip() or call_id in ids:
                 raise ValueError("Tool call IDs must be nonempty and unique.")
             if len(calls) == TOOL_LIMIT:
                 raise ValueError("Too many selected tool calls.")
             arguments = validate_tool_arguments(name, call["arguments"], available[name]["input_schema"], None)
+            signature = (name, tuple(sorted(arguments.items())))
+            if signature in signatures:
+                raise ValueError("Duplicate tool call with identical arguments.")
         except (ValueError, KeyError, TypeError) as exc:
             rejected.append({"index": index, "error": str(exc)})
             continue
         calls.append({"call_id": call_id, "name": name, "arguments": arguments})
-        names.add(name)
+        signatures.add(signature)
         ids.add(call_id)
     return calls, rejected
 

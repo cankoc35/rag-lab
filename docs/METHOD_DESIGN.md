@@ -97,6 +97,12 @@ Enhanced workflow with no observation-driven replanning. Tool storage and
 the selector/execution integration is now implemented as described below.
 Parallel independent calls remain a proposal; dependent planning is not implemented.
 
+**Tool argument repair, 2026-12-18:** Enhanced's one-pass selector permits up
+to three independent calls, including the same function for different known
+arguments. Agentic can use ISO dates from a successful recorded plan's
+parameters for a later backup lookup. The observation-driven tool loop still
+belongs to Agentic. [Verification](STATUS.md#standalone-tool-validation-repairs--2026-12-18).
+
 **Current runtime, 2026-12-03:** the owner removed the separate sufficiency
 call. Enhanced runs the 0.95 document gate and sends assembled sources directly
 to the answer model in `enhanced_tools_v2`. An empty source list returns a fixed

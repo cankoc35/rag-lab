@@ -92,6 +92,44 @@ class ReviewedEvidenceTests(unittest.TestCase):
         self.assertEqual(result["evidence_status"], "sufficient")
         self.assertIsNone(result["missing_evidence_type"])
 
+    def test_tool_field_accepts_matching_property_and_rejects_wrong_value_or_key(self):
+        path = "/result/indexes/0/valid"
+        for quote, expected in [('"valid": false', True), ('"valid": true', False),
+                                ('"unique": false', False), ('"valid": 0', False)]:
+            with self.subTest(quote=quote):
+                result = evidence.check_answer(response(claim("The index is invalid.", [
+                    reference("S2", quote, path),
+                ])), self.prompt)
+                self.assertEqual(result["evidence_status"] == "sufficient", expected)
+        # A literal value can itself resemble a JSON property.
+        tool = {"label": "S3", "kind": "tool", "text": json.dumps({"result": {"label": '"label": "value"'}})}
+        self.assertTrue(evidence.verify_reference(reference("S3", '"label": "value"', "/result/label"),
+                                                  self.question, {"S3": tool}))
+
+    def test_document_search_tool_quotes_match_decoded_chunks(self):
+        tool = {"label": "S1", "kind": "tool", "tool_name": "search_documents", "text": json.dumps({
+            "result": [{"text": "Time spent executing BEFORE triggers\nis included in Execution Time."},
+                       {"text": "Planning time is excluded."}],
+        })}
+        prompt = json.dumps({"question": "What is included in Execution Time?", "sources": [tool]})
+        good = response(claim("BEFORE triggers are included.", [
+            reference("S1", "time spent executing BEFORE triggers is included in Execution Time."),
+        ]))
+        self.assertEqual(evidence.check_answer(good, prompt)["evidence_status"], "sufficient")
+        bad = response(claim("A combined quote.", [
+            reference("S1", "Execution Time. Planning time is excluded."),
+        ]))
+        self.assertEqual(evidence.check_answer(bad, prompt)["evidence_status"], evidence.REPAIR_REQUIRED)
+
+    def test_wrong_text_source_is_corrected_only_for_unique_match(self):
+        candidate = response(claim("The RTO is 120 minutes.", [reference("S2", "120 minutes")]))
+        verified = evidence.check_answer(candidate, self.prompt)
+        self.assertEqual(verified["answer"], "The RTO is 120 minutes. [S1]")
+        self.assertEqual(verified["requirements"][0]["references"][0]["source_label"], "S1")
+        ambiguous = json.dumps({"question": self.question, "sources": [*self.sources,
+                                                                       {"label": "S3", "text": "120 minutes."}]})
+        self.assertEqual(evidence.check_answer(candidate, ambiguous)["evidence_status"], evidence.REPAIR_REQUIRED)
+
     def test_elapsed_time_uses_completion_and_converts_hours_to_minutes(self):
         prompt = json.dumps({"question": "Maintenance starts at 2026-12-06 02:00 UTC.", "sources": [
             {"label": "S1", "text": "The limit is 24 hours."},

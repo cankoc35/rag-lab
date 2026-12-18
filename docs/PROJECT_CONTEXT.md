@@ -15,6 +15,12 @@ This is not the MOTIF-RAG evaluation library.
 
 **Owner decisions:**
 
+- **2026-12-18, standalone tool validation:** Permit the same eligible Enhanced
+  function to run for different arguments within the existing three-call,
+  single-selection limit. Reject identical calls. Agentic can use ISO dates
+  grounded in previous frozen query-plan parameters. Both repairs apply to
+  routed and standalone workflows. [Verification](STATUS.md#standalone-tool-validation-repairs--2026-12-18).
+
 - **2026-12-18, reviewed Router candidate:** Repair the identified evidence,
   fallback, answer-completeness, calculation and dependent-tool failures.
   V9 uses the v8 routing choices with revised answer and fallback behavior.

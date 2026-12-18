@@ -1,6 +1,7 @@
 """Python orchestration for Agentic RAG."""
 
 from dataclasses import asdict
+from datetime import datetime
 from importlib.resources import files
 import json
 import re
@@ -26,6 +27,7 @@ CONTROLLER_PROMPT_VERSION = "agentic_controller_v4"
 REVIEWED_CONTROLLER_VERSION = "agentic_controller_v5"
 MAX_MODEL_CALLS = 5
 MAX_TOOLS_PER_TURN = 3
+TOOL_EVIDENCE_VERSION = "agentic_tool_evidence_v2"
 
 
 def answer_question(client, generator: GeneratorSettings, question: str, registry: dict, *,
@@ -168,6 +170,7 @@ def answer_with_trace(writer, trace_id, client, generator: GeneratorSettings, qu
         "max_tools_per_turn": MAX_TOOLS_PER_TURN,
         "max_model_request_attempts": MAX_MODEL_REQUEST_ATTEMPTS,
         "tool_failure_policy": "return_error_to_controller",
+        "tool_evidence_version": TOOL_EVIDENCE_VERSION,
         "tools": {name: {"version": entry["version"], "provenance": entry["provenance"]}
                   for name, entry in registry.items()},
     })
@@ -311,7 +314,17 @@ def _observation_evidence(observation: dict) -> list[str]:
     if name == "search_documents":
         return [evidence_text(chunk) for chunk in result]
     if name == "explain_query" and result["status"] == "available":
-        return [table for plan in result["plan"] for table in _plan_tables(plan["Plan"])]
+        evidence = [table for plan in result["plan"] for table in _plan_tables(plan["Plan"])]
+        for value in result.get("parameters", {}).values():
+            if not isinstance(value, str):
+                continue
+            try:
+                date = datetime.fromisoformat(value).date().isoformat()
+            except ValueError:
+                continue
+            if value.startswith(date):
+                evidence.append(date)
+        return evidence
     if name == "inspect_table_schema" and result["status"] == "available":
         targets = []
         for constraint in result.get("constraints", ()):
