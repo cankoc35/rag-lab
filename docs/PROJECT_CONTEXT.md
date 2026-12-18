@@ -15,6 +15,13 @@ This is not the MOTIF-RAG evaluation library.
 
 **Owner decisions:**
 
+- **2026-12-18, Router V10 candidate:** Let the answer model report whether
+  its evidence is sufficient. Keep technical completion, response-schema
+  and citation-label checks; repair only invalid outputs. A valid
+  insufficient-evidence response from Simple triggers one direct Agentic
+  fallback. Use the existing V9 routing and tool behavior, and compare the
+  conditional review policy on the same 40 questions.
+
 - **2026-12-18, standalone tool validation:** Permit the same eligible Enhanced
   function to run for different arguments within the existing three-call,
   single-selection limit. Reject identical calls. Agentic can use ISO dates

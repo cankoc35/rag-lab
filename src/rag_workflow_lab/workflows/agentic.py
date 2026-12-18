@@ -14,7 +14,7 @@ from rag_workflow_lab.tracing import (
     MAX_MODEL_REQUEST_ATTEMPTS, finish_span, finish_trace, generate_with_trace, start_span, update_trace_configuration,
 )
 from rag_workflow_lab.validation import validate_citations
-from rag_workflow_lab.workflows import answer_evidence_v3
+from rag_workflow_lab.workflows import answer_evidence, answer_evidence_v3, answer_status
 
 
 ACTION_INSTRUCTIONS = (
@@ -31,12 +31,15 @@ TOOL_EVIDENCE_VERSION = "agentic_tool_evidence_v2"
 
 
 def answer_question(client, generator: GeneratorSettings, question: str, registry: dict, *,
-                    writer=None, trace_id=None, reader=None, reviewed=False, initial_context=None) -> dict:
+                    writer=None, trace_id=None, reader=None, reviewed=False, status_mode=False, initial_context=None) -> dict:
     """Run bounded tool selection and return the cited answer with the tool results."""
     tools = [entry["definition"] for entry in registry.values()]
-    controller_version = REVIEWED_CONTROLLER_VERSION if reviewed else CONTROLLER_PROMPT_VERSION
+    preserve_evidence = reviewed or status_mode
+    controller_version = REVIEWED_CONTROLLER_VERSION if preserve_evidence else CONTROLLER_PROMPT_VERSION
     prompt_file = files("rag_workflow_lab").joinpath(f"prompts/{controller_version}.md")
     instructions = prompt_file.read_text(encoding="utf-8")
+    if status_mode:
+        instructions = answer_evidence.add_instructions(instructions, answer_status.VERSION)
     history = [{"role": "user", "content": question}]
     evidence = [question]
     decisions, tool_results, sources = [], [], []
@@ -65,7 +68,7 @@ def answer_question(client, generator: GeneratorSettings, question: str, registr
         pending = []
         for call in calls:
             previous = next((result for result in tool_results if result["tool_name"] == call["name"]
-                             and result["arguments"] == call["arguments"]), None) if reviewed else None
+                             and result["arguments"] == call["arguments"]), None) if preserve_evidence else None
             if previous is None:
                 pending.append(call)
                 continue
@@ -94,13 +97,14 @@ def answer_question(client, generator: GeneratorSettings, question: str, registr
         response = generate_with_trace(
             writer, trace_id, f"agentic_turn_{turn}", client, generator,
             instructions=instructions, prompt=list(history), tools=tools,
+            text_format=answer_status.FORMAT if status_mode else None,
             max_attempts=min(MAX_MODEL_REQUEST_ATTEMPTS, requests_left - 1),
         )
         requests_left -= response["request_attempts"]
         if response["status"] != "completed" or not response["tool_calls"]:
-            if reviewed and sources:
+            if (reviewed and sources) or status_mode:
                 answer = generate_final_answer(client, generator, question, tool_results, writer=writer,
-                                               trace_id=trace_id, chunks=chunks, reviewed=True,
+                                               trace_id=trace_id, chunks=chunks, reviewed=reviewed, status_mode=status_mode,
                                                candidate=response, prior_answer=prior_answer)
             else:
                 answer = _answer_result(response, sources, controller_version)
@@ -125,7 +129,7 @@ def answer_question(client, generator: GeneratorSettings, question: str, registr
         outputs = {}
         results = execute_calls(decision["validated_calls"], outputs)
         remaining = MAX_TOOLS_PER_TURN - len(decision["validated_calls"])
-        if reviewed and results and rejected and remaining:
+        if preserve_evidence and results and rejected and remaining:
             # A model-proposed dependent call can become grounded after a successful lookup.
             retry = {**response, "tool_calls": [call for call in response["tool_calls"] if call["call_id"] in rejected]}
             recovered = _validate_action(retry, tools, "\n".join(evidence), rejected={})["validated_calls"][:remaining]
@@ -144,7 +148,7 @@ def answer_question(client, generator: GeneratorSettings, question: str, registr
             tool_output = outputs.get(call_id)
             if tool_output is None:
                 tool_output = {"status": "error", "message": rejected.get(call_id, "Tool execution failed.")}
-                if reviewed:
+                if preserve_evidence:
                     tool_output.update(tool_name=call["name"],
                                        guidance="Retry after obtaining the missing identifier from evidence if this lookup is still needed.")
             history.append({
@@ -154,17 +158,17 @@ def answer_question(client, generator: GeneratorSettings, question: str, registr
     else:
         answer = generate_final_answer(client, generator, question, tool_results, writer=writer,
                                        trace_id=trace_id, max_attempts=requests_left, chunks=chunks, reviewed=reviewed,
-                                       prior_answer=prior_answer)
+                                       status_mode=status_mode, prior_answer=prior_answer)
 
     return {**answer, "tool_decisions": decisions, "tool_results": tool_results}
 
 
 def answer_with_trace(writer, trace_id, client, generator: GeneratorSettings, question: str, registry: dict,
-                      *, reader=None, reviewed=False, initial_context=None) -> dict:
+                      *, reader=None, reviewed=False, status_mode=False, initial_context=None) -> dict:
     """Run Agentic on an open trace and finish it with the answer outcome."""
     update_trace_configuration(writer, trace_id, {
         "generator": asdict(generator),
-        "controller_prompt_version": REVIEWED_CONTROLLER_VERSION if reviewed else CONTROLLER_PROMPT_VERSION,
+        "controller_prompt_version": REVIEWED_CONTROLLER_VERSION if reviewed or status_mode else CONTROLLER_PROMPT_VERSION,
         "answer_prompt_version": ANSWER_PROMPT_VERSION,
         "max_model_calls": MAX_MODEL_CALLS,
         "max_tools_per_turn": MAX_TOOLS_PER_TURN,
@@ -178,8 +182,13 @@ def answer_with_trace(writer, trace_id, client, generator: GeneratorSettings, qu
         update_trace_configuration(writer, trace_id, {"answer_evidence_version": answer_evidence_v3.VERSION,
                                                        "answer_review_version": answer_evidence_v3.REVIEW_VERSION,
                                                        "max_review_requests": 1})
+    if status_mode:
+        update_trace_configuration(writer, trace_id, {"answer_evidence_version": answer_status.VERSION,
+                                                       "answer_review_version": answer_status.REVIEW_VERSION,
+                                                       "answer_review_policy": "technical_validation_only",
+                                                       "max_review_requests": 1})
     result = answer_question(client, generator, question, registry, writer=writer, trace_id=trace_id, reader=reader,
-                             reviewed=reviewed, initial_context=initial_context)
+                             reviewed=reviewed, status_mode=status_mode, initial_context=initial_context)
     if result.get("review_status"):
         update_trace_configuration(writer, trace_id, {"answer_review_status": result["review_status"]})
     error = None if result["ok"] else {
@@ -263,15 +272,20 @@ def run_next_action(client, generator: GeneratorSettings, question: str, first_a
 
 def generate_final_answer(client, generator: GeneratorSettings, question: str, tool_results: list[dict], *,
                           writer=None, trace_id=None, max_attempts=MAX_MODEL_REQUEST_ATTEMPTS,
-                          chunks=(), reviewed=False, candidate=None, prior_answer=None) -> dict:
+                          chunks=(), reviewed=False, status_mode=False, candidate=None, prior_answer=None) -> dict:
     """Generate a final answer from executed tools and validate its citation labels."""
     prompt, sources = build_mixed_answer_input(question, chunks, tool_results)
     response = None
-    if sources:
+    if sources or (status_mode and candidate is not None):
         instructions = files("rag_workflow_lab").joinpath(f"prompts/{ANSWER_PROMPT_VERSION}.md").read_text(encoding="utf-8")
-        if reviewed:
+        if reviewed or status_mode:
             if prior_answer is not None:
                 prompt = json.dumps({**json.loads(prompt), "prior_answer": prior_answer}, ensure_ascii=False)
+        if status_mode:
+            response = answer_status.generate_answer(client, generator, prompt=prompt, instructions=instructions,
+                                                     sources=sources, writer=writer, trace_id=trace_id,
+                                                     candidate=candidate, max_attempts=max_attempts)
+        elif reviewed:
             response = answer_evidence_v3.generate_reviewed_answer(
                 client, generator, prompt=prompt, instructions=instructions, writer=writer, trace_id=trace_id,
                 candidate=candidate["answer"] if candidate is not None else None, max_attempts=max_attempts,
@@ -288,11 +302,14 @@ def generate_final_answer(client, generator: GeneratorSettings, question: str, t
 
 def _answer_result(response: dict | None, sources: list[dict], prompt_version: str) -> dict:
     generation = None if response is None else {"prompt_version": prompt_version, "response": response}
-    if response is None or (not sources and response["status"] == "completed"):
+    if response is None or (not sources and response["status"] == "completed" and "model_answer_status" not in response):
         return {"ok": True, "outcome": "abstained", "sources": sources, "generation": generation,
                 "citation_validation": None, "answer": "The supplied evidence is insufficient to answer this question."}
     completed = response["status"] == "completed" and bool(response["answer"].strip())
-    validation = validate_citations(response["answer"], sources) if completed else None
+    validation = None
+    if completed:
+        validation = (response["citation_validation"] if "model_answer_status" in response
+                      else validate_citations(response["answer"], sources))
     ok = (validation is not None and validation["valid"]
           and response.get("evidence_status") != answer_evidence_v3.REPAIR_REQUIRED)
     outcome = ("abstained" if response.get("supported_abstention") or

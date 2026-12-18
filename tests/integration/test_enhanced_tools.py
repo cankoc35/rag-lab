@@ -397,6 +397,79 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         attempt = read_attempt(self.writer, "v9", "routed", "hypothetical", 0)
         self.assertEqual([call["name"] for call in attempt["model_calls"]], ["router_decision", "answer", "answer_review"])
 
+    def test_status_router_accepts_simple_answer_without_review(self):
+        payload = json.dumps({"answer": "The limit is 5 seconds. [S1]", "status": "answered"})
+        self.client.responses.create.side_effect = [response('{"workflow":"simple"}'), response(payload)]
+        with patch("rag_workflow_lab.tracing.retrieve", return_value=self.documents[:1]):
+            result = answer_routed(self.reader, self.writer, self.embedder, self.client, self.generator,
+                                   "fixture-documents", "What is the lag limit?", run_id="v10", question_id="limit",
+                                   prompt_version="router_v8", evidence_prompt_version="answer_status_v1",
+                                   agentic_registry={})
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["answer"], "The limit is 5 seconds. [S1]")
+        attempt = read_attempt(self.writer, "v10", "routed", "limit", 0)
+        self.assertEqual([call["name"] for call in attempt["model_calls"]], ["router_decision", "answer"])
+
+    def test_status_router_repairs_invalid_citation_once(self):
+        wrong = json.dumps({"answer": "The limit is 5 seconds. [S9]", "status": "answered"})
+        good = json.dumps({"answer": "The limit is 5 seconds. [S1]", "status": "answered"})
+        self.client.responses.create.side_effect = [response('{"workflow":"simple"}'), response(wrong), response(good)]
+        with patch("rag_workflow_lab.tracing.retrieve", return_value=self.documents[:1]):
+            result = answer_routed(self.reader, self.writer, self.embedder, self.client, self.generator,
+                                   "fixture-documents", "What is the lag limit?", run_id="v10", question_id="repair",
+                                   prompt_version="router_v8", evidence_prompt_version="answer_status_v1",
+                                   agentic_registry={})
+        self.assertEqual(result["answer"], "The limit is 5 seconds. [S1]")
+        self.assertEqual(result["routing"]["final_workflow"], "simple")
+        attempt = read_attempt(self.writer, "v10", "routed", "repair", 0)
+        self.assertEqual([call["name"] for call in attempt["model_calls"]],
+                         ["router_decision", "answer", "answer_review"])
+
+    def test_status_router_fallback_uses_model_status_and_preserves_evidence(self):
+        question = "What is the lag limit and observed lag for atlas-replica-01?"
+        first = json.dumps({"answer": "The limit is 5 seconds. [S1] The observation is missing.",
+                            "status": "insufficient_evidence"})
+        final = json.dumps({"answer": "The limit is 5 seconds [S1] and observed lag is 12 seconds [S2].",
+                            "status": "answered"})
+        self.client.responses.create.side_effect = [response('{"workflow":"simple"}'), response(first),
+                                                   response(calls=[self.call]), response(final)]
+        with patch("scripts.run_agentic_rag.get_embedding_index"):
+            registry = atlas_tools(self.reader, self.embedder.settings)
+        with patch("rag_workflow_lab.tracing.retrieve", return_value=self.documents[:1]):
+            result = answer_routed(self.reader, self.writer, self.embedder, self.client, self.generator,
+                                   "fixture-documents", question, run_id="v10", question_id="fallback",
+                                   prompt_version="router_v8", evidence_prompt_version="answer_status_v1",
+                                   agentic_registry=registry)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["routing"]["final_workflow"], "agentic")
+        self.assertIn("12 seconds [S2]", result["answer"])
+        attempt = read_attempt(self.writer, "v10", "routed", "fallback", 0)
+        self.assertEqual([call["name"] for call in attempt["model_calls"]],
+                         ["router_decision", "answer", "agentic_turn_1", "agentic_turn_2"])
+        request = self.client.responses.create.call_args_list[2].kwargs
+        self.assertEqual(request["text"]["format"]["name"], "answer_with_status")
+        self.assertIn("tools", request)
+        self.assertEqual(json.loads(request["input"][0]["content"])["sources"][0]["label"], "S1")
+
+    def test_status_router_finishes_agentic_abstention_without_second_fallback(self):
+        final = json.dumps({"answer": "The requested detail is unavailable. [S1]",
+                            "status": "insufficient_evidence"})
+        self.client.responses.create.side_effect = [response('{"workflow":"agentic"}'),
+                                                   response(calls=[self.call]), response(final)]
+        with patch("scripts.run_agentic_rag.get_embedding_index"):
+            registry = atlas_tools(self.reader, self.embedder.settings)
+        with patch("rag_workflow_lab.tracing.retrieve", return_value=[]):
+            result = answer_routed(self.reader, self.writer, self.embedder, self.client, self.generator,
+                                   "fixture-documents", "What detail is recorded for atlas-replica-01?",
+                                   run_id="v10", question_id="abstain", prompt_version="router_v8",
+                                   evidence_prompt_version="answer_status_v1", agentic_registry=registry)
+        self.assertEqual(result["outcome"], "abstained")
+        self.assertEqual(result["routing"]["final_workflow"], "agentic")
+        self.assertEqual(result["answer"], "The requested detail is unavailable. [S1]")
+        attempt = read_attempt(self.writer, "v10", "routed", "abstain", 0)
+        self.assertEqual([call["name"] for call in attempt["model_calls"]],
+                         ["router_decision", "agentic_turn_1", "agentic_turn_2"])
+
     def test_reviewed_fallback_preserves_chunks_and_adds_actual_tool_result(self):
         question = "What is the policy limit and the observed lag for atlas-replica-01?"
         limit = {"claim": "The reporting lag limit is 5 seconds.", "status": "supported", "references": [

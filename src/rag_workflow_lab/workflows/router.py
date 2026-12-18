@@ -10,7 +10,7 @@ from rag_workflow_lab.llm import generate_text
 from rag_workflow_lab.tracing import (
     finish_trace, generate_with_trace, retrieve_with_trace, start_trace, update_trace_configuration,
 )
-from rag_workflow_lab.workflows import agentic, answer_evidence, answer_evidence_v3, enhanced, simple
+from rag_workflow_lab.workflows import agentic, answer_evidence, answer_evidence_v3, answer_status, enhanced, simple
 
 
 PROMPT_VERSION = "router_v5"
@@ -93,6 +93,10 @@ def answer_question(connection, writer, embedder, client, generator: GeneratorSe
             fixed_workflow == "enhanced" or simple_document_fallback != "agentic"):
         raise ValueError("Router v8 supports only Simple and Agentic.")
     reviewed = evidence_prompt_version == answer_evidence_v3.VERSION
+    status_mode = evidence_prompt_version == answer_status.VERSION
+    preserve_evidence = reviewed or status_mode
+    if status_mode and prompt_version != EVIDENCE_AWARE_TWO_ROUTE_VERSION:
+        raise ValueError("The conditional review policy requires Simple-or-Agentic routing.")
     if reviewed and simple_document_fallback != "agentic":
         raise ValueError("Reviewed routing preserves evidence for direct Agentic fallback.")
 
@@ -135,6 +139,11 @@ def answer_question(connection, writer, embedder, client, generator: GeneratorSe
                        reference_validation_version=answer_evidence_v3.VALIDATION_VERSION,
                        answer_output_token_limit=max(generator.max_output_tokens, answer_evidence_v3.MAX_OUTPUT_TOKENS),
                        preserve_fallback_evidence=True)
+    if status_mode:
+        routing.update(answer_review_version=answer_status.REVIEW_VERSION,
+                       answer_review_policy="technical_validation_only",
+                       answer_output_token_limit=max(generator.max_output_tokens, answer_status.MAX_OUTPUT_TOKENS),
+                       preserve_fallback_evidence=True)
 
     def run_workflow(workflow, *, finalize_trace, prior=None):
         options = ({"evidence_prompt_version": evidence_prompt_version, "finalize_trace": finalize_trace}
@@ -151,8 +160,8 @@ def answer_question(connection, writer, embedder, client, generator: GeneratorSe
         if agentic_registry is None:
             raise ValueError("The routed Agentic workflow requires a tool registry.")
         agentic_options = {}
-        if reviewed:
-            agentic_options["reviewed"] = True
+        if preserve_evidence:
+            agentic_options.update(reviewed=reviewed, status_mode=status_mode)
             if prior is not None:
                 agentic_options["initial_context"] = {
                     "chunks": prior.get("context", []), "tool_results": prior.get("tool_results", []),
@@ -168,7 +177,7 @@ def answer_question(connection, writer, embedder, client, generator: GeneratorSe
         result = run_workflow(selected, finalize_trace=not defer)
         if defer:
             needs_more = result["ok"] and result.get("evidence_status") == answer_evidence.INSUFFICIENT
-            needs_repair = reviewed and (not result["ok"] or
+            needs_repair = preserve_evidence and (not result["ok"] or
                                          result.get("evidence_status") == answer_evidence_v3.REPAIR_REQUIRED)
             if needs_more or needs_repair:
                 missing_type = result.get("missing_evidence_type") or "unknown"
@@ -179,7 +188,7 @@ def answer_question(connection, writer, embedder, client, generator: GeneratorSe
                                missing_evidence_type=missing_type)
                 if available:
                     routing["final_workflow"] = fallback
-                    if reviewed:
+                    if preserve_evidence:
                         routing["fallback_evidence"] = {
                             "chunk_ids": [chunk["chunk_id"] for chunk in result.get("context", [])],
                             "tool_call_ids": [tool["call_id"] for tool in result.get("tool_results", [])],

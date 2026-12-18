@@ -25,6 +25,14 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
+- **Router V10 conditional answer status:** `answer_status.py` uses the new
+  answer/status schema, technical checks, and one repair only for an invalid
+  output. Valid Simple insufficiency goes straight to Agentic with the existing
+  evidence; the Agentic controller returns the final status in its last turn.
+  All 503 unit and 113 DB integration tests pass. Run only V10 on the same 40
+  questions with `scripts/run_evaluation_40.sh --call-api --v10-only` when the
+  owner starts the live test. [Status](STATUS.md#router-v10-conditional-answer-status--2026-12-18).
+
 - **40-question matched diagnostic:** `scripts/run_evaluation_40.sh --call-api`
   selects the original 29 cases plus 11 regression and control questions
   and runs all 160 attempts (Simple, Enhanced, Agentic, repaired V9).

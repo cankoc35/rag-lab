@@ -180,6 +180,13 @@ one live state-b execution is verified below; broader state/model comparisons re
 This verifies execution, not answer quality. Current v1.8 and document policies
 are unchanged.
 
+**Router V10 comparison, 2026-12-18:** Compare conditional answer repair with
+the completed V9 and standalone 40-question runs. Reuse the exact question
+IDs and frozen resources. Count total model and repair requests, fallback
+frequency, answer completeness, semantic abstention, latency and API cost.
+Use the unchanged question requirements for grading. Test false sufficiency
+and technical-error rejection separately. The 40 cases are development cases.
+
 **Tool validation update, 2026-12-18:** Separate the limit of three unique
 Enhanced candidates from the limit of three independent calls. Multiple
 arguments to a single candidate are valid; identical function/argument pairs

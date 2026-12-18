@@ -33,7 +33,9 @@ An experimental evidence-aware Router also considers five document previews
 before making its workflow choice. If it selects Simple, the initial search
 results are reused for the answer. A two-route variant selects between Simple
 and Agentic. A reviewed-answer variant validates source references and
-calculations, and preserves evidence during Agentic fallback.
+calculations, and preserves evidence during Agentic fallback. A conditional
+review candidate uses the model's evidence status and repairs only invalid
+answer outputs.
 
 ### Simple RAG
 

@@ -7,6 +7,11 @@ The owner rejected MLflow on 2026-11-16. Project-owned PostgreSQL tracing is
 the new direction. Its [code and migration](TRACING_PLAN.md) were subsequently
 applied on the owner's instruction and verified with one real P04 query.
 
+**Router V10 candidate, 2026-12-18:** Use the model's evidence-sufficiency
+status with technical output and citation validation, and a single conditional
+repair. Compare the same 40 questions with the saved V9 and standalone results
+before choosing the runtime policy.
+
 **Tool validation repair, 2026-12-18:** Enhanced supports up to three
 independent calls, including repeated functions with different arguments.
 Agentic can use dates from returned plan parameters in dependent lookups.

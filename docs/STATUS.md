@@ -13,6 +13,38 @@ checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
 
+## Router V10 conditional answer status — 2026-12-18
+
+The owner approved a simpler answer policy. V10 uses the existing evidence-aware
+`router_v8` two-route prompt, full Simple chunks and evidence-preserving Agentic
+fallback. Its `answer_status_v1` schema contains the user-facing answer and a
+model status (`answered` or `insufficient_evidence`). The model assesses whether
+its sources are sufficient. Python checks completion, the JSON contract and
+citation-label membership. It uses the model's status to accept the answer or
+escalate insufficient evidence from Simple to Agentic once. Agentic returns its
+answer or abstention after its existing bounded tool loop. An exact source quote
+or calculation schema is no longer required in V10. A valid status and citation
+label do not establish semantic correctness.
+
+`answer_status_repair_v1` allows one additional model request per workflow
+attempt only after a technical output failure. A valid status response skips
+review even if it reports insufficient evidence. The Agentic controller can
+return its status object in the same model turn that finishes the tool loop;
+its evidence-preserving controller, tool reuse, argument validation and five
+model-request budget remain in place. The trace records the original output,
+technical validation result, optional repair and routing decision. Earlier
+Router policies and the runtime default remain available.
+
+All 503 unit tests and 113 PostgreSQL integration tests passed, including
+successful Simple without review, a citation repair, direct Agentic abstention,
+status-driven fallback that preserves document evidence, and a demonstration
+that a semantically wrong but technically valid answer can pass validation.
+The launcher was verified offline against the exact 40 IDs in the completed
+four-arm run. No hosted model call was sent. Run
+`scripts/run_evaluation_40.sh --call-api --v10-only` to compare the new Router
+with the saved V9 and standalone results. The live answer quality, API
+compatibility and cost remain to be measured.
+
 ## Four-workflow 40-question results — 2026-12-18
 
 The owner completed all 160 attempts. All records matched their PostgreSQL

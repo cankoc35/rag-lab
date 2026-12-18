@@ -10,7 +10,7 @@ from rag_workflow_lab.tracing import (
     validate_citations_with_trace,
 )
 from rag_workflow_lab.validation import CITATION_VERSION
-from rag_workflow_lab.workflows import answer_evidence, answer_evidence_v3
+from rag_workflow_lab.workflows import answer_evidence, answer_evidence_v3, answer_status
 
 
 PROMPT_VERSION = "answer_v1"
@@ -24,10 +24,11 @@ def answer_question(connection, writer, embedder, client, generator, index_id: s
         raise ValueError("Tracing requires a separate autocommit writer connection.")
     instructions = files("rag_workflow_lab").joinpath(f"prompts/{PROMPT_VERSION}.md").read_text(encoding="utf-8")
     reviewed = evidence_prompt_version == answer_evidence_v3.VERSION
-    if evidence_prompt_version and not reviewed:
+    status_mode = evidence_prompt_version == answer_status.VERSION
+    if evidence_prompt_version and not (reviewed or status_mode):
         instructions = answer_evidence.add_instructions(instructions, evidence_prompt_version)
     traced_instructions = (answer_evidence.add_instructions(instructions, evidence_prompt_version)
-                           if reviewed else instructions)
+                           if reviewed or status_mode else instructions)
     settings = embedder.settings
     trace_configuration = {
         **(configuration or {}), "generator": asdict(generator),
@@ -60,7 +61,7 @@ def answer_question(connection, writer, embedder, client, generator, index_id: s
     if evidence_prompt_version and not sources:
         result = {**answer_evidence.NO_EVIDENCE, "trace_id": trace_id, "sources": sources,
                   "ok": True, "outcome": "abstained", "citation_validation": None, "trace_error": None}
-        if reviewed:
+        if reviewed or status_mode:
             result["context"] = matches
         if finalize_trace:
             finish_trace(writer, trace_id, answer=result["answer"])
@@ -70,7 +71,10 @@ def answer_question(connection, writer, embedder, client, generator, index_id: s
         error = {"type": type(exc).__name__, "message": "Answer generation failed."}
         finish_trace(writer, trace_id, error=error)
 
-    if reviewed:
+    if status_mode:
+        result = answer_status.generate_answer(client, generator, prompt=prompt, instructions=instructions,
+                                               sources=sources, writer=writer, trace_id=trace_id)
+    elif reviewed:
         result = answer_evidence_v3.generate_reviewed_answer(client, generator, prompt=prompt,
                                                             instructions=instructions, writer=writer, trace_id=trace_id)
     else:
@@ -89,8 +93,8 @@ def answer_question(connection, writer, embedder, client, generator, index_id: s
     ok = (result["status"] == "completed" and bool(result["answer"].strip())
           and result.get("evidence_status") != answer_evidence_v3.REPAIR_REQUIRED)
     error = None if ok else {"type": "IncompleteAnswer", "message": "No completed, nonempty answer was returned."}
-    validation = None
-    if ok:
+    validation = result.get("citation_validation") if status_mode else None
+    if ok and not status_mode:
         try:
             validation = validate_citations_with_trace(writer, trace_id, result["answer"], sources)
         except Exception as exc:
@@ -108,6 +112,6 @@ def answer_question(connection, writer, embedder, client, generator, index_id: s
                              or result.get("supported_abstention")
                              else "answered") if ok else "error"
         result["trace_error"] = error
-    if reviewed:
+    if reviewed or status_mode:
         result["context"] = matches
     return {"trace_id": trace_id, "sources": sources, "ok": ok, "citation_validation": validation, **result}

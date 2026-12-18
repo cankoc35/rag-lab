@@ -1376,6 +1376,17 @@ each question. Each attempt is checkpointed in `comparison.json` under a new
 requirements and fill `judgments.json` before calculating accuracy and
 abstention metrics.
 
+### Run Router V10 on the same 40 questions
+
+```sh
+caffeinate -i bash scripts/run_evaluation_40.sh --call-api --v10-only
+```
+
+This runs the `router_v10_conditional` arm only, with the latest status-driven
+fallback and conditional answer repair. Compare its saved answer scores,
+requests, review and fallback counts, latency, and API cost against the
+completed four-arm 40-question run.
+
 ### Compare Enhanced rerankers using fixed Router v6 choices
 
 Use the 24 Enhanced choices from the completed v6 benchmark. Both arms

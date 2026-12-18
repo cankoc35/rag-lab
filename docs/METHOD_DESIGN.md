@@ -97,6 +97,12 @@ Enhanced workflow with no observation-driven replanning. Tool storage and
 the selector/execution integration is now implemented as described below.
 Parallel independent calls remain a proposal; dependent planning is not implemented.
 
+**Router V10 candidate, 2026-12-18:** Use the V9 initial routes and retained
+fallback evidence. The answer model reports `answered` or
+`insufficient_evidence`. Python checks the output contract and source labels;
+a technical failure permits one repair request. A valid insufficient Simple
+answer triggers Agentic directly. The model judges evidence sufficiency.
+
 **Tool argument repair, 2026-12-18:** Enhanced's one-pass selector permits up
 to three independent calls, including the same function for different known
 arguments. Agentic can use ISO dates from a successful recorded plan's
