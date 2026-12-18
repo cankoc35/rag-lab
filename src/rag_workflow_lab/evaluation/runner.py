@@ -30,6 +30,7 @@ ROUTER_COMPARISONS = {
     "v7-evidence-aware": ("router_v7_evidence_aware",),
     "v8-evidence-aware": ("router_v8_evidence_aware",),
     "v9-repaired": ("router_v9_repaired",),
+    "v9-all": ("simple", "enhanced", "agentic", "router_v9_repaired"),
     "v7-repaired": ("router_v7_repaired",),
     "v5-simple-agentic": ("router_v5_direct_fallback", "router_simple_agentic_v1", "agentic"),
 }

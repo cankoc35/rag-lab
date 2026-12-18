@@ -13,6 +13,30 @@ checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
 
+## Four-workflow 40-question diagnostic — 2026-12-18
+
+The owner requested a matched live test of the latest standalone Simple,
+Enhanced, Agentic and Router V9. `scripts/run_evaluation_40.sh --call-api`
+uses the `v9-all` comparison mode on the unchanged 200-question manifest.
+It preserves the original 29 diagnostic IDs and adds N047, N068 and N055
+(new validation repairs), N034 and N076 (dependent foreign-key controls),
+P01 and P07 (straightforward document questions), N009 and N028 (direct
+record lookups), and P19 and P30 (insufficient evidence). The 40 cases span
+12 single-document, nine multi-document, four direct-tool, four
+document-plus-tool, five dependent-tool, and six insufficient-evidence
+questions. It is a failure-enriched development diagnostic.
+
+The four arms run the latest code and their usual answer policies:
+standalone Simple and Enhanced use normal citation validation, standalone
+Agentic uses its latest tool-evidence validation, and V9 uses the revised
+structured answer review and one direct Agentic fallback. The runner loads
+both pinned rerankers once and rotates the first arm for each question.
+All 160 attempts use the same reference manifest and state. The launcher,
+exact IDs, paid-call opt-in, and four-arm checkpoint order passed offline
+checks. All 499 unit and 109 integration tests passed. The live run has not
+started; the owner will execute the command in their terminal.
+[Command](COMMANDS.md#run-the-current-four-workflows-on-40-diagnostic-questions).
+
 ## Standalone tool validation repairs — 2026-12-18
 
 The owner approved both tool-validation repairs. Enhanced uses

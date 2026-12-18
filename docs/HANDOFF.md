@@ -25,6 +25,13 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
+- **40-question matched diagnostic:** `scripts/run_evaluation_40.sh --call-api`
+  selects the original 29 cases plus 11 regression and control questions
+  and runs all 160 attempts (Simple, Enhanced, Agentic, repaired V9).
+  Launcher and full tests pass. The owner will start the paid run from
+  the terminal. Review saved answers and compare the four latest arms
+  after completion. [Scope and command](STATUS.md#four-workflow-40-question-diagnostic--2026-12-18).
+
 - **Standalone tool validation repairs:** Enhanced now uses
   `tool_selection_v5` and permits distinct arguments for repeated function
   calls within three total calls. Agentic extracts ISO calendar dates from

@@ -133,7 +133,7 @@ def main(argv=None) -> int:
     parser.add_argument("--question-id", action="append", help="Select one question. Repeat to select a subset.")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--compare-routers", nargs="?", const="v2-v3", choices=ROUTER_COMPARISONS,
-                       help="Run the selected Router policies on every question (default v2-v3).")
+                       help="Run the selected policies on every question (default v2-v3).")
     modes.add_argument("--router-only", action="store_true", help="Run only the current Router on each question.")
     modes.add_argument("--enhanced-only", choices=("4b", "0.6b"),
                        help="Run standalone Enhanced with the selected local reranker.")
@@ -219,12 +219,12 @@ def main(argv=None) -> int:
         if args.router_only:
             workflows = {"routed": workflows["routed"]}
         if args.compare_routers:
-            routed = workflows["routed"]
-            standalone_agentic = workflows["agentic"]
+            base_workflows = workflows
+            routed = base_workflows["routed"]
             workflows, router_prompts = {}, set()
             for name in ROUTER_COMPARISONS[args.compare_routers]:
-                if name == "agentic":
-                    workflows[name] = standalone_agentic
+                if name in ("simple", "enhanced", "agentic"):
+                    workflows[name] = base_workflows[name]
                     continue
                 evidence_variant = EVIDENCE_VARIANTS.get(name)
                 prompt_version = name

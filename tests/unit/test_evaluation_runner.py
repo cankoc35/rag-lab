@@ -219,7 +219,8 @@ class EvaluationReplayTests(unittest.TestCase):
 
     def test_router_comparisons_rotate_first_attempt_and_use_distinct_trace_runs(self):
         def attempt(writer, run_id, workflow, question_id, seconds):
-            self.assertEqual(workflow, "agentic" if run_id.endswith("-agentic") else "routed")
+            policy = run_id.removeprefix("matched-")
+            self.assertEqual(workflow, policy if policy in POLICIES else "routed")
             call = {"name": "router_decision", "elapsed_seconds": 0.25, "usage": None}
             calls = [call, call] if question_id in ("P01", "P02") else [call]
             return {"trace_id": f"{run_id}-{question_id}", "status": "ok", "workflow": "enhanced",
@@ -242,9 +243,10 @@ class EvaluationReplayTests(unittest.TestCase):
                     self.assertEqual(trace_runs[0], f"matched-{versions[i]}")
                     self.assertEqual(set(trace_runs), {f"matched-{version}" for version in versions})
                 for version in versions:
-                    if version == "agentic":
+                    if version in POLICIES:
                         self.assertNotIn("target_route_matches", summary[version])
                         self.assertEqual(summary[version]["questions"], len(questions))
                         continue
                     self.assertEqual(summary[version]["target_route_matches"], len(questions))
-                    self.assertEqual(summary[version]["median_router_seconds"], 0.5)
+                    self.assertEqual(summary[version]["median_router_seconds"],
+                                     0.375 if len(questions) == 4 else 0.5)

@@ -1361,6 +1361,21 @@ To exercise the same answer and fallback repairs with all three routes, use
 manifest. Use the saved rubric and compare the resulting cost and latency
 with prior runs. Each mode creates new comparison, judgment and runtime files.
 
+### Run the current four workflows on 40 diagnostic questions
+
+```sh
+caffeinate -i bash scripts/run_evaluation_40.sh --call-api
+```
+
+This selects the original 29 Router failure cases and 11 additional cases from
+the 200-question manifest. It runs 160 attempts across standalone Simple,
+Enhanced (0.6B reranker), Agentic (4B reranker), and reviewed Router V9 with the
+latest reference and tool-validation repairs. The first workflow rotates for
+each question. Each attempt is checkpointed in `comparison.json` under a new
+`outputs/evaluation/evaluation-*/` directory. Review answers with the existing
+requirements and fill `judgments.json` before calculating accuracy and
+abstention metrics.
+
 ### Compare Enhanced rerankers using fixed Router v6 choices
 
 Use the 24 Enhanced choices from the completed v6 benchmark. Both arms
