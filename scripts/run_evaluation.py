@@ -144,15 +144,19 @@ def main(argv=None) -> int:
                        help="Compare Enhanced rerankers on the fixed Enhanced choices in a saved v6 run.")
     parser.add_argument("--enhanced-reranker", choices=("4b", "0.6b"),
                         help="Enhanced reranker for full or routed batches (default 0.6b). Agentic uses 4b.")
+    parser.add_argument("--recover-from", type=Path, help="Retry only failed attempts in a saved v10-all comparison.")
     parser.add_argument("--call-api", action="store_true", help="Allow hosted requests and trace writes.")
     args = parser.parse_args(argv)
     if args.enhanced_reranker and (args.enhanced_only or args.compare_enhanced_rerankers):
         parser.error("Select the reranker through the Enhanced-only or paired comparison mode.")
+    if args.recover_from and (args.compare_routers != "v10-all" or args.question_id):
+        parser.error("Recovery requires v10-all and the original full question manifest.")
     if not args.call_api:
         parser.error("Pass --call-api to allow hosted requests and trace writes.")
     if not os.environ.get("OPENAI_API_KEY", "").strip():
         parser.error("Set OPENAI_API_KEY or load .env with uv --env-file.")
     try:
+        previous = (json.loads(args.recover_from.read_text(encoding="utf-8")) if args.recover_from else None)
         cases = read_question_cases(args.questions, args.question_id)
         recorded_routes = None
         if args.compare_enhanced_rerankers:
@@ -277,9 +281,15 @@ def main(argv=None) -> int:
             metadata["small_reranker_config"] = str(small_path.relative_to(ROOT))
             metadata["small_reranker_config_sha256"] = file_sha256(small_path)
             metadata["small_reranker"] = {key: small[key] for key in metadata["reranker"]}
+        if previous is not None:
+            for key in ("prices", "api_request_policy", "questions_sha256", "document_dataset_sha256",
+                        "reranker_config_sha256", "enhanced_reranker_config_sha256", "libraries", "prompt_sha256"):
+                if previous[key] != metadata[key]:
+                    parser.error(f"Recovery settings differ from the saved run: {key}.")
+            metadata["recovery_source"] = {"path": str(args.recover_from), "sha256": file_sha256(args.recover_from)}
         run_id = datetime.now(timezone.utc).strftime("evaluation-%Y%m%dT%H%M%S%fZ")
         output = run_batch(writer, questions, workflows, ROOT / "outputs/evaluation" / run_id, metadata,
-                           case_labels=labels)
+                           case_labels=labels, previous=previous)
     print(output)
     return 0
 

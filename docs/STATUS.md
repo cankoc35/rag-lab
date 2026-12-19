@@ -1,6 +1,6 @@
 # Current status
 
-**Last updated:** 2026-12-18. This is the current implementation boundary.
+**Last updated:** 2026-12-19. This is the current implementation boundary.
 Detailed dated records are in [STATUS_HISTORY.md](STATUS_HISTORY.md);
 plans are in [ROADMAP](ROADMAP.md), decisions in [PROJECT_CONTEXT](PROJECT_CONTEXT.md),
 and code/artifact paths in [HANDOFF](HANDOFF.md).
@@ -12,6 +12,47 @@ artifact caveats and next live-retrieval increment. Its report/runtime-code hash
 checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
+
+## Matched V10 benchmark integrity check — 2026-12-19
+
+The 200-question run `evaluation-20261218T133017043069Z` completed its
+800 records and wrote its runtime summary. All records match the PostgreSQL
+traces, the manifest hash and question texts match, and offline replay
+reproduces the runtime summary. Standalone Simple and Agentic use the intended
+status policy and Agentic V5 controller. There are 91 terminal API connection
+failures: all four arms on P85–P106, Simple and Router on P84, and Simple on
+P107. Affected calls have missing usage, so full-run API cost is unknown.
+The connection failure's external cause is unverified. Enhanced also has 15
+nonterminal incomplete selector responses and continued to generate answers.
+
+The following provisional runtime comparison uses the same 176 question IDs
+with a successful root trace in every arm, excluding 24 single-document
+questions with a terminal error in at least one arm.
+
+| Workflow | Successful / 200 | Requests on 176 | Estimated API cost on 176 | Median | p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Simple | 176 | 176 | $0.041238 | 1.15 s | 1.68 s |
+| Enhanced | 178 | 350 | $0.145698 | 8.80 s | 12.89 s |
+| Agentic | 178 | 434 | $0.113971 | 34.72 s | 87.71 s |
+| Router V10 | 177 | 516 | $0.103077 | 2.56 s | 71.60 s |
+
+On the matched subset, the Router initially selected Simple 80 times, Agentic
+96 times and Enhanced zero times. N005 and N032 escalated from Simple to
+Agentic. No answer judgments have been recorded for this run. Recover only
+the 91 connection-failed attempts before grading a complete matched set.
+Preserve the original comparison and traces, and report recovery overhead
+separately. The local integrity report is at
+`outputs/evaluation/evaluation-20261218T133017043069Z/run_integrity.json`.
+No new hosted calls were made during verification.
+
+The recovery launcher `scripts/recover_evaluation_200_v10.sh --call-api`
+selects the 91 failed policy/question pairs and checkpoints an independent
+comparison with the successful 709 retained records. It checks the saved
+manifest, policy questions, prompt, reranker, pricing and library metadata.
+The new report preserves source and replaced-trace IDs; the original run
+remains available for recovery-overhead reporting. All 504 unit tests and
+114 local DB integration tests passed. The owner will start the paid recovery.
+[Command](COMMANDS.md#recover-the-91-failed-v10-benchmark-attempts).
 
 ## Matched 200-question evaluation with Router V10 — 2026-12-18
 

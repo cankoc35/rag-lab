@@ -253,3 +253,41 @@ class EvaluationReplayTests(unittest.TestCase):
                     self.assertEqual(summary[version]["target_route_matches"], len(questions))
                     self.assertEqual(summary[version]["median_router_seconds"],
                                      0.375 if len(questions) == 4 else 0.5)
+
+    def test_recovery_retries_only_failed_attempts_and_preserves_other_records(self):
+        policies = ROUTER_COMPARISONS["v10-all"]
+        questions = {"P01": "Question 1", "P02": "Question 2"}
+        labels = {qid: {"expected_abstention": False} for qid in questions}
+        previous = {
+            "run_id": "original", "prices": self.saved["prices"],
+            "questions": {qid: {"question": question, **labels[qid]} for qid, question in questions.items()},
+            "policies": {policy: {qid: {"trace_id": f"{policy}-{qid}", "status": "ok", "workflow": policy,
+                                        "elapsed_seconds": 2, "model_calls": []} for qid in questions}
+                         for policy in policies},
+        }
+        previous["policies"]["simple"]["P02"]["status"] = "error"
+        previous["policies"]["router_v10_conditional"]["P01"]["status"] = "error"
+        workflows = {policy: Mock(return_value={"outcome": "answered"}) for policy in policies}
+
+        def attempt(writer, run_id, workflow, question_id, seconds):
+            return {"trace_id": f"{run_id}-{question_id}", "status": "ok", "workflow": workflow,
+                    "elapsed_seconds": seconds, "model_calls": []}
+
+        with TemporaryDirectory() as directory, patch(
+            "rag_workflow_lab.evaluation.runner.read_attempt", side_effect=attempt,
+        ) as read:
+            output = run_batch(None, questions, workflows, Path(directory) / "recovered",
+                               {"prices": self.saved["prices"]}, case_labels=labels, previous=previous)
+            saved = json.loads(output.read_text())
+            summary = json.loads(output.with_name("runtime_summary.json").read_text())["summary"]
+
+        self.assertEqual(read.call_count, 2)
+        self.assertEqual(workflows["simple"].call_args.args, (questions["P02"],))
+        self.assertEqual(workflows["router_v10_conditional"].call_args.args, (questions["P01"],))
+        workflows["enhanced"].assert_not_called()
+        workflows["agentic"].assert_not_called()
+        self.assertEqual(saved["policies"]["enhanced"], previous["policies"]["enhanced"])
+        self.assertEqual(saved["policies"]["simple"]["P01"], previous["policies"]["simple"]["P01"])
+        self.assertEqual(previous["policies"]["simple"]["P02"]["status"], "error")
+        self.assertEqual(saved["recovery"]["replaced_trace_ids"]["simple"], {"P02": "simple-P02"})
+        self.assertTrue(all(row["questions"] == 2 and row["failed_attempts"] == 0 for row in summary.values()))

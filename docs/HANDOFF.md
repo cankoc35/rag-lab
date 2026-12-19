@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-12-18. Use [STATUS](STATUS.md) for the current boundary and
+**Updated:** 2026-12-19. Use [STATUS](STATUS.md) for the current boundary and
 [STATUS_HISTORY](STATUS_HISTORY.md) for dated evidence. Scaffolds are not features.
 
 ## Read first
@@ -25,12 +25,16 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
-- **Matched 200-question V10 comparison:** `scripts/run_evaluation_200_v10.sh`
-  runs all 800 attempts with status-mode Simple and Agentic, current Enhanced
-  0.6B and Router V10. The owner will run it from the terminal. The launcher
-  passed offline selection checks and all 503 unit/114 local DB tests passed.
-  Next verify the new saved attempts and grade all four arms consistently.
-  [Command](COMMANDS.md#run-all-four-current-workflows-on-the-200-question-set-router-v10).
+- **Matched 200-question V10 comparison:** The owner completed all 800 attempts
+  and all match PostgreSQL. The run has 91 terminal API connection failures
+  (all four arms on P85–P106, Simple and Router on P84, Simple on P107).
+  The common successful subset contains 176 IDs. Full-run cost and quality
+  are pending. The recovery launcher
+  `scripts/recover_evaluation_200_v10.sh --call-api` retries exactly those 91
+  attempts and merges the checkpoints with the 709 retained records. Await the
+  owner's execution, verify the merged run and grade the full matched set.
+  [Recovery command](COMMANDS.md#recover-the-91-failed-v10-benchmark-attempts).
+  [Integrity check](STATUS.md#matched-v10-benchmark-integrity-check--2026-12-19).
 
 - **V10 failure localization:** Five errors passed technical validation.
   Three lacked requested details, N049 contradicted its own verdict, and N070

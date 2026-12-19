@@ -46,13 +46,12 @@ def policy_order(available: dict) -> tuple[str, ...]:
 
 
 def run_batch(writer, questions: dict[str, str], workflows: dict, directory: Path, metadata: dict,
-              *, case_labels: dict | None = None) -> Path:
+              *, case_labels: dict | None = None, previous: dict | None = None) -> Path:
     """Run a matched batch and save each finalized attempt."""
     policies = policy_order(workflows)
     router_comparison = any(policy not in POLICIES for policy in policies)
     if not questions:
         raise ValueError("Expected at least one evaluation question.")
-    directory.mkdir(parents=True)
     output = directory / "comparison.json"
     temporary = directory / "comparison.tmp"
     comparison = {
@@ -61,6 +60,20 @@ def run_batch(writer, questions: dict[str, str], workflows: dict, directory: Pat
                       for qid, question in questions.items()},
         "policies": {policy: {} for policy in policies},
     }
+    if previous is not None:
+        if previous["questions"] != comparison["questions"] or previous["policies"].keys() != workflows.keys():
+            raise ValueError("Recovery requires the same questions and policies.")
+        replay_comparison(previous, runtime_only=True)
+        comparison["policies"] = {policy: dict(previous["policies"][policy]) for policy in policies}
+        pending = {(policy, qid) for policy in policies for qid, row in previous["policies"][policy].items()
+                   if row["status"] == "error"}
+        if not pending:
+            raise ValueError("The saved comparison has no failed attempts to recover.")
+        comparison["recovery"] = {"source_run_id": previous["run_id"], "planned_attempts": len(pending),
+                                  "replaced_trace_ids": {policy: {} for policy in policies}}
+        print(f"Recovering {len(pending)} failed attempts in {output}", file=sys.stderr, flush=True)
+
+    directory.mkdir(parents=True)
 
     def checkpoint() -> None:
         temporary.write_text(json.dumps(comparison, indent=2, allow_nan=False) + "\n", encoding="utf-8")
@@ -77,6 +90,8 @@ def run_batch(writer, questions: dict[str, str], workflows: dict, directory: Pat
             order.extend((policy, qid) for policy in policies[shift:] + policies[:shift])
     else:
         order = [(policy, qid) for policy in policies for qid in questions]
+    if previous is not None:
+        order = [(policy, qid) for policy, qid in order if (policy, qid) in pending]
     for policy, qid in order:
         print(f"{policy} {qid}", file=sys.stderr, flush=True)
         run_id = f"{directory.name}-{policy}" if router_comparison else directory.name
@@ -92,11 +107,16 @@ def run_batch(writer, questions: dict[str, str], workflows: dict, directory: Pat
         if attempt is None or attempt["status"] == "running":
             raise RuntimeError(f"{policy}/{qid} did not finish its trace.") from error
         attempt["outcome"] = "error" if attempt["status"] == "error" else result.get("outcome", "completed")
+        if previous is not None:
+            comparison["recovery"]["replaced_trace_ids"][policy][qid] = previous["policies"][policy][qid]["trace_id"]
         comparison["policies"][policy][qid] = attempt
         checkpoint()
     if case_labels:
         runtime = replay_comparison(comparison, runtime_only=True)
         (directory / "runtime_summary.json").write_text(json.dumps(runtime, indent=2) + "\n", encoding="utf-8")
+    if previous is not None:
+        remaining = sum(row["status"] == "error" for rows in comparison["policies"].values() for row in rows.values())
+        print(f"Recovery finished; {remaining} failed attempts remain.", file=sys.stderr, flush=True)
     return output
 
 

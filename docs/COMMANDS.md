@@ -1243,6 +1243,27 @@ each answer, and writes `runtime_summary.json` and `judgments.json`. After
 the run, grade all four arms against the same requirements and replay the
 judgments. Ctrl+C stops the log viewer while the background run continues.
 
+### Recover the 91 failed V10 benchmark attempts
+
+```sh
+nohup caffeinate -i bash scripts/recover_evaluation_200_v10.sh --call-api > outputs/evaluation/v10-recovery-$(date +%Y%m%d-%H%M%S).log 2>&1 < /dev/null &
+```
+
+```sh
+tail -f "$(ls -t outputs/evaluation/v10-recovery-*.log | head -1)"
+```
+
+The [recovery launcher](../scripts/recover_evaluation_200_v10.sh) reads
+`evaluation-20261218T133017043069Z/comparison.json` and retries its 91 failed
+policy/question pairs. It loads the same four policies and reranker settings,
+checks the saved manifest, prompts, prices, and dependency versions, and
+copies the 709 successful records into a new timestamped comparison. Each
+retry is traced and checkpointed. The new comparison records the source
+path and hash and the replaced trace IDs. Its runtime summary measures the
+selected attempts; use the original records to report the failed-call overhead.
+After an interrupted or unsuccessful recovery, pass the latest recovered
+`comparison.json` as the optional second argument to retry the remaining errors.
+
 ### Run only the Router on the 200-question set
 
 Use the current Router v5 with its default evidence checklist and one possible
