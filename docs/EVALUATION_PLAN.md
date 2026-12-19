@@ -180,6 +180,23 @@ one live state-b execution is verified below; broader state/model comparisons re
 This verifies execution, not answer quality. Current v1.8 and document policies
 are unchanged.
 
+**Router V11 comparison, 2026-12-19:** Compare hybrid RRF top-ten reranking with
+`Qwen/Qwen3-Reranker-0.6B`, evidence transfer, coverage-based
+routing, requirement source/gap handoff and the same-call answer-completeness
+policy with saved V10 attempts.
+Use the 38 diagnosed failures and matched successful controls first. Record
+coverage assessments, reused chunk IDs, tool calls and rejected arguments,
+actual answer quality, abstention, and total tokens/cost and latency including
+the initial reranking span and larger routing input. The bundled changes estimate the candidate's overall
+effect; separate ablations would be needed to isolate their contributions.
+
+**Joint-answer V11 comparison, 2026-12-19:** Use the same 14 questions and
+evidence policy to compare V11's one-request Simple path with the completed
+two-request V11 run. Record correctness, call counts, conditional repairs,
+fallbacks, API cost and latency, then evaluate the selected policy on all
+200 development questions. The joint-policy launcher runs only Router;
+compare to the archived fixed-workflow attempts on the same question IDs.
+
 **Router V10 comparison, 2026-12-18:** Compare conditional answer repair with
 the completed V9 and standalone 40-question runs. Reuse the exact question
 IDs and frozen resources. Count total model and repair requests, fallback

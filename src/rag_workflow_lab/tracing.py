@@ -145,28 +145,35 @@ def validate_citations_with_trace(writer, trace_id, answer: str, sources: list[d
     return result
 
 
+def _rerank_trace_chunks(candidates):
+    return [{**{key: match[key] for key in (
+        "chunk_id", "snapshot_id", "source_id", "title", "url", "token_count", "text",
+        "distance", "text_score", "dense_rank", "full_text_rank", "rrf_score",
+    ) if key in match}, "metadata": {"heading_path": match["metadata"]["heading_path"]}}
+        for match in candidates]
+
+
 def retrieve_reranked_with_trace(connection, writer, embedder, index_id, question, score_passage,
-                                *, trace_id, reranker_settings, parent_span_id=None) -> list[dict]:
+                                *, trace_id, reranker_settings, parent_span_id=None,
+                                candidate_limit=RERANK_CANDIDATES, retrieval_span_name="hybrid_retrieval",
+                                rerank_span_name="rerank") -> list[dict]:
     """Record fused candidates and the full reranked order under the workflow's trace."""
     if writer is connection or not writer.autocommit:
         raise ValueError("Tracing requires a separate autocommit writer connection.")
-    span_id = start_span(writer, trace_id, "retrieval", "hybrid_retrieval", {
+    span_id = start_span(writer, trace_id, "retrieval", retrieval_span_name, {
         "question": question, "index_id": index_id, "candidates_per_method": HYBRID_CANDIDATES,
-        "rrf_k": RRF_K, "limit": RERANK_CANDIDATES,
+        "rrf_k": RRF_K, "limit": candidate_limit,
         "query_input_sha256": sha256((QUERY_PREFIX + question).encode()).hexdigest(),
     }, parent_span_id=parent_span_id)
     try:
-        candidates = retrieve_hybrid(connection, embedder, index_id, question, limit=RERANK_CANDIDATES)
+        candidates = retrieve_hybrid(connection, embedder, index_id, question, limit=candidate_limit)
     except Exception as exc:
         finish_span(writer, span_id, error={"type": type(exc).__name__, "message": "Hybrid retrieval failed."})
         raise
     # Explicit fields exclude gold annotations or arbitrary caller metadata.
-    chunks = [{**{key: match[key] for key in (
-        "chunk_id", "snapshot_id", "source_id", "title", "url", "token_count", "text",
-        "distance", "text_score", "dense_rank", "full_text_rank", "rrf_score",
-    )}, "metadata": {"heading_path": match["metadata"]["heading_path"]}} for match in candidates]
+    chunks = _rerank_trace_chunks(candidates)
     finish_span(writer, span_id, outputs={"chunks": chunks})
-    span_id = start_span(writer, trace_id, "reranking", "rerank", {
+    span_id = start_span(writer, trace_id, "reranking", rerank_span_name, {
         "question": question, "candidates": chunks, "reranker": reranker_settings,
         "passage_format": "heading_path joined by ' > ', then two newlines, then whole text",
         "limit": 5,

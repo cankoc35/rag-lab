@@ -1436,6 +1436,41 @@ fallback and conditional answer repair. Compare its saved answer scores,
 requests, review and fallback counts, latency, and API cost against the
 completed four-arm 40-question run.
 
+### Run Router V11 with initial evidence and coverage checks
+
+```sh
+PYTHONPATH=src:. caffeinate -i uv run --offline --locked --no-project --env-file .env --python 3.11 \
+  scripts/run_evaluation.py data/evaluation/workflow_comparison_200_v1.json \
+  --compare-routers v11-coverage --question-id N059 --question-id N030 --question-id P94 --question-id P07 --call-api
+```
+
+The `v11-coverage` mode runs only Router V11. It retrieves ten fused candidates
+from dense and full-text search using RRF, reranks them with
+`Qwen/Qwen3-Reranker-0.6B` and uses the five highest-scoring full chunks for
+source-grounded requirement coverage and the selected answer workflow. Its
+answer policy is `answer_status_v2`. Repeat `--question-id` to select a
+diagnostic subset, or omit all question selectors to run the 200 cases.
+Compare its saved judgments and runtime against the matched question IDs
+from the verified V10 comparison.
+
+### Run all 200 questions with V11 joint routing and Simple answering
+
+```sh
+caffeinate -i bash scripts/run_router_v11_200.sh --call-api
+```
+
+The launcher runs only `router_v11_joint` using the unchanged 200-question
+manifest. The Simple answer is produced by the routing request, with the
+existing conditional repair and Agentic fallback. Outputs are saved under
+`outputs/evaluation/`. The two-request `v11-coverage` policy remains selectable.
+
+To run in the background:
+
+```sh
+mkdir -p outputs/evaluation
+nohup caffeinate -i bash scripts/run_router_v11_200.sh --call-api > "outputs/evaluation/router-v11-$(date +%Y%m%d-%H%M%S).log" 2>&1 < /dev/null &
+```
+
 ### Compare Enhanced rerankers using fixed Router v6 choices
 
 Use the 24 Enhanced choices from the completed v6 benchmark. Both arms

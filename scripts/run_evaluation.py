@@ -50,6 +50,8 @@ EVIDENCE_VARIANTS = {
     "router_v8_evidence_aware": (router.EVIDENCE_AWARE_TWO_ROUTE_VERSION, answer_evidence.CHECKLIST_VERSION, "agentic"),
     "router_v9_repaired": (router.EVIDENCE_AWARE_TWO_ROUTE_VERSION, answer_evidence_v3.VERSION, "agentic"),
     "router_v10_conditional": (router.EVIDENCE_AWARE_TWO_ROUTE_VERSION, answer_status.VERSION, "agentic"),
+    "router_v11_coverage": (router.COVERAGE_PROMPT_VERSION, answer_status.COMPLETENESS_VERSION, "agentic"),
+    "router_v11_joint": (router.JOINT_PROMPT_VERSION, answer_status.COMPLETENESS_VERSION, "agentic"),
     "router_v7_repaired": (router.EVIDENCE_AWARE_PROMPT_VERSION, answer_evidence_v3.VERSION, "agentic"),
     router.SIMPLE_AGENTIC_PROMPT_VERSION: (
         router.SIMPLE_AGENTIC_PROMPT_VERSION, answer_evidence.CHECKLIST_VERSION, "agentic",
@@ -244,8 +246,17 @@ def main(argv=None) -> int:
                     router_prompts.add(evidence_version)
                     if evidence_version == answer_evidence_v3.VERSION:
                         router_prompts.update({answer_evidence_v3.REVIEW_VERSION, agentic.REVIEWED_CONTROLLER_VERSION})
-                    if evidence_version == answer_status.VERSION:
+                    if evidence_version in answer_status.VERSIONS:
                         router_prompts.update({answer_status.REVIEW_VERSION, agentic.REVIEWED_CONTROLLER_VERSION})
+                    if prompt_version in router.COVERAGE_PROMPTS:
+                        router_score, router_reranker = enhanced_score, enhanced_reranker
+                        if enhanced_path != small_path:
+                            router_score, router_reranker = load_scoring_profile(small_path)
+                        options["router_rerank_options"] = {
+                            "score_passage": router_score, "reranker_settings": router_reranker,
+                        }
+                    if prompt_version == router.JOINT_PROMPT_VERSION:
+                        router_prompts.add(router.COVERAGE_PROMPT_VERSION)
                 workflows[name] = partial(routed, prompt_version=prompt_version, **options)
                 router_prompts.add(prompt_version)
         metadata = {
@@ -274,6 +285,10 @@ def main(argv=None) -> int:
                 agentic.CONTROLLER_PROMPT_VERSION, agentic.ANSWER_PROMPT_VERSION,
             )},
         }
+        if args.compare_routers in ("v11-coverage", "v11-joint"):
+            metadata["router_reranker_config"] = str(small_path.relative_to(ROOT))
+            metadata["router_reranker_config_sha256"] = file_sha256(small_path)
+            metadata["router_reranker"] = {key: router_reranker[key] for key in metadata["reranker"]}
         if recorded_routes is not None:
             metadata["fixed_routes"] = recorded_routes
             metadata["fixed_routes_source"] = str(args.compare_enhanced_rerankers)

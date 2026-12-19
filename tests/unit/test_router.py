@@ -101,6 +101,47 @@ class RouterTests(unittest.TestCase):
             choose_workflow(self.client, self.generator, self.question,
                             prompt_version=router.EVIDENCE_AWARE_TWO_ROUTE_VERSION, document_matches=[])
 
+    def test_v11_requires_coverage_and_uses_complete_chunks(self):
+        matches = [{"title": "Policy", "text": "x" * 800 + "Important condition."}]
+        for supported, expected in ((True, "simple"), (False, "agentic")):
+            with self.subTest(supported=supported):
+                requirements = [{"fact": "The requested condition", "supported": supported,
+                                 "evidence_type": "document", "source_labels": ["S1"] if supported else [],
+                                 "detail": "Condition from the document" if supported else "Condition not found",
+                                 "search_query": "" if supported else "Policy condition"}]
+                self.set_response(json.dumps({"workflow": "simple", "requirements": requirements}))
+                result = choose_workflow(self.client, self.generator, self.question,
+                                         prompt_version=router.COVERAGE_PROMPT_VERSION, document_matches=matches)
+                self.assertEqual(result["workflow"], expected)
+                self.assertEqual(result["model_workflow"], "simple")
+                self.assertEqual(result["requirements"], requirements)
+                request = self.client.responses.create.call_args.kwargs
+                self.assertEqual(json.loads(request["input"])["document_candidates"][0]["text"], matches[0]["text"])
+                self.assertEqual(json.loads(request["input"])["document_candidates"][0]["label"], "S1")
+                self.assertEqual(request["text"]["format"]["schema"]["required"], ["workflow", "requirements"])
+
+    def test_v11_routes_missing_source_or_record_to_agentic(self):
+        for evidence_type, labels in (("document", ["S9"]), ("document", []), ("sandbox_record", ["S1"])):
+            with self.subTest(evidence_type=evidence_type, labels=labels):
+                requirement = {"fact": "Required value", "supported": True,
+                               "evidence_type": evidence_type, "source_labels": labels,
+                               "detail": "Claimed support", "search_query": ""}
+                self.set_response(json.dumps({"workflow": "simple", "requirements": [requirement]}))
+                result = choose_workflow(self.client, self.generator, self.question,
+                                         prompt_version=router.COVERAGE_PROMPT_VERSION,
+                                         document_matches=[{"title": "Policy", "text": "Reference data"}])
+                self.assertEqual(result["workflow"], "agentic")
+                self.assertFalse(result["requirements"][0]["supported"])
+                self.assertNotIn("S9", result["requirements"][0]["source_labels"])
+
+    def test_v11_accepts_question_premises_without_document_labels(self):
+        requirement = {"fact": "Supplied value", "supported": True, "evidence_type": "question_premise",
+                       "source_labels": [], "detail": "The question supplies 5 seconds.", "search_query": ""}
+        self.set_response(json.dumps({"workflow": "simple", "requirements": [requirement]}))
+        result = choose_workflow(self.client, self.generator, "Is 5 seconds greater than 4 seconds?",
+                                 prompt_version=router.COVERAGE_PROMPT_VERSION, document_matches=[])
+        self.assertEqual(result["workflow"], "simple")
+
     def test_rejects_blank_question_before_calling_model(self):
         with self.assertRaises(ValueError):
             choose_workflow(self.client, self.generator, "  ")

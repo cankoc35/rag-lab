@@ -3,6 +3,7 @@
 from dataclasses import asdict
 from hashlib import sha256
 from importlib.resources import files
+import json
 
 from rag_workflow_lab.llm import build_answer_input
 from rag_workflow_lab.tracing import (
@@ -18,13 +19,14 @@ PROMPT_VERSION = "answer_v1"
 
 def answer_question(connection, writer, embedder, client, generator, index_id: str, question: str,
                     *, run_id=None, question_id=None, configuration=None, trace_id=None,
-                    evidence_prompt_version: str | None = None, finalize_trace=True, retrieved_matches=None) -> dict:
+                    evidence_prompt_version: str | None = None, finalize_trace=True, retrieved_matches=None,
+                    question_requirements=(), answer_candidate=None) -> dict:
     """Use only the raw question and retrieved chunks; callers own clients/connections."""
     if writer is connection or not writer.autocommit:
         raise ValueError("Tracing requires a separate autocommit writer connection.")
     instructions = files("rag_workflow_lab").joinpath(f"prompts/{PROMPT_VERSION}.md").read_text(encoding="utf-8")
     reviewed = evidence_prompt_version == answer_evidence_v3.VERSION
-    status_mode = evidence_prompt_version == answer_status.VERSION
+    status_mode = evidence_prompt_version in answer_status.VERSIONS
     if evidence_prompt_version and not (reviewed or status_mode):
         instructions = answer_evidence.add_instructions(instructions, evidence_prompt_version)
     traced_instructions = (answer_evidence.add_instructions(instructions, evidence_prompt_version)
@@ -42,8 +44,16 @@ def answer_question(connection, writer, embedder, client, generator, index_id: s
     }
     if evidence_prompt_version:
         trace_configuration["answer_prompt"]["evidence_version"] = evidence_prompt_version
+    if answer_candidate is not None:
+        trace_configuration["answer_prompt"].update(
+            source="router_decision", candidate_version=answer_candidate["prompt_version"],
+            candidate_sha256=answer_candidate["prompt_sha256"],
+        )
     if retrieved_matches is not None:
         trace_configuration["retrieval"]["reused_router_retrieval"] = True
+        if any("reranker_score" in match for match in retrieved_matches):
+            trace_configuration["retrieval"]["method"] = "hybrid_reranked"
+            trace_configuration["retrieval"].pop("distance_metric")
     if trace_id is None:
         trace_id = start_trace(writer, question, "simple", run_id=run_id, question_id=question_id,
                                configuration=trace_configuration)
@@ -58,6 +68,8 @@ def answer_question(connection, writer, embedder, client, generator, index_id: s
             raise
 
     prompt, sources = build_answer_input(question, matches)
+    if question_requirements:
+        prompt = json.dumps({**json.loads(prompt), "question_requirements": question_requirements}, ensure_ascii=False)
     if evidence_prompt_version and not sources:
         result = {**answer_evidence.NO_EVIDENCE, "trace_id": trace_id, "sources": sources,
                   "ok": True, "outcome": "abstained", "citation_validation": None, "trace_error": None}
@@ -73,7 +85,8 @@ def answer_question(connection, writer, embedder, client, generator, index_id: s
 
     if status_mode:
         result = answer_status.generate_answer(client, generator, prompt=prompt, instructions=instructions,
-                                               sources=sources, writer=writer, trace_id=trace_id)
+                                               sources=sources, writer=writer, trace_id=trace_id,
+                                               version=evidence_prompt_version, candidate=answer_candidate)
     elif reviewed:
         result = answer_evidence_v3.generate_reviewed_answer(client, generator, prompt=prompt,
                                                             instructions=instructions, writer=writer, trace_id=trace_id)

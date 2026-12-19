@@ -13,6 +13,283 @@ checks passed without inference, DB/API access or a repeated benchmark. No
 application code or experiment setting changed for this handoff. Documentation
 links and `git diff --check` passed; application tests were not repeated.
 
+## Router V11 joint routing and answer generation — 2026-12-19
+
+The owner approved generating the Simple answer in the routing request. The
+`v11-joint` policy composes the existing V11 coverage and answer-status
+prompts with `router_v11_joint.md`. The structured response includes the
+workflow, requirements, answer and status. If Simple is selected, the
+candidate is passed into the existing answer-status pipeline, which performs
+technical completion and citation-label checks without another generation
+request. A technical failure permits its existing single repair request;
+an insufficient answer or unresolved evidence can transfer to Agentic with
+the initial chunks and requirements. For direct Agentic, the Router provides
+the assessment and leaves answer generation to Agentic. The two-request
+`v11-coverage` mode remains reproducible.
+
+All 507 unit and 122 local DB integration tests pass. The new integration
+cases cover one-request Simple success, technical repair, evidence-preserving
+fallback and discarding a candidate when the question needs a sandbox tool.
+The 200-question launcher is `scripts/run_router_v11_200.sh`.
+
+### Matched 14-question live comparison
+
+Run `evaluation-20261219T133822651163Z` completed all 14 attempts. The
+question manifest, underlying V11 prompt, answer policy, reranker profile,
+and pricing match the earlier V11 diagnostic. A single editorial reviewer
+applied the same full-correctness rubric.
+
+| Policy | Fully correct / 14 | API calls | Tokens | Estimated API cost | Median latency | p95 | Abstention F1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| V11 coverage | 11 | 33 | 97,926 | $0.011102 | 6.40 s | 25.67 s | 1.000 |
+| V11 joint | 10 | 21 | 68,450 | $0.007729 | 5.44 s | 24.57 s | 1.000 |
+
+Joint V11 reduces requests by 36.4%, estimated API cost by 30.4%, and median
+latency by 15.0%. It selects Simple on eleven questions and Agentic on
+three, with every Simple answer produced by one model request and zero
+fallbacks or repair calls. The earlier coverage policy selected Simple on
+ten and Agentic on four. N030 is the only correctness regression: the model
+classified the recorded index predicate as supported by the catalog
+and incorrectly answered that the NULL-billed row is included. P58, P77
+and P122 retain completeness omissions. All four successful controls remain
+correct. The call reduction includes the changed route on N030; the sample
+is too small and deliberately enriched with prior failures.
+
+All fourteen attempts were re-read from PostgreSQL and matched to the
+saved records. Each of the eleven Simple final answers matches the
+original routing response, passes technical validation and has exactly one
+hosted span. The three Agentic attempts inherit the five selected chunks and
+requirement assessments. Prompt, manifest and reranker hashes match.
+Keep the artifacts in `outputs/evaluation/evaluation-20261219T133822651163Z/`
+(`comparison.json`, `judgments.json`, `summary.json`, `editorial_review.tsv`,
+`matched_comparison.json`, `run_integrity.json`). The owner can now run the
+prepared 200-question launcher. No full benchmark has been started.
+
+## Router V11 hybrid retrieval and grounded handoff — 2026-12-19
+
+The owner approved the first three improvements from the
+[V11 review](ROUTER_V11_IMPROVEMENT_REVIEW.md). The existing V11 policy now
+uses dense and full-text retrieval (20 candidates each), equal-weight RRF
+with k=60, and the ten fused candidates scored by
+`Qwen/Qwen3-Reranker-0.6B`. Five full chunks receive stable S1–S5 labels.
+Luna's existing routing request reports each requirement, evidence type,
+support flag, supporting source labels, a concise finding or gap, and an
+optional focused document search query. Python checks the structured
+response and label membership, and treats unsupported requirements or
+required sandbox records as requiring Agentic. The whole assessment
+travels with the initial chunks to both answer workflows, including
+Simple-to-Agentic fallback. Search hints are advisory; Agentic decides
+which tools to call. No additional mandatory hosted request was added.
+
+The `router_hybrid_retrieval` and `router_rerank` spans record all ten
+candidates and the selected five. All 507 unit and 118 DB integration
+tests pass, including a focused-gap handoff, unavailable source labels,
+question premises, and inherited document evidence.
+
+### Live 14-question diagnostic
+
+Run `evaluation-20261219T133016605449Z` completed with zero failed attempts.
+The sample contains ten V10 failures (P37, P38, P57, P58, P77, P122,
+N030, N054, N059 and P94) and four successful controls (P01, P07, N001
+and P125). The same question text, reference requirements and prices are
+used to subset the saved 200-question comparison. One editorial reviewer
+graded the new answers with the existing binary full-correctness rubric.
+
+| Workflow | Fully correct / 14 | API requests | Estimated API cost | Median latency | p95 | Abstention F1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Simple | 5 | 14 | $0.001861 | 1.11 s | 2.58 s | 0.800 |
+| Enhanced | 10 | 28 | $0.012078 | 8.75 s | 13.64 s | 1.000 |
+| Always Agentic | 11 | 31 | $0.008719 | 32.13 s | 95.29 s | 1.000 |
+| Router V10 | 4 | 32 | $0.006425 | 1.97 s | 68.86 s | 1.000 |
+| Router V11 | 11 | 33 | $0.011102 | 6.40 s | 25.67 s | 1.000 |
+
+V11 recovers seven failures and retains all four controls. It selects ten
+Simple and four Agentic routes, with no fallbacks. Compared with the saved
+Agentic attempts, it has equal correctness and about 80% lower median
+latency, with about 27% higher estimated API cost and two more requests.
+This is a failure-enriched development sample with earlier saved comparison
+arms and bundled V11 changes; it does not establish performance on the
+full 200 questions or isolate the effect of each improvement.
+
+- P37, P38 and P57 now include the previously missing document detail.
+- N030 and N054 use recorded tool evidence instead of catalog assumptions.
+- N059 correctly withholds an exact count using inherited customer-table
+  evidence and the estimate returned by the statistics tool.
+- P94 includes the committed-deletion and updated-row/WHERE cases.
+- P58 still omits the precise foreign-key columns and constraint consequence.
+- P77 omits the distinct write/replay milestones, and P122 omits the
+  reporting-export profile and possible serialization-failure retry.
+  All three were marked sufficient by the Router. Their plans also omit
+  those reference requirements, so routing alone cannot establish correctness.
+
+P125 demonstrates the unresolved-document handoff: Luna marks the storage
+URI unsupported and suggests a focused search; Agentic chooses a similar
+query, then abstains correctly. All 14 persisted attempts match a read-only
+DB replay, including the ten fused candidates, five selected source labels
+and the complete requirement assessments in the next workflow's input.
+Prompt, dataset and Router reranker configuration hashes match.
+
+Local report directory: `outputs/evaluation/evaluation-20261219T133016605449Z/`.
+Preserve `comparison.json`, `judgments.json`, `editorial_review.tsv`,
+`summary.json`, `matched_comparison.json` and `run_integrity.json`.
+Next, decide whether to address remaining requirement omissions or evaluate
+the full 200-question development set. A combined routing/answer call
+remains a separate proposed efficiency experiment.
+
+## Earlier Router V11 evidence coverage and initial context — 2026-12-19
+
+The owner approved three repairs from the V10 failure analysis. The new
+`router_v11` candidate retrieves ten dense candidates and reranks them
+with `Qwen/Qwen3-Reranker-0.6B`. It reads the five highest-scoring full
+chunks without a score gate, asks Luna for
+question-derived requirements and a Boolean support assessment per requirement,
+and permits Simple only if all reported requirements have support. A missing
+requirement sends the question to Agentic. The model still decides the evidence
+assessment; Python uses its structured response. Frozen-record questions
+require a matching observation or tool result, not merely reference DDL.
+
+Both routes receive the same question-derived requirements. Direct Agentic
+now receives the full initial retrieval, with stable source labels and the
+document text available for argument grounding. It can make further document
+and sandbox calls or answer directly. A Simple-to-Agentic fallback retains
+its initial evidence and requirements. The `answer_status_v2` prompt asks
+Luna to verify completeness, scope, timestamp choice, calculations and verdict
+consistency during the existing answer request. The answer/status JSON schema,
+technical-only repair trigger and Agentic request budget remain the same.
+Trace configuration records the coverage assessments, initial chunk IDs,
+reranker profile and answer prompt version. The `router_rerank` span records
+all ten candidate ranks and scores plus the selected IDs. Full routing context
+can increase input-token usage; local reranking adds latency without API cost.
+The evaluation runner reuses the loaded small model for routing. Agentic's
+additional document searches use its existing 4B profile.
+
+Router prompt review: V1–V6 and the question-only two-route prompt classify
+from the question alone. V7–V8 use truncated document previews; V9 and V10
+reuse V8 with different answer policies. These historical prompts remain
+available. V11 now clarifies that relevance ranking does not establish
+sufficiency, that requirements should describe information needed without
+guessing values, and that multiple chunks can collectively support Simple.
+The answer-status prompt explicitly permits hypothetical calculations using
+question premises. Its technical repair and Agentic controller prompts
+already cover available sources, corrections and bounded additional lookups.
+
+All 505 unit tests and 117 local PostgreSQL integration tests pass, including
+ten-to-five reranking and trace order with a stub scorer,
+the document-grounded customer statistics call, insufficient Simple fallback,
+immediate answers from inherited chunks, and the existing V10 tests. The
+`v11-coverage` evaluation mode preserves the older configurations and outputs.
+An additional read-only local smoke loaded the real Nomic and 0.6B models once
+and retrieved/reranked ten candidates for P07, P37 and N059. P07 took
+0.07 s dense + 2.37 s reranking (selected dense ranks 1, 3, 4, 5, 2).
+P37 took 0.05 s + 2.55 s (ranks 1, 10, 4, 6, 9).
+N059 took 0.04 s + 2.34 s (ranks 1, 2, 6, 4, 5).
+These three timings exclude model setup and answer generation; they establish
+local execution and rank changes, not answer accuracy.
+No hosted requests were made. Next run a paired failure/control diagnostic
+and measure accuracy, abstention, routing distribution, latency and cost.
+[Command](COMMANDS.md#run-router-v11-with-initial-evidence-and-coverage-checks).
+
+**Follow-up research:** The [V11 improvement review](ROUTER_V11_IMPROVEMENT_REVIEW.md)
+compares routing literature and industry patterns. A read-only, eight-question
+retrieval diagnostic holds the ten-candidate 0.6B scoring budget and five-chunk
+context fixed. Dense and RRF provide full annotated support in 2/8 and 6/8
+cases respectively after reranking, with mean local retrieval-plus-reranking
+times of 2.657 s and 2.966 s. Six selected cases are known V10 coverage failures.
+The proposed next candidate uses hybrid initial retrieval, followed by
+requirement-level evidence grounding and gap-focused Agentic handoff.
+No workflow changes or hosted tests were made during the review.
+
+## V10 full benchmark failure localization — 2026-12-19
+
+All 152 existing traces on V10's 38 incorrect questions were independently
+matched to PostgreSQL. Twenty cases have a completion/explicitness omission
+with supporting evidence, four have an incorrect scope/date/verdict/timestamp,
+nine lack a needed document detail, three stop with incomplete tool/policy
+evidence or failed recovery, and two frozen-record questions were routed to
+Simple. All 38 passed technical answer-status validation, and all 27 failed
+Simple routes reported `answered`. Six of these failed routes succeeded in
+standalone Simple with identical full model request inputs.
+
+Enhanced is correct where V10 fails on 18 questions; V10 is correct where
+Enhanced fails on 11. Fourteen Enhanced-only successes were routed to Simple.
+N059 shows a direct Agentic handoff problem: the Router preview contains the
+required table identifier, but direct Agentic starts without that evidence and
+its tool calls are rejected. N030 and N054 require frozen records and should
+not rely on reference DDL alone. The [full failure analysis](ROUTER_V10_200_FAILURE_ANALYSIS.md)
+records all 38 IDs, trace evidence, paired grades and proposed repairs. No
+runtime settings, grades or prompts changed. Next discuss and select a small
+repair for a controlled regression comparison.
+
+On the same 40 questions from the earlier diagnostic, the new evaluation
+scores V10 30/40 versus its previous 35/40 and Agentic 35/40 versus its
+previous 28/40. The prior standalone Agentic used V4; the new one uses V5
+and the status policy. V10's initial route distribution is identical on
+those 40 IDs; four previously correct Simple answers lose required details
+with identical traced model request inputs. The [overlap comparison](ROUTER_V10_200_FAILURE_ANALYSIS.md#why-the-40-question-diagnostic-and-full-benchmark-differ)
+records the paired results and variability. No new hosted requests ran.
+
+## Matched V10 benchmark answer evaluation — 2026-12-19
+
+All 800 answers in the verified recovered comparison have been graded against
+the unchanged explicit requirements by one editorial reviewer. The complete
+judgments, notes for incorrect answers, and replayed summary are saved locally.
+No additional model requests were made. The binary rubric requires every
+requested fact; evidence insufficiency is judged separately from technical
+validation and factual correctness.
+
+| Workflow | Correct / 200 | Accuracy | Abstention F1 | API cost | Median |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Simple | 120 | 60.0% | 0.609 | $0.045142 | 1.13 s |
+| Enhanced | 169 | 84.5% | 0.921 | $0.166139 | 9.04 s |
+| Always Agentic | 181 | 90.5% | 0.958 | $0.130137 | 37.62 s |
+| Router V10 | 162 | 81.0% | 0.971 | $0.115719 | 2.53 s |
+
+V10 has 19 fewer fully correct answers than Always Agentic, with 11.08%
+lower API cost and 93.27% lower median latency. On its 99 initial Simple
+routes, V10 scores 72 versus Agentic 87; on its 101 initial Agentic routes,
+it scores 90 versus Agentic 94. All judgments replay successfully. See the
+[full comparative results](ROUTER_V10_200_RESULTS.md) for question-group,
+split, paired-route and abstention measurements. Review the remaining errors
+before selecting a final Router policy; this is a single-reviewer development
+comparison on questions used during development.
+
+## Matched V10 benchmark recovery complete — 2026-12-19
+
+The owner completed recovery run `evaluation-20261218T233634083577Z`.
+Exactly 91 failed records were replaced; the other 709 are identical to
+the original records. All 800 selected traces match PostgreSQL. All 91
+recovery traces ended successfully, with zero new API connection errors.
+The original 800 traces are preserved. The source hash, question manifest,
+prices, prompt hashes, reranker configurations and dependency versions match,
+and offline replay reproduces the new runtime summary.
+
+| Workflow | Completed / 200 | Requests | Tokens | Estimated API cost | Median | p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Simple | 200 | 200 | 470,242 | $0.045142 | 1.13 s | 1.67 s |
+| Enhanced | 200 | 398 | 1,264,193 | $0.166139 | 9.04 s | 14.07 s |
+| Agentic | 200 | 484 | 1,188,890 | $0.130137 | 37.62 s | 87.71 s |
+| Router V10 | 200 | 569 | 1,081,380 | $0.115719 | 2.53 s | 68.86 s |
+
+The selected attempts have complete token usage. Router V10 costs 11.08%
+less and has 93.27% lower median latency and 21.49% lower p95 latency than
+Always Agentic, with 17.56% more model requests and 9.04% fewer tokens.
+It selects Simple 99/200 and Agentic 101/200 initially, and finishes with
+Simple 97/200 and Agentic 103/200 after two fallbacks (N005 and N032).
+Enhanced is not a V10 routing option. There were 18 nonterminal incomplete
+Enhanced selector responses, with answer generation continuing where evidence
+was available. The Router decision requests cost $0.026439275 in total.
+The selected-attempt cost is $0.457136725 across all four arms. The discarded
+connection-failed attempts contain 228 requests, 226 with missing usage;
+their full cost cannot be established. Their two recorded usages cost $0.0002697.
+The selected runtime comparison excludes their execution overhead, which is
+recorded separately in `run_integrity.json` alongside the recovery lineage.
+
+No semantic judgments have been assigned. The next step is to grade all 800
+answers consistently against the unchanged 200-case requirements, then replay
+quality and abstention metrics. The verified combined record and integrity
+report are under `outputs/evaluation/evaluation-20261218T233634083577Z/`.
+No new hosted calls were made in this verification.
+
 ## Matched V10 benchmark integrity check — 2026-12-19
 
 The 200-question run `evaluation-20261218T133017043069Z` completed its

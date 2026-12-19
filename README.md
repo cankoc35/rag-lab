@@ -36,6 +36,13 @@ and Agentic. A reviewed-answer variant validates source references and
 calculations, and preserves evidence during Agentic fallback. A conditional
 review candidate uses the model's evidence status and repairs only invalid
 answer outputs.
+The V11 candidate combines dense and full-text search with RRF, reranks ten
+candidates with `Qwen/Qwen3-Reranker-0.6B`, and assesses requirements against the
+five selected full chunks. The selected workflow receives the source-grounded
+findings and evidence gaps; Agentic can use focused search suggestions.
+Both routed workflows check answer completeness in their existing model calls.
+The joint-answer V11 policy also generates the Simple answer in the routing
+request when evidence is sufficient.
 
 ### Simple RAG
 

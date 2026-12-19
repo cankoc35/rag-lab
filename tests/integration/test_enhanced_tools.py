@@ -470,6 +470,210 @@ class EnhancedToolIntegrationTests(unittest.TestCase):
         self.assertEqual([call["name"] for call in attempt["model_calls"]],
                          ["router_decision", "agentic_turn_1", "agentic_turn_2"])
 
+    def test_v11_direct_agentic_uses_router_evidence_to_ground_tool_call(self):
+        question = "What is the recorded customer row estimate?"
+        chunk = {**self.documents[0], "text": "The customer table is atlas_app.customers."}
+        requirements = [
+            {"fact": "Customer table name", "supported": True, "evidence_type": "document",
+             "source_labels": ["S1"], "detail": "atlas_app.customers", "search_query": ""},
+            {"fact": "Recorded customer row estimate", "supported": False, "evidence_type": "sandbox_record",
+             "source_labels": [], "detail": "The estimate requires a frozen record.", "search_query": ""},
+        ]
+        decision = json.dumps({"workflow": "agentic", "requirements": requirements})
+        call = {"name": "get_table_statistics", "call_id": "stats", "arguments": '{"table_name":"atlas_app.customers"}'}
+        final = json.dumps({"answer": "The estimate is 12,000 rows. [S2]", "status": "answered"})
+        self.client.responses.create.side_effect = [response(decision), response(calls=[call]), response(final)]
+        with (patch("scripts.run_agentic_rag.get_embedding_index"),
+              patch("rag_workflow_lab.tracing.retrieve_hybrid", return_value=[chunk]) as retrieve):
+            result = answer_routed(self.reader, self.writer, self.embedder, self.client, self.generator,
+                                   "fixture-documents", question, run_id="v11", question_id="customer",
+                                   prompt_version="router_v11", agentic_registry=atlas_tools(self.reader, self.embedder.settings),
+                                   router_rerank_options={"score_passage": self.scorer, "reranker_settings": self.reranker})
+        retrieve.assert_called_once()
+        self.assertEqual(result["answer"], "The estimate is 12,000 rows. [S2]")
+        self.assertEqual(result["tool_results"][0]["result"]["estimated_rows"], 12000)
+        attempt = read_attempt(self.writer, "v11", "routed", "customer", 0)
+        self.assertEqual(attempt["rejected_tool_calls"], 0)
+        self.assertEqual(attempt["configuration"]["router"]["agentic_initial_chunk_ids"], [chunk["chunk_id"]])
+        self.assertEqual(attempt["configuration"]["answer_evidence_version"], "answer_status_v2")
+        self.assertEqual([call["name"] for call in attempt["model_calls"]], ["router_decision", "agentic_turn_1", "agentic_turn_2"])
+        first_request = self.client.responses.create.call_args_list[1].kwargs
+        payload = json.loads(first_request["input"][0]["content"])
+        self.assertEqual(payload["sources"][0]["text"], chunk["text"])
+        self.assertEqual(payload["question_requirements"], requirements)
+        self.assertIn("opening verdict and final conclusion agree", first_request["instructions"])
+
+    def test_v11_can_answer_from_initial_chunks_with_no_extra_model_or_tool_call(self):
+        question = "What is the lag limit?"
+        requirements = [{"fact": "Lag limit", "supported": True, "evidence_type": "document",
+                         "source_labels": ["S1"], "detail": "5 seconds", "search_query": ""}]
+        answer = json.dumps({"answer": "The limit is 5 seconds. [S1]", "status": "answered"})
+        documents = [{**self.documents[0], "chunk_id": f"candidate-{n}",
+                      "text": f"Candidate {n}. The lag limit is 5 seconds."} for n in range(1, 11)]
+        expected = [item["chunk_id"] for item in reversed(documents[5:])]
+        for workflow in ("simple", "agentic"):
+            with self.subTest(workflow=workflow):
+                self.client.responses.create.reset_mock()
+                decision = json.dumps({"workflow": workflow, "requirements": requirements})
+                self.client.responses.create.side_effect = [response(decision), response(answer)]
+                scorer = Mock(side_effect=[n / 100 for n in range(1, 11)])
+                with patch("rag_workflow_lab.tracing.retrieve_hybrid", return_value=documents) as retrieve:
+                    result = answer_routed(self.reader, self.writer, self.embedder, self.client, self.generator,
+                                           "fixture-documents", question, run_id="v11", question_id=workflow,
+                                           prompt_version="router_v11", agentic_registry={},
+                                           router_rerank_options={"score_passage": scorer, "reranker_settings": self.reranker})
+                retrieve.assert_called_once()
+                self.assertEqual(retrieve.call_args.kwargs["limit"], 10)
+                self.assertEqual(scorer.call_count, 10)
+                self.assertEqual(result["routing"]["pre_retrieval"]["chunk_ids"], expected)
+                self.assertEqual(result["routing"]["pre_retrieval"]["method"], "hybrid_reranked")
+                routing_request = self.client.responses.create.call_args_list[0].kwargs
+                candidates = json.loads(routing_request["input"])["document_candidates"]
+                self.assertEqual([item["text"] for item in candidates],
+                                 [item["text"] for item in reversed(documents[5:])])
+                self.assertEqual(result["answer"], "The limit is 5 seconds. [S1]")
+                self.assertEqual(result["routing"]["final_workflow"], workflow)
+                self.assertEqual(self.client.responses.create.call_count, 2)
+                attempt = read_attempt(self.writer, "v11", "routed", workflow, 0)
+                self.assertEqual(attempt["tools"], [])
+                span_input, span_output = self.writer.execute(
+                    "SELECT inputs, outputs FROM spans WHERE trace_id=%s AND name='router_rerank'",
+                    (result["trace_id"],)).fetchone()
+                self.assertEqual(len(span_input["candidates"]), 10)
+                self.assertEqual(span_output["selected_chunk_ids"], expected)
+                self.assertEqual(span_output["ranking"][0]["rrf_rank"], 10)
+
+    def test_v11_passes_focused_document_gap_to_agentic(self):
+        question = "What is the backup verification procedure?"
+        requirements = [{"fact": "Backup verification procedure", "supported": False,
+                         "evidence_type": "document", "source_labels": [],
+                         "detail": "Only the replica policy was found.", "search_query": "backup checksum verification"}]
+        decision = json.dumps({"workflow": "agentic", "requirements": requirements})
+        final = json.dumps({"answer": "The procedure is unavailable in the supplied evidence.",
+                            "status": "insufficient_evidence"})
+        self.client.responses.create.side_effect = [response(decision), response(final)]
+        with patch("rag_workflow_lab.tracing.retrieve_hybrid", return_value=self.documents[:1]):
+            result = answer_routed(self.reader, self.writer, self.embedder, self.client, self.generator,
+                                   "fixture-documents", question, run_id="v11", question_id="gap",
+                                   prompt_version="router_v11", agentic_registry={},
+                                   router_rerank_options={"score_passage": self.scorer, "reranker_settings": self.reranker})
+        payload = json.loads(self.client.responses.create.call_args_list[1].kwargs["input"][0]["content"])
+        self.assertEqual(payload["question_requirements"], requirements)
+        self.assertEqual(result["routing"]["final_workflow"], "agentic")
+        self.assertEqual(self.client.responses.create.call_count, 2)
+
+    def test_v11_simple_uses_requirements_and_falls_back_on_missing_evidence(self):
+        question = "What is the lag limit and recorded lag for atlas-replica-01?"
+        # Simulate Luna incorrectly classifying a recorded fact as a supported document fact.
+        requirements = [
+            {"fact": "Policy limit", "supported": True, "evidence_type": "document",
+             "source_labels": ["S1"], "detail": "5 seconds", "search_query": ""},
+            {"fact": "Recorded lag", "supported": True, "evidence_type": "document",
+             "source_labels": ["S1"], "detail": "Claimed recorded lag", "search_query": ""},
+        ]
+        decision = json.dumps({"workflow": "simple", "requirements": requirements})
+        first = json.dumps({"answer": "The limit is 5 seconds [S1]. The observation is missing.",
+                            "status": "insufficient_evidence"})
+        final = json.dumps({"answer": "The limit is 5 seconds [S1] and observed lag is 12 seconds [S2].",
+                            "status": "answered"})
+        self.client.responses.create.side_effect = [response(decision), response(first), response(calls=[self.call]), response(final)]
+        with (patch("scripts.run_agentic_rag.get_embedding_index"),
+              patch("rag_workflow_lab.tracing.retrieve_hybrid", return_value=self.documents[:1]) as retrieve):
+            result = answer_routed(self.reader, self.writer, self.embedder, self.client, self.generator,
+                                   "fixture-documents", question, run_id="v11", question_id="fallback",
+                                   prompt_version="router_v11", agentic_registry=atlas_tools(self.reader, self.embedder.settings),
+                                   router_rerank_options={"score_passage": self.scorer, "reranker_settings": self.reranker})
+        retrieve.assert_called_once()
+        self.assertEqual(result["routing"]["final_workflow"], "agentic")
+        self.assertTrue(result["ok"])
+        requests = self.client.responses.create.call_args_list
+        self.assertEqual(len(requests), 4)
+        simple_request = requests[1].kwargs
+        agentic_payload = json.loads(requests[2].kwargs["input"][0]["content"])
+        expected = requirements
+        self.assertEqual(json.loads(simple_request["input"])["question_requirements"], expected)
+        self.assertIn("opening verdict and final conclusion agree", simple_request["instructions"])
+        self.assertEqual(agentic_payload["question_requirements"], expected)
+        self.assertEqual(agentic_payload["sources"][0]["label"], "S1")
+        attempt = read_attempt(self.writer, "v11", "routed", "fallback", 0)
+        self.assertEqual([call["name"] for call in attempt["model_calls"]],
+                         ["router_decision", "answer", "agentic_turn_1", "agentic_turn_2"])
+
+    def run_joint_question(self, question, decision, *responses, registry=None):
+        self.client.responses.create.side_effect = [response(json.dumps(decision)), *responses]
+        with patch("rag_workflow_lab.tracing.retrieve_hybrid", return_value=self.documents[:1]):
+            result = answer_routed(
+                self.reader, self.writer, self.embedder, self.client, self.generator,
+                "fixture-documents", question, run_id="v11-joint", question_id="joint",
+                prompt_version="router_v11_joint", agentic_registry=registry,
+                router_rerank_options={"score_passage": self.scorer, "reranker_settings": self.reranker},
+            )
+        return result, read_attempt(self.writer, "v11-joint", "routed", "joint", 0)
+
+    def test_v11_joint_simple_answers_in_the_routing_request(self):
+        requirement = {"fact": "Lag limit", "supported": True, "evidence_type": "document",
+                       "source_labels": ["S1"], "detail": "5 seconds", "search_query": ""}
+        decision = {"workflow": "simple", "requirements": [requirement],
+                    "answer": "The limit is 5 seconds. [S1]", "status": "answered"}
+        result, attempt = self.run_joint_question("What is the lag limit?", decision)
+        self.assertEqual(result["answer"], decision["answer"])
+        self.assertEqual(result["outcome"], "answered")
+        self.assertEqual(result["sources"][0]["label"], "S1")
+        self.assertTrue(result["routing"]["joint_answer"])
+        self.assertEqual(attempt["configuration"]["answer_prompt"]["source"], "router_decision")
+        self.assertEqual([call["name"] for call in attempt["model_calls"]], ["router_decision"])
+        self.client.responses.create.assert_called_once()
+        schema = self.client.responses.create.call_args.kwargs["text"]["format"]["schema"]
+        self.assertEqual(schema["required"], ["workflow", "requirements", "answer", "status"])
+
+    def test_v11_joint_repairs_invalid_citations_without_regenerating_valid_answers(self):
+        requirement = {"fact": "Lag limit", "supported": True, "evidence_type": "document",
+                       "source_labels": ["S1"], "detail": "5 seconds", "search_query": ""}
+        decision = {"workflow": "simple", "requirements": [requirement],
+                    "answer": "The limit is 5 seconds. [S9]", "status": "answered"}
+        final = json.dumps({"answer": "The limit is 5 seconds. [S1]", "status": "answered"})
+        result, attempt = self.run_joint_question("What is the lag limit?", decision, response(final))
+        self.assertEqual(result["answer"], "The limit is 5 seconds. [S1]")
+        self.assertEqual([call["name"] for call in attempt["model_calls"]], ["router_decision", "answer_review"])
+
+    def test_v11_joint_insufficient_answer_reuses_evidence_in_agentic_fallback(self):
+        requirement = {"fact": "Lag detail", "supported": True, "evidence_type": "document",
+                       "source_labels": ["S1"], "detail": "A lag policy is available.", "search_query": ""}
+        decision = {"workflow": "simple", "requirements": [requirement],
+                    "answer": "The policy limit is 5 seconds [S1]; the observation is missing.",
+                    "status": "insufficient_evidence"}
+        final = json.dumps({"answer": "The observed lag is 12 seconds. [S2]", "status": "answered"})
+        with patch("scripts.run_agentic_rag.get_embedding_index"):
+            registry = atlas_tools(self.reader, self.embedder.settings)
+            result, attempt = self.run_joint_question(
+                "What is the observed lag for atlas-replica-01?", decision,
+                response(calls=[self.call]), response(final), registry=registry,
+            )
+        self.assertEqual(result["routing"]["final_workflow"], "agentic")
+        payload = json.loads(self.client.responses.create.call_args_list[1].kwargs["input"][0]["content"])
+        self.assertEqual(payload["candidate_answer"], decision["answer"])
+        self.assertEqual(payload["question_requirements"], [requirement])
+        self.assertEqual([call["name"] for call in attempt["model_calls"]],
+                         ["router_decision", "agentic_turn_1", "agentic_turn_2"])
+
+    def test_v11_joint_discards_answer_if_requirements_need_a_sandbox_tool(self):
+        requirement = {"fact": "Observed lag", "supported": True, "evidence_type": "sandbox_record",
+                       "source_labels": ["S1"], "detail": "The document gives a limit.", "search_query": ""}
+        decision = {"workflow": "simple", "requirements": [requirement],
+                    "answer": "The observed lag is 5 seconds. [S1]", "status": "answered"}
+        final = json.dumps({"answer": "The observed lag is 12 seconds. [S2]", "status": "answered"})
+        with patch("scripts.run_agentic_rag.get_embedding_index"):
+            registry = atlas_tools(self.reader, self.embedder.settings)
+            result, attempt = self.run_joint_question(
+                "What is the observed lag for atlas-replica-01?", decision,
+                response(calls=[self.call]), response(final), registry=registry,
+            )
+        self.assertEqual(result["routing"]["selected_workflow"], "agentic")
+        self.assertFalse(result["routing"]["joint_answer"])
+        self.assertEqual(result["answer"], "The observed lag is 12 seconds. [S2]")
+        self.assertEqual([call["name"] for call in attempt["model_calls"]],
+                         ["router_decision", "agentic_turn_1", "agentic_turn_2"])
+
     def test_v10_standalone_uses_matching_simple_and_agentic_status_policy(self):
         question = "What is the observed lag for atlas-replica-01?"
         missing = json.dumps({"answer": "No observation in the documents.", "status": "insufficient_evidence"})

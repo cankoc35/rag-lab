@@ -7,6 +7,17 @@ The owner rejected MLflow on 2026-11-16. Project-owned PostgreSQL tracing is
 the new direction. Its [code and migration](TRACING_PLAN.md) were subsequently
 applied on the owner's instruction and verified with one real P04 query.
 
+**Router V11 candidate, 2026-12-19:** Rerank ten hybrid RRF candidates with
+`Qwen/Qwen3-Reranker-0.6B`, keep five, and reuse those chunks in
+Agentic, assess coverage with source-grounded requirements and gaps at routing time,
+and strengthen answer completeness in the existing model request. The
+implementation and local tests are complete. The 14-question saved failure
+and control comparison is complete (11/14 correct). Review the remaining
+three omissions and the API-cost trade-off. The joint routing and Simple
+answer diagnostic completed with 10/14 correct, 21 versus 33 API requests,
+and 30.4% lower estimated API cost. The Router-only 200-question benchmark
+launcher is ready for the owner to run.
+
 **Router V10 candidate, 2026-12-18:** Use the model's evidence-sufficiency
 status with technical output and citation validation, and a single conditional
 repair. The 40-question diagnostic is complete. The owner now requests a

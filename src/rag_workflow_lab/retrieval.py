@@ -83,11 +83,11 @@ def retrieve_reranked(connection, embedder: NomicEmbedder, index_id: str, questi
     return rerank_candidates(question, candidates, score_passage)[:limit]
 
 
-def rerank_candidates(question: str, candidates: list[dict], score_passage) -> list[dict]:
+def rerank_candidates(question: str, candidates: list[dict], score_passage, *, rank_field="rrf_rank") -> list[dict]:
     """Score whole passages and retain all results so tracing can inspect the ranking."""
     ranked = []
     for rank, match in enumerate(candidates, 1):
         passage = " > ".join(match["metadata"]["heading_path"]) + "\n\n" + match["text"]
-        ranked.append({**match, "rrf_rank": rank, "reranker_score": score_passage(question, passage)})
-    ranked.sort(key=lambda item: (-item["reranker_score"], item["rrf_rank"]))
+        ranked.append({**match, rank_field: rank, "reranker_score": score_passage(question, passage)})
+    ranked.sort(key=lambda item: (-item["reranker_score"], item[rank_field]))
     return ranked

@@ -31,7 +31,8 @@ TOOL_EVIDENCE_VERSION = "agentic_tool_evidence_v2"
 
 
 def answer_question(client, generator: GeneratorSettings, question: str, registry: dict, *,
-                    writer=None, trace_id=None, reader=None, reviewed=False, status_mode=False, initial_context=None) -> dict:
+                    writer=None, trace_id=None, reader=None, reviewed=False, status_mode=False, initial_context=None,
+                    status_version=answer_status.VERSION) -> dict:
     """Run bounded tool selection and return the cited answer with the tool results."""
     tools = [entry["definition"] for entry in registry.values()]
     preserve_evidence = reviewed or status_mode
@@ -39,23 +40,29 @@ def answer_question(client, generator: GeneratorSettings, question: str, registr
     prompt_file = files("rag_workflow_lab").joinpath(f"prompts/{controller_version}.md")
     instructions = prompt_file.read_text(encoding="utf-8")
     if status_mode:
-        instructions = answer_evidence.add_instructions(instructions, answer_status.VERSION)
+        instructions = answer_evidence.add_instructions(instructions, status_version)
     history = [{"role": "user", "content": question}]
     evidence = [question]
     decisions, tool_results, sources = [], [], []
     seen_call_ids = set()
     chunks = []
     prior_answer = None
+    question_requirements = []
     if initial_context is not None:
         chunks = list(initial_context["chunks"])
         tool_results = list(initial_context["tool_results"])
-        prior_answer = {"reviewed_candidate": initial_context["answer"],
-                        "initial_candidate": initial_context.get("initial_candidate")}
+        question_requirements = initial_context.get("question_requirements", [])
         existing, sources = build_mixed_answer_input(question, chunks, tool_results)
-        history = [{"role": "user", "content": json.dumps({**json.loads(existing),
-                    "candidate_answer": initial_context["answer"],
-                    "initial_candidate": initial_context.get("initial_candidate"),
-                    "candidate_requirements": initial_context["requirements"]}, ensure_ascii=False)}]
+        payload = json.loads(existing)
+        if "answer" in initial_context:
+            prior_answer = {"reviewed_candidate": initial_context["answer"],
+                            "initial_candidate": initial_context.get("initial_candidate")}
+            payload.update(candidate_answer=initial_context["answer"],
+                           initial_candidate=initial_context.get("initial_candidate"),
+                           candidate_requirements=initial_context["requirements"])
+        if question_requirements:
+            payload["question_requirements"] = question_requirements
+        history = [{"role": "user", "content": json.dumps(payload, ensure_ascii=False)}]
         evidence.extend(evidence_text(chunk) for chunk in chunks)
         for result in tool_results:
             evidence.extend(_observation_evidence(result))
@@ -105,7 +112,8 @@ def answer_question(client, generator: GeneratorSettings, question: str, registr
             if (reviewed and sources) or status_mode:
                 answer = generate_final_answer(client, generator, question, tool_results, writer=writer,
                                                trace_id=trace_id, chunks=chunks, reviewed=reviewed, status_mode=status_mode,
-                                               candidate=response, prior_answer=prior_answer)
+                                               candidate=response, prior_answer=prior_answer, status_version=status_version,
+                                               question_requirements=question_requirements)
             else:
                 answer = _answer_result(response, sources, controller_version)
             break
@@ -158,13 +166,15 @@ def answer_question(client, generator: GeneratorSettings, question: str, registr
     else:
         answer = generate_final_answer(client, generator, question, tool_results, writer=writer,
                                        trace_id=trace_id, max_attempts=requests_left, chunks=chunks, reviewed=reviewed,
-                                       status_mode=status_mode, prior_answer=prior_answer)
+                                       status_mode=status_mode, prior_answer=prior_answer, status_version=status_version,
+                                       question_requirements=question_requirements)
 
     return {**answer, "tool_decisions": decisions, "tool_results": tool_results}
 
 
 def answer_with_trace(writer, trace_id, client, generator: GeneratorSettings, question: str, registry: dict,
-                      *, reader=None, reviewed=False, status_mode=False, initial_context=None) -> dict:
+                      *, reader=None, reviewed=False, status_mode=False, initial_context=None,
+                      status_version=answer_status.VERSION) -> dict:
     """Run Agentic on an open trace and finish it with the answer outcome."""
     update_trace_configuration(writer, trace_id, {
         "generator": asdict(generator),
@@ -183,12 +193,13 @@ def answer_with_trace(writer, trace_id, client, generator: GeneratorSettings, qu
                                                        "answer_review_version": answer_evidence_v3.REVIEW_VERSION,
                                                        "max_review_requests": 1})
     if status_mode:
-        update_trace_configuration(writer, trace_id, {"answer_evidence_version": answer_status.VERSION,
+        update_trace_configuration(writer, trace_id, {"answer_evidence_version": status_version,
                                                        "answer_review_version": answer_status.REVIEW_VERSION,
                                                        "answer_review_policy": "technical_validation_only",
                                                        "max_review_requests": 1})
     result = answer_question(client, generator, question, registry, writer=writer, trace_id=trace_id, reader=reader,
-                             reviewed=reviewed, status_mode=status_mode, initial_context=initial_context)
+                             reviewed=reviewed, status_mode=status_mode, initial_context=initial_context,
+                             status_version=status_version)
     if result.get("review_status"):
         update_trace_configuration(writer, trace_id, {"answer_review_status": result["review_status"]})
     error = None if result["ok"] else {
@@ -272,19 +283,22 @@ def run_next_action(client, generator: GeneratorSettings, question: str, first_a
 
 def generate_final_answer(client, generator: GeneratorSettings, question: str, tool_results: list[dict], *,
                           writer=None, trace_id=None, max_attempts=MAX_MODEL_REQUEST_ATTEMPTS,
-                          chunks=(), reviewed=False, status_mode=False, candidate=None, prior_answer=None) -> dict:
+                          chunks=(), reviewed=False, status_mode=False, candidate=None, prior_answer=None,
+                          status_version=answer_status.VERSION, question_requirements=()) -> dict:
     """Generate a final answer from executed tools and validate its citation labels."""
     prompt, sources = build_mixed_answer_input(question, chunks, tool_results)
     response = None
     if sources or (status_mode and candidate is not None):
         instructions = files("rag_workflow_lab").joinpath(f"prompts/{ANSWER_PROMPT_VERSION}.md").read_text(encoding="utf-8")
+        if question_requirements:
+            prompt = json.dumps({**json.loads(prompt), "question_requirements": question_requirements}, ensure_ascii=False)
         if reviewed or status_mode:
             if prior_answer is not None:
                 prompt = json.dumps({**json.loads(prompt), "prior_answer": prior_answer}, ensure_ascii=False)
         if status_mode:
             response = answer_status.generate_answer(client, generator, prompt=prompt, instructions=instructions,
                                                      sources=sources, writer=writer, trace_id=trace_id,
-                                                     candidate=candidate, max_attempts=max_attempts)
+                                                     candidate=candidate, max_attempts=max_attempts, version=status_version)
         elif reviewed:
             response = answer_evidence_v3.generate_reviewed_answer(
                 client, generator, prompt=prompt, instructions=instructions, writer=writer, trace_id=trace_id,

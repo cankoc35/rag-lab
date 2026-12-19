@@ -97,6 +97,20 @@ Enhanced workflow with no observation-driven replanning. Tool storage and
 the selector/execution integration is now implemented as described below.
 Parallel independent calls remain a proposal; dependent planning is not implemented.
 
+**Router V11 candidate, 2026-12-19:** Retrieve ten hybrid RRF candidates and rerank
+them with `Qwen/Qwen3-Reranker-0.6B`. A routing request identifies requirements
+from the question and reports whether the five highest-scoring full chunks support
+each with a source-label mapping, evidence type and a finding or gap.
+There is no reranker score threshold. An unsupported requirement leads to Agentic, which receives the
+retrieved chunks as initial evidence. Both routes receive the question-derived
+requirements and use `answer_status_v2` to check completeness and consistency
+in the existing answer request. Additional tool decisions remain with Agentic.
+The joint-answer V11 candidate uses the same routing assessment and returns
+the final Simple answer and evidence status in the routing response. Simple
+validates the candidate and repairs only invalid outputs. Agentic receives
+the initial evidence when selected or when Simple reports insufficient
+evidence. A separate two-call V11 policy remains available for comparison.
+
 **Router V10 candidate, 2026-12-18:** Use the V9 initial routes and retained
 fallback evidence. The answer model reports `answered` or
 `insufficient_evidence`. Python checks the output contract and source labels;

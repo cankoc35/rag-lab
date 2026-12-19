@@ -1,6 +1,6 @@
 # Project context
 
-**Updated:** 2026-12-18. This file records purpose and lasting decisions.
+**Updated:** 2026-12-19. This file records purpose and lasting decisions.
 Use [STATUS](STATUS.md) for progress, [ROADMAP](ROADMAP.md) for sequence,
 [HANDOFF](HANDOFF.md) for code/artifacts and [history](STATUS_HISTORY.md) for
 dated implementation details. Repository: `/Users/cankoc/Desktop/rag-workflow-lab`.
@@ -14,6 +14,18 @@ The final thesis title, research question, contribution and protocol remain open
 This is not the MOTIF-RAG evaluation library.
 
 **Owner decisions:**
+
+- **2026-12-19, Router V11 candidate:** Retrieve ten fused dense/full-text
+  candidates with RRF, rerank with `Qwen/Qwen3-Reranker-0.6B` and retain five
+  chunks without a score gate. Assess question-derived requirements with
+  evidence types, source labels, findings and gaps before choosing Simple.
+  Pass these assessments and any missing-document search suggestions together
+  with the initial chunks to the selected workflow. Agentic retains control of
+  tool calls. Use an explicit answer-completeness check within the existing
+  model response. The owner subsequently approved the joint-answer V11 policy,
+  which generates the Simple answer in the initial routing request and reuses
+  the existing technical validation, conditional repair and Agentic fallback.
+  Keep the earlier V11 and V10 policies available for comparison.
 
 - **2026-12-18, Router V10 candidate:** Let the answer model report whether
   its evidence is sufficient. Keep technical completion, response-schema

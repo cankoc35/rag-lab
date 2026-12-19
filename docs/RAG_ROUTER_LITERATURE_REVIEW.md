@@ -1,5 +1,9 @@
 # RAG routing and tool use literature review
 
+For the 19 December follow-up on Router V11, see the
+[improvement review](ROUTER_V11_IMPROVEMENT_REVIEW.md), including its paired
+dense-versus-RRF local retrieval diagnostic and proposed next steps.
+
 Reviewed 2026-12-14. This focused review covers all ten papers in the
 repository's adaptive RAG collection, relevant papers in its main collection,
 and additional primary papers located online. The comparisons below identify

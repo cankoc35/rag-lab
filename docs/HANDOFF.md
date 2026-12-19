@@ -25,16 +25,61 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
-- **Matched 200-question V10 comparison:** The owner completed all 800 attempts
-  and all match PostgreSQL. The run has 91 terminal API connection failures
-  (all four arms on P85–P106, Simple and Router on P84, Simple on P107).
-  The common successful subset contains 176 IDs. Full-run cost and quality
-  are pending. The recovery launcher
-  `scripts/recover_evaluation_200_v10.sh --call-api` retries exactly those 91
-  attempts and merges the checkpoints with the 709 retained records. Await the
-  owner's execution, verify the merged run and grade the full matched set.
-  [Recovery command](COMMANDS.md#recover-the-91-failed-v10-benchmark-attempts).
-  [Integrity check](STATUS.md#matched-v10-benchmark-integrity-check--2026-12-19).
+- **Joint-answer V11:** The `v11-joint` policy generates a cited Simple
+  answer in the routing response. Existing output validation, conditional
+  repair and Agentic fallback remain in place. All 507 unit and 122 DB
+  integration tests passed. Use
+  `bash scripts/run_router_v11_200.sh --call-api` for the full Router-only
+  benchmark. The earlier `v11-coverage` mode remains available.
+  The matched 14-question live run has 10/14 fully correct versus 11/14
+  in coverage, with 21 versus 33 API calls and $0.007729 versus $0.011102
+  in estimated API cost. N030 is the only regression. All eleven Simple
+  answers came from one routing request. The 200-question run is pending.
+  [Status](STATUS.md#router-v11-joint-routing-and-answer-generation--2026-12-19).
+
+- **V11 improvement research:** [Review](ROUTER_V11_IMPROVEMENT_REVIEW.md)
+  records academic and industry sources and the local 8-question comparison.
+  At fixed ten-candidate reranking, RRF achieved 6/8 complete annotated
+  contexts versus dense 2/8, with 0.309 s greater mean local latency.
+  The owner subsequently approved and implemented the hybrid candidate,
+  source-grounded requirements and focused Agentic handoff.
+
+- **Router V11:** Ten hybrid RRF candidates are reranked by the pinned
+  `Qwen/Qwen3-Reranker-0.6B` profile. `router_v11.md` asks for per-requirement
+  evidence coverage over the five highest-scoring full chunks, with
+  evidence types, source labels, findings, gaps and optional search queries.
+  Both routes inherit these assessments and chunks;
+  `answer_status_v2.md` strengthens completeness and consistency guidance
+  for both routes. The saved `v10-all` remains reproducible, and
+  `--compare-routers v11-coverage` selects the new candidate. All 507 unit
+  and 118 DB integration tests passed. A live 14-question failure/control
+  diagnostic scored 11/14 versus V10's 4/14, Enhanced's 10/14 and Agentic's
+  11/14. Median latency was 6.40 s against Agentic's 32.13 s; V11 cost
+  $0.011102 versus $0.008719 for Agentic. The three remaining misses are
+  P58, P77 and P122. Read the grading and matched metrics before choosing
+  further changes.
+  [Status](STATUS.md#router-v11-hybrid-retrieval-and-grounded-handoff--2026-12-19).
+
+- **V10 full benchmark failure localization:** All 152 traces on the 38
+  failures were verified. Only two clear frozen-record routing errors were
+  found, with nine document-coverage gaps, three Agentic evidence/recovery
+  failures, 20 completeness omissions and four factual/consistency errors.
+  All failures passed technical validation. Consider preserving the Router's
+  existing retrieved evidence for direct Agentic, improving evidence-aware
+  selection and answer completeness. No runtime change was made.
+  [Detailed analysis](ROUTER_V10_200_FAILURE_ANALYSIS.md).
+
+- **Matched 200-question V10 comparison:** The recovery of 91 API connection
+  failures is complete and verified under `evaluation-20261218T233634083577Z`.
+  All 800 selected traces match PostgreSQL, 709 original records are unchanged,
+  and no terminal failures remain. All 800 answers are now graded: Simple
+  120/200, Enhanced 169/200, Agentic 181/200, and Router V10 162/200. V10 costs
+  $0.115719 versus Agentic's $0.130137, with medians of 2.53 s and 37.62 s.
+  The initial Router distribution is 99 Simple/101 Agentic with two
+  Simple-to-Agentic fallbacks. The review notes and replayed summary are saved;
+  assess the quality/efficiency tradeoff before selecting a final policy.
+  [Scored comparison](ROUTER_V10_200_RESULTS.md).
+  [Integrity and runtime results](STATUS.md#matched-v10-benchmark-recovery-complete--2026-12-19).
 
 - **V10 failure localization:** Five errors passed technical validation.
   Three lacked requested details, N049 contradicted its own verdict, and N070

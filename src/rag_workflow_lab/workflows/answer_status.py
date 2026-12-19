@@ -9,6 +9,8 @@ from rag_workflow_lab.validation import validate_citations
 
 
 VERSION = "answer_status_v1"
+COMPLETENESS_VERSION = "answer_status_v2"
+VERSIONS = (VERSION, COMPLETENESS_VERSION)
 REVIEW_VERSION = "answer_status_repair_v1"
 MAX_OUTPUT_TOKENS = 2000
 FORMAT = {
@@ -22,7 +24,7 @@ FORMAT = {
 }
 
 
-def validate_answer(response, sources, *, writer=None, trace_id=None):
+def validate_answer(response, sources, *, writer=None, trace_id=None, version=VERSION):
     """Check the response contract and citation labels, then use the model status."""
     answer, model_status, citations = "", None, None
     error = None
@@ -46,7 +48,7 @@ def validate_answer(response, sources, *, writer=None, trace_id=None):
                                   "sufficient" if model_status == "answered" else "insufficient_evidence"),
               "validation_error": error}
     if writer is not None:
-        span = start_span(writer, trace_id, "validation", "answer_status_validation", {"version": VERSION})
+        span = start_span(writer, trace_id, "validation", "answer_status_validation", {"version": version})
         finish_span(writer, span, outputs={key: result[key] for key in (
             "model_answer_status", "evidence_status", "citation_validation", "validation_error",
         )}, error={"type": "AnswerStatusError", "message": error} if error else None)
@@ -54,16 +56,16 @@ def validate_answer(response, sources, *, writer=None, trace_id=None):
 
 
 def generate_answer(client, generator, *, prompt, instructions, sources, writer=None, trace_id=None,
-                    candidate=None, max_attempts=MAX_MODEL_REQUEST_ATTEMPTS):
+                    candidate=None, max_attempts=MAX_MODEL_REQUEST_ATTEMPTS, version=VERSION):
     """Make at most one repair request after a technical output failure."""
     settings = replace(generator, max_output_tokens=max(generator.max_output_tokens, MAX_OUTPUT_TOKENS))
-    status_prompt = files("rag_workflow_lab").joinpath(f"prompts/{VERSION}.md").read_text(encoding="utf-8")
+    status_prompt = files("rag_workflow_lab").joinpath(f"prompts/{version}.md").read_text(encoding="utf-8")
     base = f"{instructions.rstrip()}\n\n{status_prompt}"
     if candidate is None:
         candidate = generate_with_trace(writer, trace_id, "answer", client, settings, instructions=base,
                                         prompt=prompt, text_format=FORMAT, max_attempts=max_attempts,
                                         return_on_request_error=True)
-    result = validate_answer(candidate, sources, writer=writer, trace_id=trace_id)
+    result = validate_answer(candidate, sources, writer=writer, trace_id=trace_id, version=version)
     if not result["validation_error"] or candidate is None:
         return result
     repair = files("rag_workflow_lab").joinpath(f"prompts/{REVIEW_VERSION}.md").read_text(encoding="utf-8")
@@ -72,4 +74,4 @@ def generate_answer(client, generator, *, prompt, instructions, sources, writer=
     response = generate_with_trace(writer, trace_id, "answer_review", client, settings,
                                    instructions=f"{base}\n\n{repair}", prompt=repair_input,
                                    text_format=FORMAT, max_attempts=1, return_on_request_error=True)
-    return validate_answer(response, sources, writer=writer, trace_id=trace_id)
+    return validate_answer(response, sources, writer=writer, trace_id=trace_id, version=version)
