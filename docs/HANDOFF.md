@@ -31,10 +31,20 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
   four policies. Standalone status mode and the split reranker profiles
   match the saved baseline. The pilot keeps `none`; the comparison
   records the effective generator settings. The offline checks passed.
-  The owner will run the benchmark; grade and compare its saved results
-  with the three-run V11 and earlier standalone results.
   For only the Router, run
   `caffeinate -i bash scripts/run_router_v11_200_low.sh --call-api`.
+  The four-arm low run is now verified and graded: Simple 127, Enhanced
+  162, Agentic 175 and Router V11 Joint 181 out of 200. One Agentic
+  attempt failed due to an API connection error. All 800 attempts use
+  low as recorded in their traces. The Router has 381 calls and 6.23 s
+  median latency versus Agentic's 454 and 43.10 s. Known API usage costs
+  $0.127321 and $0.118389 respectively; full costs are unknown because
+  of missing request usage. See [low results](LUNA_LOW_200_RESULTS.md).
+  Sixteen persistent Router failures remain for development.
+  The matched medium launcher is ready:
+  `caffeinate -i bash scripts/run_evaluation_200_medium.sh --call-api`.
+  It runs the same 800 attempts with medium reasoning effort; compare
+  the results with the low and none baselines.
 
 - **Joint-answer V11:** The `v11-joint` policy generates a cited Simple
   answer in the routing response. Existing output validation, conditional

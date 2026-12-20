@@ -53,6 +53,35 @@ The separate Router-only launcher
 `scripts/run_router_v11_200_low.sh` runs the same 200 questions with
 `low` for a direct comparison with the three saved Router-only runs.
 
+### Completed Luna reasoning-low comparison — 2026-12-20
+
+Run `evaluation-20261219T212641029577Z` recorded all 800 attempts.
+One Agentic attempt (N003) failed with an API connection error. All
+attempts were verified against PostgreSQL traces, with `low` effort on
+every hosted request. Editorial scores are Simple 127/200, Enhanced
+162/200, Agentic 175/200 and Router V11 Joint 181/200. The Router gains
+four correct answers against its three-run `none` mean, six against
+Agentic `low`, and uses 381 versus 454 API calls with 6.23 s versus
+43.10 s median latency. Recorded-usage estimates are $0.127321 and
+$0.118389 respectively; missing usage prevents exact total costs.
+The [complete comparison](LUNA_LOW_200_RESULTS.md) includes paired
+scores, question groups, reasoning tokens, latency, route shares and
+verification limitations. Two persistent Router failures recover
+(N030 and N058); sixteen remain. The pilot config still uses `none`.
+Review the quality/efficiency trade-off before a default change.
+
+### Luna reasoning-medium comparison prepared — 2026-12-20
+
+The owner requested a full comparison at `medium` reasoning effort.
+Run `scripts/run_evaluation_200_medium.sh --call-api` for 800 attempts
+with the same four policies, questions, prompts, rerankers, and output
+and tool budgets as the completed low comparison. The runner now accepts
+`medium` as an explicit reasoning-effort override and records the effective
+settings. Compare the saved medium results with the low and none runs.
+All 507 unit tests pass. An offline launcher and runner check verifies
+200 questions, four workflows and medium reasoning effort on all
+generator bindings. Live results are pending.
+
 ### Completed 200-question benchmark
 
 Run `evaluation-20261219T134226545463Z` completed 200/200, with no terminal

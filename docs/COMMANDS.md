@@ -1505,6 +1505,18 @@ Run the same 200 benchmark questions through Router V11 Joint. All Router
 and downstream model requests use `gpt-6-luna` with reasoning effort
 `low`. Compare the saved results with the three `none` Router runs.
 
+### Compare all four workflows with Luna reasoning set to medium
+
+```sh
+caffeinate -i bash scripts/run_evaluation_200_medium.sh --call-api
+```
+
+Run the same 200 questions through all four policies as in the low
+comparison (800 attempts). All hosted requests use `medium` reasoning
+effort. Compare accuracy, abstention, reasoning tokens, request counts,
+API cost, and latency with the saved low and none results. The previous
+output limits and tool budgets apply.
+
 ### Compare Enhanced rerankers using fixed Router v6 choices
 
 Use the 24 Enhanced choices from the completed v6 benchmark. Both arms

@@ -147,7 +147,7 @@ def main(argv=None) -> int:
                        help="Compare Enhanced rerankers on the fixed Enhanced choices in a saved v6 run.")
     parser.add_argument("--enhanced-reranker", choices=("4b", "0.6b"),
                         help="Enhanced reranker for full or routed batches (default 0.6b). Agentic uses 4b.")
-    parser.add_argument("--reasoning-effort", choices=("none", "low"),
+    parser.add_argument("--reasoning-effort", choices=("none", "low", "medium"),
                         help="Override the pilot generator reasoning effort for this evaluation.")
     parser.add_argument("--recover-from", type=Path, help="Retry only failed attempts in a saved v10-all comparison.")
     parser.add_argument("--call-api", action="store_true", help="Allow hosted requests and trace writes.")

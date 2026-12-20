@@ -12,6 +12,13 @@ applied on the owner's instruction and verified with one real P04 query.
 questions, using Router V11 Joint. The launcher is ready and offline
 verified. Compare the resulting 800 attempts with the saved `none`
 baselines before choosing further prompt or model changes.
+The [low comparison](LUNA_LOW_200_RESULTS.md) is complete. Router V11
+Joint scores 181/200 versus 175/200 for Agentic low and 177/200 mean
+for the three Router none runs. Review the sixteen persistent Router
+failures and the cost and latency trade-off before choosing the default.
+The owner requested a matched `medium` experiment across all four
+policies. The launcher is `scripts/run_evaluation_200_medium.sh`.
+Score its 800 attempts and compare with the low and none results.
 
 **Router V11 candidate, 2026-12-19:** Rerank ten hybrid RRF candidates with
 `Qwen/Qwen3-Reranker-0.6B`, keep five, and reuse those chunks in
