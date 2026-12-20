@@ -30,6 +30,8 @@ and graded: both policies score 181/200. Across two medium runs, Router
 scores 90.75% versus Agentic's 91.50%, reduces pooled median latency by
 84.32% and API calls by 19.88%, and has 3.15% higher estimated API cost.
 Use both runs for the presentation before implementing further changes.
+Prepare the final presentation incrementally as a landscape PDF. Draft
+the technical report after the presentation is complete.
 
 **Router V11 candidate, 2026-12-19:** Rerank ten hybrid RRF candidates with
 `Qwen/Qwen3-Reranker-0.6B`, keep five, and reuse those chunks in

@@ -136,6 +136,20 @@ standalone comparison workflow.
 Next, prepare the presentation from both medium runs and the historical
 comparisons. Preserve the proposed coverage improvements for development.
 
+### Final presentation started — 2026-12-21
+
+The owner will prepare the technical report after completing the
+presentation. A draft 16:9 PDF cover is in the local, ignored
+`docs/presentations/final-presentation/` folder, with a reproducible
+renderer. The owner approved the presentation title, Evaluating the
+Impact of Workflow Routing in RAG Systems.
+The owner approved the presentation research question and its inclusion
+in the public README: what is the impact of adding an adaptive workflow
+router to a RAG system on answer accuracy, latency, and API cost?
+Next, agree on the cover, then prepare the abstract and introduction
+incrementally. Propose public README additions at each relevant
+presentation step and apply them after the owner's approval.
+
 ### Completed 200-question benchmark
 
 Run `evaluation-20261219T134226545463Z` completed 200/200, with no terminal

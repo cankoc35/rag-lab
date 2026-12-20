@@ -64,6 +64,11 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
   with a 3.15% higher estimated API cost. See the
   [repeat results](LUNA_MEDIUM_REPEAT_200_RESULTS.md). Next, prepare
   presentation material using the verified results.
+  The final presentation draft is a 16:9 PDF in the ignored
+  `docs/presentations/final-presentation/` folder. Start with the cover
+  and add the remaining slides incrementally. The technical report
+  follows the completed presentation. Public README enrichment needs
+  the owner's approval at each relevant slide step.
 
 - **Joint-answer V11:** The `v11-joint` policy generates a cited Simple
   answer in the routing response. Existing output validation, conditional

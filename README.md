@@ -5,9 +5,13 @@ records from Atlas, a synthetic database sandbox. It can explain how PostgreSQL
 works or use recorded data to answer operational questions, such as whether a
 backup finished before its documented deadline.
 
-The project compares three retrieval-augmented generation (RAG) workflows to
-measure how different search and tool strategies affect answer quality,
-response time, and API cost.
+The project compares three retrieval-augmented generation (RAG) workflows
+and an adaptive router.
+
+**Research question**
+
+> What is the impact of adding an adaptive workflow router to a RAG system
+> on answer accuracy, latency, and API cost?
 
 ## How it works
 
