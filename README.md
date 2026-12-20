@@ -11,38 +11,29 @@ response time, and API cost.
 
 ## How it works
 
-[![The Router selects a workflow before retrieval. If routed Simple or Enhanced reports insufficient evidence, the question goes directly to Agentic once.](docs/assets/rag-pipeline.svg)](docs/assets/rag-pipeline.svg)
+[![Evidence-aware Router: hybrid retrieval, reranking, Simple or Agentic dispatch, evidence-preserving fallback, and standalone Enhanced RAG.](docs/assets/rag-pipeline.svg)](docs/assets/rag-pipeline.svg)
 
 ### Workflow router
 
-The Router sends the question to `gpt-6-luna` before retrieval. One routing
-request selects a workflow based on the evidence the question needs.
+The latest evaluated Router (V11 Joint) starts with hybrid retrieval. It
+merges dense and full-text search results with reciprocal rank fusion (RRF),
+reranks ten candidates with `Qwen/Qwen3-Reranker-0.6B`, and keeps the five
+highest-ranked complete chunks.
 
-- **Simple** when one document search can support the complete answer.
-- **Enhanced** when the question needs a recorded fact or separate evidence
-  lookups that can use identifiers from the question and documents.
-- **Agentic** when a later lookup depends on a value from an earlier tool
-  result, such as the table identified by a recorded query plan.
+One `gpt-6-luna` request assesses the required facts, supporting sources,
+and evidence gaps. It selects one of two workflows:
 
-The goal is to preserve answer accuracy while reducing total model requests
-and API cost. Routed Simple and Enhanced check source quotes during answer
-generation. If either reports insufficient evidence, Python runs Agentic
-once without a second routing request.
+- **Simple** when the retrieved documents support the complete answer.
+  The routing request also generates the cited answer.
+- **Agentic** when a fact requires additional retrieval or a sandbox tool.
+  Agentic receives the initial chunks and the Router's evidence assessment.
 
-An experimental evidence-aware Router also considers five document previews
-before making its workflow choice. If it selects Simple, the initial search
-results are reused for the answer. A two-route variant selects between Simple
-and Agentic. A reviewed-answer variant validates source references and
-calculations, and preserves evidence during Agentic fallback. A conditional
-review candidate uses the model's evidence status and repairs only invalid
-answer outputs.
-The V11 candidate combines dense and full-text search with RRF, reranks ten
-candidates with `Qwen/Qwen3-Reranker-0.6B`, and assesses requirements against the
-five selected full chunks. The selected workflow receives the source-grounded
-findings and evidence gaps; Agentic can use focused search suggestions.
-Both routed workflows check answer completeness in their existing model calls.
-The joint-answer V11 policy also generates the Simple answer in the routing
-request when evidence is sufficient.
+Python checks answer completion, JSON, and citation labels. If the Simple
+answer reports insufficient evidence or remains technically invalid after
+one repair, Agentic receives the available evidence for a single fallback.
+The goal is to preserve answer accuracy while reducing model requests,
+response time, and API cost. Simple, Enhanced, and Agentic can also run
+independently as comparison workflows.
 
 ### Simple RAG
 
@@ -89,7 +80,7 @@ its initial workflow and any fallback under the same trace.
   sandbox records, traces, and embeddings. PostgreSQL provides keyword search
   and pgvector supports similarity search.
 - **`nomic-ai/nomic-embed-text-v1.5`** creates embeddings locally.
-  **`Qwen/Qwen3-Reranker-0.6B`** reranks document chunks in Enhanced, and
+  **`Qwen/Qwen3-Reranker-0.6B`** reranks document chunks in Router and Enhanced, and
   **`Qwen/Qwen3-Reranker-4B`** handles Agentic document search.
 - **OpenAI `gpt-6-luna`** generates answers and makes routing and tool decisions.
 

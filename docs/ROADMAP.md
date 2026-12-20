@@ -25,10 +25,11 @@ The medium Router gains one correct answer over low. The
 document evidence and one incomplete Agentic abstention. Test
 requirement-linked joint answer fragments and atomic evidence coverage
 on failures and successful controls before selecting the final policy.
-For the presentation, repeat the current Always Agentic and Router V11
-Joint policies at medium effort on the same 200 questions using
-`scripts/run_router_agentic_200_medium.sh`. Compare the new 400 attempts
-with the original medium results before implementing further changes.
+The [presentation repeat](LUNA_MEDIUM_REPEAT_200_RESULTS.md) is complete
+and graded: both policies score 181/200. Across two medium runs, Router
+scores 90.75% versus Agentic's 91.50%, reduces pooled median latency by
+84.32% and API calls by 19.88%, and has 3.15% higher estimated API cost.
+Use both runs for the presentation before implementing further changes.
 
 **Router V11 candidate, 2026-12-19:** Rerank ten hybrid RRF candidates with
 `Qwen/Qwen3-Reranker-0.6B`, keep five, and reuse those chunks in

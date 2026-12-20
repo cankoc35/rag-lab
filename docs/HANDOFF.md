@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-12-20. Use [STATUS](STATUS.md) for the current boundary and
+**Updated:** 2026-12-21. Use [STATUS](STATUS.md) for the current boundary and
 [STATUS_HISTORY](STATUS_HISTORY.md) for dated evidence. Scaffolds are not features.
 
 ## Read first
@@ -57,8 +57,13 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
   Before presentation, the owner requested an unchanged medium repeat
   on Always Agentic and Router V11 Joint. Run
   `caffeinate -i bash scripts/run_router_agentic_200_medium.sh --call-api`
-  for the 400 attempts; the launcher is offline verified. Grade and compare
-  the repeat with the original medium results before changing the workflows.
+  for the 400 attempts. The repeat is now complete and graded:
+  both Always Agentic and Router score 181/200. Across both medium
+  runs the Router scores 363/400 versus Agentic's 366/400 and reduces
+  pooled median latency by 84.32% and total API calls by 19.88%,
+  with a 3.15% higher estimated API cost. See the
+  [repeat results](LUNA_MEDIUM_REPEAT_200_RESULTS.md). Next, prepare
+  presentation material using the verified results.
 
 - **Joint-answer V11:** The `v11-joint` policy generates a cited Simple
   answer in the routing response. Existing output validation, conditional

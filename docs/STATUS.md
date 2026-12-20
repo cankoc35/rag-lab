@@ -1,6 +1,6 @@
 # Current status
 
-**Last updated:** 2026-12-20. This is the current implementation boundary.
+**Last updated:** 2026-12-21. This is the current implementation boundary.
 Detailed dated records are in [STATUS_HISTORY.md](STATUS_HISTORY.md);
 plans are in [ROADMAP](ROADMAP.md), decisions in [PROJECT_CONTEXT](PROJECT_CONTEXT.md),
 and code/artifact paths in [HANDOFF](HANDOFF.md).
@@ -114,7 +114,27 @@ prompts and model settings remain unchanged. All 507 unit tests passed.
 An offline mocked runner check verified the two policies, 200 questions
 and matching generator, data, prompt and reranker settings against the
 saved medium run. The locked CLI and launcher argument checks passed.
-The hosted repeat and answer review are pending.
+
+
+### Completed medium repeat for the presentation — 2026-12-21
+
+Run `evaluation-20261220T174135867732Z` completed all 400 attempts.
+The read-only trace audit and editorial review are complete. Both
+Always Agentic and Router V11 Joint score 181/200. Router uses 390
+versus 492 API calls, 6.47 s versus 41.65 s median latency, and
+$0.150051 versus $0.143471 estimated API cost. Across both medium
+executions, Router scores 363/400 (90.75%) versus Agentic's 366/400
+(91.50%), with 84.32% lower pooled median latency, 19.88% fewer calls
+and 3.15% higher estimated API cost. Routing decisions agree on 198/200
+questions. See the [repeat comparison](LUNA_MEDIUM_REPEAT_200_RESULTS.md)
+for the presentation metrics, paired results and verification limitations.
+The [combined reasoning comparison](LUNA_REASONING_COMPARISON.md)
+reports none, low and medium for all four policies and the medium repeat.
+The public README diagram now shows the evaluated V11 Joint retrieval,
+two-route decision and evidence-preserving fallback, with Enhanced as a
+standalone comparison workflow.
+Next, prepare the presentation from both medium runs and the historical
+comparisons. Preserve the proposed coverage improvements for development.
 
 ### Completed 200-question benchmark
 

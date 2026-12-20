@@ -1,113 +1,108 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 776" role="img" aria-labelledby="title description">
-  <title id="title">Routed RAG workflow</title>
-  <desc id="description">The Router sends the user question to gpt-6-luna for one routing decision before retrieval. Direct document questions use Simple RAG. Questions requiring independent evidence lookups use Enhanced RAG. Questions requiring dependent tool calls use Agentic RAG. In routed Simple and Enhanced, answer generation also checks evidence. Insufficient evidence sends the question directly to Agentic once. Each path returns a cited answer or an abstention.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 872" role="img" aria-labelledby="title description">
+  <title id="title">Evidence-aware RAG workflow</title>
+  <desc id="description">Hybrid retrieval combines dense and full-text search using reciprocal rank fusion. The reranker scores ten candidates and returns five chunks. The Router uses gpt-6-luna to assess the evidence and select Simple or Agentic. Simple reuses the answer from the routing request. Missing evidence or an invalid answer after repair triggers Agentic once. Agentic reuses the initial chunks, searches documents and calls read-only sandbox tools within a five-request budget. Enhanced is a standalone comparison workflow.</desc>
   <defs>
-    <marker id="arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
-      <path d="M0 0 8 4 0 8Z" fill="#9bb1ce"/>
-    </marker>
-    <marker id="retry" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
-      <path d="M0 0 8 4 0 8Z" fill="#f5bd75"/>
-    </marker>
-    <marker id="loop" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
-      <path d="M0 0 8 4 0 8Z" fill="#73d6c6"/>
+    <marker id="arrow" viewBox="0 0 9 9" refX="8" refY="4.5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0 0 9 4.5 0 9Z" fill="#a4adb7"/>
     </marker>
     <style>
-      text { font-family: system-ui, -apple-system, Segoe UI, Arial, sans-serif; fill: #f1f6ff; }
-      .title { font-size: 27px; font-weight: 700; }
-      .heading { font-size: 22px; font-weight: 700; }
-      .step { font-size: 17px; font-weight: 700; }
-      .detail { font-size: 15.5px; fill: #bfcfe3; }
-      .caption { font-size: 14px; font-weight: 650; }
-      .box { fill: #172435; stroke: #405575; }
-      .line, .link, .retry, .loop { fill: none; stroke-width: 1.8; stroke-linejoin: round; }
-      .line, .link { stroke: #9bb1ce; }
-      .link { marker-end: url(#arrow); }
-      .retry { stroke: #f5bd75; stroke-dasharray: 5 4; marker-end: url(#retry); }
-      .loop { stroke: #73d6c6; marker-end: url(#loop); }
+      text { font-family: system-ui, -apple-system, Segoe UI, Arial, sans-serif; fill: #e6e9ed; }
+      .title { font-size: 26px; font-weight: 650; }
+      .heading { font-size: 20px; font-weight: 650; }
+      .step { font-size: 18px; font-weight: 600; }
+      .detail { font-size: 15px; fill: #c3c9d0; }
+      .caption { font-size: 14px; fill: #c3c9d0; }
+      .box { fill: #1c2128; stroke: #626b76; stroke-width: 1.3; }
+      .key { fill: #272d35; stroke: #a4adb7; stroke-width: 1.5; }
+      .line, .arrow, .fallback { fill: none; stroke: #a4adb7; stroke-width: 1.7; stroke-linejoin: round; }
+      .arrow, .fallback { marker-end: url(#arrow); }
+      .fallback { stroke-dasharray: 5 4; }
     </style>
   </defs>
 
-  <rect x="1" y="1" width="1118" height="774" rx="18" fill="#101827" stroke="#324059"/>
-  <text class="title" x="30" y="43">Routed RAG workflow</text>
+  <rect x="1" y="1" width="1118" height="870" rx="14" fill="#13171c" stroke="#3e454e"/>
+  <text class="title" x="32" y="43">Evidence-aware RAG workflow</text>
 
-  <rect class="box" x="30" y="86" width="204" height="68" rx="10"/>
-  <text class="step" x="132" y="126" text-anchor="middle">User question</text>
-  <path class="link" d="M234 120H266"/>
-  <rect x="266" y="70" width="822" height="101" rx="12" fill="#21354f" stroke="#7193be"/>
-  <text class="heading" x="290" y="100">Router</text>
-  <text class="detail" x="290" y="122">gpt-6-luna reads the question before retrieval.</text>
-  <text class="detail" x="290" y="141">Prefer the least costly workflow that can gather the required evidence.</text>
-  <text class="detail" x="290" y="160">One routing request returns one workflow choice.</text>
+  <!-- Shared retrieval before dispatch -->
+  <rect class="box" x="32" y="70" width="180" height="80" rx="8"/>
+  <text class="step" x="122" y="116" text-anchor="middle">User question</text>
+  <path class="arrow" d="M212 110H244"/>
 
-  <path class="line" d="M677 171V195 M193 195H925"/>
-  <path class="link" d="M193 195V221"/>
-  <path class="link" d="M559 195V221"/>
-  <path class="link" d="M925 195V221"/>
+  <rect class="box" x="244" y="70" width="366" height="80" rx="8"/>
+  <text class="step" x="427" y="96" text-anchor="middle">Hybrid retrieval</text>
+  <text class="detail" x="427" y="117" text-anchor="middle">Dense + full-text search</text>
+  <text class="detail" x="427" y="137" text-anchor="middle">RRF fusion selects 10 candidates</text>
+  <path class="arrow" d="M610 110H644"/>
 
-  <rect x="30" y="221" width="326" height="339" rx="12" fill="#17263b" stroke="#628cd7"/>
-  <rect x="396" y="221" width="326" height="339" rx="12" fill="#23213b" stroke="#9880d6"/>
-  <rect x="762" y="221" width="326" height="339" rx="12" fill="#152e32" stroke="#59ad9f"/>
+  <rect class="box" x="644" y="70" width="444" height="80" rx="8"/>
+  <text class="step" x="866" y="96" text-anchor="middle">Reranking</text>
+  <text class="detail" x="866" y="117" text-anchor="middle">Qwen/Qwen3-Reranker-0.6B</text>
+  <text class="detail" x="866" y="137" text-anchor="middle">Return 5 complete chunks</text>
+  <path class="arrow" d="M866 150V167H560V185"/>
 
-  <g transform="translate(48 253)">
-    <text class="heading" style="fill:#a8c7ff">Simple RAG</text>
-    <text class="detail" y="24">One document lookup can answer.</text>
-    <rect class="box" y="51" width="290" height="59" rx="8"/>
-    <text class="step" x="14" y="75">Embed the question</text>
-    <text class="detail" x="14" y="96">Create a query vector locally</text>
-    <path class="link" d="M145 110V126"/>
-    <rect class="box" y="126" width="290" height="59" rx="8"/>
-    <text class="step" x="14" y="150">Dense search</text>
-    <text class="detail" x="14" y="171">Fetch the 5 closest chunks</text>
-    <path class="link" d="M145 185V201"/>
-    <rect class="box" y="201" width="290" height="59" rx="8"/>
-    <text class="step" x="14" y="225">Prepare evidence</text>
-    <text class="detail" x="14" y="246">Label chunks for citations</text>
-  </g>
+  <rect class="key" x="200" y="185" width="720" height="108" rx="9"/>
+  <text class="heading" x="560" y="213" text-anchor="middle">Router</text>
+  <text class="detail" x="560" y="236" text-anchor="middle">gpt-6-luna reads the question and the 5 chunks.</text>
+  <text class="detail" x="560" y="256" text-anchor="middle">Identify required facts, their supporting sources and evidence gaps.</text>
+  <text class="detail" x="560" y="276" text-anchor="middle">Generate the Simple answer in the same request if the evidence is sufficient.</text>
 
-  <g transform="translate(414 253)">
-    <text class="heading" style="fill:#cfbbff">Enhanced RAG</text>
-    <text class="detail" y="24">A recorded fact or separate lookups.</text>
-    <rect class="box" y="51" width="290" height="59" rx="8"/>
-    <text class="step" x="14" y="75">Hybrid search</text>
-    <text class="detail" x="14" y="96">Fuse dense and full-text results</text>
-    <path class="link" d="M145 110V126"/>
-    <rect class="box" y="126" width="290" height="59" rx="8"/>
-    <text class="step" x="14" y="150">Rerank and check top score</text>
-    <text class="detail" x="14" y="171">Use chunks if best score ≥ 0.95</text>
-    <path class="link" d="M145 185V201"/>
-    <rect class="box" y="201" width="290" height="59" rx="8"/>
-    <text class="step" x="14" y="225">Optional sandbox tools</text>
-    <text class="detail" x="14" y="246">Select from up to 3 candidates</text>
-  </g>
+  <path class="line" d="M560 293V312H267 M560 312H853"/>
+  <path class="arrow" d="M267 312V350"/>
+  <path class="arrow" d="M853 312V350"/>
+  <text class="caption" x="280" y="337">All requirements supported</text>
+  <text class="caption" x="840" y="337" text-anchor="end">Missing evidence or tool required</text>
 
-  <g transform="translate(780 253)">
-    <text class="heading" style="fill:#a6ebdf">Agentic RAG</text>
-    <text class="detail" y="24">A lookup needs a prior tool result.</text>
-    <rect class="box" y="51" width="272" height="59" rx="8"/>
-    <text class="step" x="14" y="75">Choose actions</text>
-    <text class="detail" x="14" y="96">Search documents or use tools</text>
-    <path class="link" d="M145 110V126"/>
-    <rect class="box" y="126" width="272" height="59" rx="8"/>
-    <text class="step" x="14" y="150">Run tools and read results</text>
-    <text class="detail" x="14" y="171">Use evidence to decide again</text>
-    <path class="loop" d="M272 154H290V80H272"/>
-    <path class="link" d="M145 185V201"/>
-    <rect class="box" y="201" width="272" height="59" rx="8"/>
-    <text class="step" x="14" y="225">Generate cited answer</text>
-    <text class="detail" x="14" y="246">Up to 5 model requests in total</text>
-  </g>
+  <!-- Routed Simple -->
+  <rect class="box" x="32" y="350" width="470" height="68" rx="8"/>
+  <text class="heading" x="267" y="377" text-anchor="middle">Simple RAG</text>
+  <text class="detail" x="267" y="400" text-anchor="middle">Reuse the initial chunks and the Router's answer.</text>
+  <path class="arrow" d="M267 418V448"/>
 
-  <path class="link" d="M193 513V582"/>
-  <path class="link" d="M559 513V582"/>
-  <rect class="box" x="30" y="582" width="692" height="98" rx="12"/>
-  <text class="step" x="50" y="609">Generate answer and check evidence</text>
-  <text class="detail" x="50" y="632">Check quoted support for the facts the question asks for.</text>
-  <text class="caption" x="50" y="656" style="fill:#f5bd75">Insufficient evidence → run Agentic once, with no second routing request.</text>
-  <path class="retry" d="M722 644H742V334H780"/>
+  <rect class="box" x="32" y="448" width="470" height="86" rx="8"/>
+  <text class="step" x="267" y="475" text-anchor="middle">Technical validation</text>
+  <text class="detail" x="267" y="497" text-anchor="middle">Check completion, JSON and citation labels.</text>
+  <text class="detail" x="267" y="518" text-anchor="middle">One repair request if output is invalid.</text>
 
-  <path class="link" d="M376 680V714"/>
-  <text class="caption" x="389" y="702" style="fill:#bfcfe3">Sufficient evidence</text>
-  <path class="link" d="M925 513V737H722"/>
-  <rect x="206" y="714" width="516" height="46" rx="10" fill="#21354f" stroke="#7193be"/>
-  <text class="step" x="464" y="743" text-anchor="middle">Cited answer or abstention</text>
+  <!-- Routed Agentic and one fallback -->
+  <rect class="box" x="618" y="350" width="470" height="68" rx="8"/>
+  <text class="heading" x="853" y="377" text-anchor="middle">Agentic RAG</text>
+  <text class="detail" x="853" y="400" text-anchor="middle">Reuse initial chunks, findings and evidence gaps.</text>
+  <path class="fallback" d="M502 491H560V384H618"/>
+  <rect x="508" y="416" width="104" height="58" rx="4" fill="#13171c"/>
+  <text class="caption" x="560" y="433" text-anchor="middle">Fallback once</text>
+  <text class="caption" x="560" y="450" text-anchor="middle">Insufficient</text>
+  <text class="caption" x="560" y="467" text-anchor="middle">or invalid</text>
+  <path class="arrow" d="M853 418V448"/>
+
+  <rect class="box" x="618" y="448" width="470" height="86" rx="8"/>
+  <text class="step" x="853" y="475" text-anchor="middle">Tool loop</text>
+  <text class="detail" x="853" y="497" text-anchor="middle">Select tools → execute → return results to the model.</text>
+  <text class="detail" x="853" y="518" text-anchor="middle">Document search and 6 read-only sandbox tools.</text>
+  <path class="arrow" d="M853 534V558"/>
+
+  <rect class="box" x="618" y="558" width="470" height="68" rx="8"/>
+  <text class="step" x="853" y="585" text-anchor="middle">Generate and validate answer</text>
+  <text class="detail" x="853" y="608" text-anchor="middle">Agentic budget: up to 5 model requests in total.</text>
+
+  <path class="arrow" d="M267 534V668H370"/>
+  <text class="caption" x="280" y="609">Valid and answered</text>
+  <path class="arrow" d="M853 626V668H750"/>
+  <rect class="key" x="370" y="646" width="380" height="44" rx="8"/>
+  <text class="step" x="560" y="674" text-anchor="middle">Cited answer or abstention</text>
+  <text class="caption" x="560" y="711" text-anchor="middle">One trace records retrieval, routing, model calls and tool results.</text>
+
+  <!-- Enhanced is evaluated independently -->
+  <path d="M32 733H1088" fill="none" stroke="#3e454e"/>
+  <text class="heading" x="32" y="763">Standalone Enhanced RAG</text>
+  <rect class="box" x="32" y="782" width="332" height="64" rx="8"/>
+  <text class="step" x="198" y="807" text-anchor="middle">Hybrid search and reranking</text>
+  <text class="detail" x="198" y="828" text-anchor="middle">Use chunks if top score ≥ 0.95</text>
+  <path class="arrow" d="M364 814H394"/>
+  <rect class="box" x="394" y="782" width="332" height="64" rx="8"/>
+  <text class="step" x="560" y="807" text-anchor="middle">Tool retrieval and selection</text>
+  <text class="detail" x="560" y="828" text-anchor="middle">Up to 3 calls in one decision</text>
+  <path class="arrow" d="M726 814H756"/>
+  <rect class="box" x="756" y="782" width="332" height="64" rx="8"/>
+  <text class="step" x="922" y="807" text-anchor="middle">Answer generation</text>
+  <text class="detail" x="922" y="828" text-anchor="middle">Accepted chunks and tool results</text>
 </svg>
