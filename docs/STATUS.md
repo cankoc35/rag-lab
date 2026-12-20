@@ -80,7 +80,41 @@ and tool budgets as the completed low comparison. The runner now accepts
 settings. Compare the saved medium results with the low and none runs.
 All 507 unit tests pass. An offline launcher and runner check verifies
 200 questions, four workflows and medium reasoning effort on all
-generator bindings. Live results are pending.
+generator bindings.
+
+### Completed Luna reasoning-medium comparison — 2026-12-20
+
+Run `evaluation-20261220T125134562341Z` completed all 800 attempts.
+All attempts and their medium reasoning settings were verified against
+PostgreSQL traces. The editorial scores are Simple 125/200, Enhanced
+168/200, Agentic 185/200 and Router V11 Joint 182/200. The Router uses
+392 versus Agentic's 484 API calls, 6.37 s versus 40.15 s median
+latency, and $0.149705 versus $0.147129 estimated API cost. Its
+abstention F1 is 1.000. Router routes 113 questions to Simple and 87
+to Agentic. Seventeen of its eighteen incorrect answers use Simple.
+The [medium comparison](LUNA_MEDIUM_200_RESULTS.md) includes paired
+results, costs, reasoning tokens and the verified artifacts.
+The [failure analysis](ROUTER_V11_MEDIUM_FAILURE_ANALYSIS.md) verifies
+all 72 attempts for the 18 Router failures. Fourteen Simple answers had
+the necessary document evidence, three lacked a complementary chunk,
+and one Agentic abstention omitted a required explanation. All 17
+Simple failures were marked answered with valid citations. Ten were
+correct in standalone Agentic through document searches only.
+Next, test a joint response with requirement-linked answer fragments
+and more atomic evidence assessments against these failures and
+successful controls. No default reasoning setting has changed.
+
+### Medium repeat prepared for the presentation — 2026-12-20
+
+The owner requested a repeat of Always Agentic and Router V11 Joint on
+the same 200 questions with medium reasoning effort (400 attempts).
+The [launcher](COMMANDS.md#repeat-router-v11-and-always-agentic-with-luna-medium)
+uses the new `v11-agentic` comparison mode. The workflow implementations,
+prompts and model settings remain unchanged. All 507 unit tests passed.
+An offline mocked runner check verified the two policies, 200 questions
+and matching generator, data, prompt and reranker settings against the
+saved medium run. The locked CLI and launcher argument checks passed.
+The hosted repeat and answer review are pending.
 
 ### Completed 200-question benchmark
 

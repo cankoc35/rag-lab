@@ -1517,6 +1517,19 @@ effort. Compare accuracy, abstention, reasoning tokens, request counts,
 API cost, and latency with the saved low and none results. The previous
 output limits and tool budgets apply.
 
+### Repeat Router V11 and Always Agentic with Luna medium
+
+```sh
+caffeinate -i bash scripts/run_router_agentic_200_medium.sh --call-api
+```
+
+Run the same 200 benchmark questions through Always Agentic and Router V11
+Joint (400 attempts). Use the previous medium generator settings, prompts,
+tool budgets, document state and 4B Agentic / 0.6B Router reranker profiles.
+Alternate which of the two policies runs first for each question. Save
+the new comparison, runtime metrics and ungraded judgments in a separate
+run directory under `outputs/evaluation/`.
+
 ### Compare Enhanced rerankers using fixed Router v6 choices
 
 Use the 24 Enhanced choices from the completed v6 benchmark. Both arms

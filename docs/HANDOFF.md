@@ -41,10 +41,24 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
   $0.127321 and $0.118389 respectively; full costs are unknown because
   of missing request usage. See [low results](LUNA_LOW_200_RESULTS.md).
   Sixteen persistent Router failures remain for development.
-  The matched medium launcher is ready:
-  `caffeinate -i bash scripts/run_evaluation_200_medium.sh --call-api`.
-  It runs the same 800 attempts with medium reasoning effort; compare
-  the results with the low and none baselines.
+  The matched medium run is complete and graded: Simple 125, Enhanced
+  168, Agentic 185 and Router V11 Joint 182 out of 200. All 800 attempts
+  matched their PostgreSQL traces, with complete usage and medium effort.
+  The Router uses 392 calls, $0.149705 and 6.37 s median latency versus
+  Agentic's 484 calls, $0.147129 and 40.15 s. See
+  [medium results](LUNA_MEDIUM_200_RESULTS.md). The
+  [failure analysis](ROUTER_V11_MEDIUM_FAILURE_ANALYSIS.md) is complete:
+  14 Simple failures had the necessary initial chunks, three lacked
+  complementary evidence, and one Agentic abstention was incomplete.
+  All ten medium Agentic-only successes used document searches only.
+  Next, test requirement-linked joint answer fragments and atomic
+  evidence coverage with successful controls. The pilot reasoning
+  setting remains none.
+  Before presentation, the owner requested an unchanged medium repeat
+  on Always Agentic and Router V11 Joint. Run
+  `caffeinate -i bash scripts/run_router_agentic_200_medium.sh --call-api`
+  for the 400 attempts; the launcher is offline verified. Grade and compare
+  the repeat with the original medium results before changing the workflows.
 
 - **Joint-answer V11:** The `v11-joint` policy generates a cited Simple
   answer in the routing response. Existing output validation, conditional

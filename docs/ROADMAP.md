@@ -16,9 +16,19 @@ The [low comparison](LUNA_LOW_200_RESULTS.md) is complete. Router V11
 Joint scores 181/200 versus 175/200 for Agentic low and 177/200 mean
 for the three Router none runs. Review the sixteen persistent Router
 failures and the cost and latency trade-off before choosing the default.
-The owner requested a matched `medium` experiment across all four
-policies. The launcher is `scripts/run_evaluation_200_medium.sh`.
-Score its 800 attempts and compare with the low and none results.
+The matched [medium comparison](LUNA_MEDIUM_200_RESULTS.md) is complete.
+Router scores 182/200 against Agentic's 185/200, with 19.0% fewer hosted
+calls and 84.1% lower median latency, but 1.75% higher API cost.
+The medium Router gains one correct answer over low. The
+[medium failure analysis](ROUTER_V11_MEDIUM_FAILURE_ANALYSIS.md) found
+14 Simple failures with adequate initial evidence, three with missing
+document evidence and one incomplete Agentic abstention. Test
+requirement-linked joint answer fragments and atomic evidence coverage
+on failures and successful controls before selecting the final policy.
+For the presentation, repeat the current Always Agentic and Router V11
+Joint policies at medium effort on the same 200 questions using
+`scripts/run_router_agentic_200_medium.sh`. Compare the new 400 attempts
+with the original medium results before implementing further changes.
 
 **Router V11 candidate, 2026-12-19:** Rerank ten hybrid RRF candidates with
 `Qwen/Qwen3-Reranker-0.6B`, keep five, and reuse those chunks in

@@ -36,6 +36,7 @@ ROUTER_COMPARISONS = {
     "v11-coverage": ("router_v11_coverage",),
     "v11-joint": ("router_v11_joint",),
     "v11-all": ("simple", "enhanced", "agentic", "router_v11_joint"),
+    "v11-agentic": ("agentic", "router_v11_joint"),
     "v7-repaired": ("router_v7_repaired",),
     "v5-simple-agentic": ("router_v5_direct_fallback", "router_simple_agentic_v1", "agentic"),
 }

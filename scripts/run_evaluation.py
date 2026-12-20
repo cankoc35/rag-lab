@@ -213,7 +213,7 @@ def main(argv=None) -> int:
         enhanced_score, enhanced_reranker = primary_score, reranker
         if enhanced_path != reranker_path:
             enhanced_score, enhanced_reranker = load_scoring_profile(enhanced_path)
-        status_mode = args.compare_routers in ("v10-all", "v11-all")
+        status_mode = args.compare_routers in ("v10-all", "v11-all", "v11-agentic")
         workflows = build_workflows(reader, writer, embedder, client, generator,
                                     primary_score, reranker, enhanced_score=enhanced_score,
                                     enhanced_reranker=enhanced_reranker,
@@ -297,7 +297,7 @@ def main(argv=None) -> int:
                 agentic.CONTROLLER_PROMPT_VERSION, agentic.ANSWER_PROMPT_VERSION,
             )},
         }
-        if args.compare_routers in ("v11-coverage", "v11-joint", "v11-all"):
+        if args.compare_routers in ("v11-coverage", "v11-joint", "v11-all", "v11-agentic"):
             metadata["router_reranker_config"] = str(small_path.relative_to(ROOT))
             metadata["router_reranker_config_sha256"] = file_sha256(small_path)
             metadata["router_reranker"] = {key: router_reranker[key] for key in metadata["reranker"]}
