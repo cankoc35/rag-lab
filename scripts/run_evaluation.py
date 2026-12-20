@@ -12,6 +12,7 @@
 """Record a workflow evaluation using the selected benchmark policies."""
 
 import argparse
+from dataclasses import asdict, replace
 from datetime import datetime, timezone
 from functools import partial
 from importlib.metadata import version
@@ -146,6 +147,8 @@ def main(argv=None) -> int:
                        help="Compare Enhanced rerankers on the fixed Enhanced choices in a saved v6 run.")
     parser.add_argument("--enhanced-reranker", choices=("4b", "0.6b"),
                         help="Enhanced reranker for full or routed batches (default 0.6b). Agentic uses 4b.")
+    parser.add_argument("--reasoning-effort", choices=("none", "low"),
+                        help="Override the pilot generator reasoning effort for this evaluation.")
     parser.add_argument("--recover-from", type=Path, help="Retry only failed attempts in a saved v10-all comparison.")
     parser.add_argument("--call-api", action="store_true", help="Allow hosted requests and trace writes.")
     args = parser.parse_args(argv)
@@ -178,6 +181,11 @@ def main(argv=None) -> int:
         settings = load_settings(ROOT / "configs/pilot.toml")
         if settings.embedding is None or settings.generator is None or settings.generator.model_id != "gpt-6-luna":
             raise ValueError("Evaluation requires the pilot embedding settings and the priced gpt-6-luna model.")
+        generator = settings.generator
+        if args.reasoning_effort is not None:
+            generator = replace(generator, reasoning_effort=args.reasoning_effort)
+        if previous is not None and previous.get("generator", asdict(settings.generator)) != asdict(generator):
+            raise ValueError("Recovery requires the same generator settings as the saved run.")
     except (OSError, KeyError, ValueError) as exc:
         parser.error(str(exc))
 
@@ -205,10 +213,11 @@ def main(argv=None) -> int:
         enhanced_score, enhanced_reranker = primary_score, reranker
         if enhanced_path != reranker_path:
             enhanced_score, enhanced_reranker = load_scoring_profile(enhanced_path)
-        workflows = build_workflows(reader, writer, embedder, client, settings.generator,
+        status_mode = args.compare_routers in ("v10-all", "v11-all")
+        workflows = build_workflows(reader, writer, embedder, client, generator,
                                     primary_score, reranker, enhanced_score=enhanced_score,
                                     enhanced_reranker=enhanced_reranker,
-                                    status_mode=args.compare_routers == "v10-all")
+                                    status_mode=status_mode)
         router_prompts = {router.PROMPT_VERSION, router.DEFAULT_EVIDENCE_PROMPT_VERSION}
         if recorded_routes is not None:
             small_score, small = load_scoring_profile(small_path)
@@ -259,7 +268,10 @@ def main(argv=None) -> int:
                         router_prompts.add(router.COVERAGE_PROMPT_VERSION)
                 workflows[name] = partial(routed, prompt_version=prompt_version, **options)
                 router_prompts.add(prompt_version)
+        if status_mode:
+            router_prompts.add(answer_status.VERSION)
         metadata = {
+            "generator": asdict(generator),
             "prices": PRICES, "pricing_sources": PRICING_SOURCES, "prices_checked_on": "2026-12-11",
             "api_request_policy": {"timeout_seconds": 30, "sdk_retries": 0,
                                    "max_attempts_on_connection_error": MAX_MODEL_REQUEST_ATTEMPTS},
@@ -285,7 +297,7 @@ def main(argv=None) -> int:
                 agentic.CONTROLLER_PROMPT_VERSION, agentic.ANSWER_PROMPT_VERSION,
             )},
         }
-        if args.compare_routers in ("v11-coverage", "v11-joint"):
+        if args.compare_routers in ("v11-coverage", "v11-joint", "v11-all"):
             metadata["router_reranker_config"] = str(small_path.relative_to(ROOT))
             metadata["router_reranker_config_sha256"] = file_sha256(small_path)
             metadata["router_reranker"] = {key: router_reranker[key] for key in metadata["reranker"]}

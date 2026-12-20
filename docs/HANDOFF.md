@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-12-19. Use [STATUS](STATUS.md) for the current boundary and
+**Updated:** 2026-12-20. Use [STATUS](STATUS.md) for the current boundary and
 [STATUS_HISTORY](STATUS_HISTORY.md) for dated evidence. Scaffolds are not features.
 
 ## Read first
@@ -25,6 +25,17 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
 
 ### Current implementation boundary
 
+- **Luna reasoning-low test:** Run
+  `caffeinate -i bash scripts/run_evaluation_200_low.sh --call-api`.
+  The new `v11-all` mode runs all 800 attempts with explicit `low` on all
+  four policies. Standalone status mode and the split reranker profiles
+  match the saved baseline. The pilot keeps `none`; the comparison
+  records the effective generator settings. The offline checks passed.
+  The owner will run the benchmark; grade and compare its saved results
+  with the three-run V11 and earlier standalone results.
+  For only the Router, run
+  `caffeinate -i bash scripts/run_router_v11_200_low.sh --call-api`.
+
 - **Joint-answer V11:** The `v11-joint` policy generates a cited Simple
   answer in the routing response. Existing output validation, conditional
   repair and Agentic fallback remain in place. All 507 unit and 122 DB
@@ -34,7 +45,34 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
   The matched 14-question live run has 10/14 fully correct versus 11/14
   in coverage, with 21 versus 33 API calls and $0.007729 versus $0.011102
   in estimated API cost. N030 is the only regression. All eleven Simple
-  answers came from one routing request. The 200-question run is pending.
+  answers came from one routing request. The 200-question run is now fully
+  scored and verified: 178/200 correct, 387 calls, $0.122814 estimated API
+  cost, 7.58 s median, 49.93 s p95, and 0.986 abstention F1. Compared with
+  Always Agentic (181/200), V11 loses three correct answers with 20.04%
+  fewer calls and 79.86% lower median latency. See the
+  [full results](ROUTER_V11_200_RESULTS.md) and 22 failure reasons.
+  The unchanged-launcher repeat is also graded: 177/200, 384 calls,
+  $0.124209, 5.60 s median, and 1.000 abstention F1. Eighteen failures
+  persist, five regress and four recover; all paired initial Router
+  inputs and model route choices match. See the
+  [repeat benchmark](ROUTER_V11_REPEAT_RESULTS.md).
+  A third unchanged-configuration execution scores 176/200, 379 calls,
+  $0.124564, 6.58 s median and 1.000 abstention F1. All 600 saved attempts
+  match PostgreSQL; the same 18 failures persist across all three runs.
+  Mean accuracy is 88.5%. See the
+  [three-run comparison](ROUTER_V11_THREE_RUN_RESULTS.md).
+  The [paired failure audit](ROUTER_V11_REPEAT_FAILURE_ANALYSIS.md)
+  verifies 54 attempts across 27 failed-at-least-once questions. Ten
+  persistent misses omit available evidence; four lack selected
+  document details. Atomic scope classification matters for N030 and
+  N049; Agentic evidence recovery matters for P05. Proposed first change:
+  requirement-linked same-call answer fragments, measured separately.
+  The [failure-localization review](ROUTER_V11_200_FAILURE_ANALYSIS.md)
+  shows thirteen available-evidence omissions and four missing document
+  details. Focused local searches recovered all four missing chunks in
+  the first five; increasing the candidate pool to twenty alone did not.
+  Requirement-linked same-call answers and stronger source-scope handoff
+  are proposals for the next increment.
   [Status](STATUS.md#router-v11-joint-routing-and-answer-generation--2026-12-19).
 
 - **V11 improvement research:** [Review](ROUTER_V11_IMPROVEMENT_REVIEW.md)

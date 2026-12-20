@@ -1,6 +1,6 @@
 # Current status
 
-**Last updated:** 2026-12-19. This is the current implementation boundary.
+**Last updated:** 2026-12-20. This is the current implementation boundary.
 Detailed dated records are in [STATUS_HISTORY.md](STATUS_HISTORY.md);
 plans are in [ROADMAP](ROADMAP.md), decisions in [PROJECT_CONTEXT](PROJECT_CONTEXT.md),
 and code/artifact paths in [HANDOFF](HANDOFF.md).
@@ -32,6 +32,94 @@ cases cover one-request Simple success, technical repair, evidence-preserving
 fallback and discarding a candidate when the question needs a sandbox tool.
 The 200-question launcher is `scripts/run_router_v11_200.sh`.
 
+### Luna reasoning-low comparison prepared — 2026-12-20
+
+The owner requested a matched 200-question evaluation of Simple, Enhanced,
+Agentic and Router V11 Joint with `gpt-6-luna` reasoning effort set to
+`low`. The new `v11-all` comparison and
+`scripts/run_evaluation_200_low.sh` launcher are ready. The runner applies
+the same generator override to all four arms and saves it in the
+comparison metadata and per-call traces. Use the original standalone
+answer-status policy, V11 Joint Router policy, local reranker profiles,
+frozen state and output/token limits for the comparison. The pilot
+configuration retains the baseline `none` setting.
+All 507 unit tests passed. An offline mocked runner check verified
+200 questions, four workflow bindings with `low`, and expected prompts
+and rerankers. The locked CLI and shell checks passed.
+Next, run the [launcher](COMMANDS.md#compare-all-four-workflows-with-luna-reasoning-set-to-low)
+and grade all 800 attempts against the saved `none` results. Live results
+are pending.
+The separate Router-only launcher
+`scripts/run_router_v11_200_low.sh` runs the same 200 questions with
+`low` for a direct comparison with the three saved Router-only runs.
+
+### Completed 200-question benchmark
+
+Run `evaluation-20261219T134226545463Z` completed 200/200, with no terminal
+errors. All traces and model/manifest/reranker hashes were verified and
+the 200 answers were graded by one editorial reviewer using the existing
+requirements. V11 joint scores **178/200 (89%)**, compared with V10's
+162/200, Enhanced's 169/200 and Always Agentic's 181/200 in the saved
+same-question comparison. It uses 387 API calls, $0.122814 estimated API
+cost, 7.58 s median and 49.93 s p95 latency. Abstention F1 is 0.986.
+The initial route is Simple on 118 questions and Agentic on 82; one
+successful Simple-to-Agentic fallback leaves 117 one-request Simple
+answers and 83 Agentic attempts. Relative to Always Agentic, the Router
+has three fewer fully correct answers, 20.04% fewer hosted calls,
+5.63% lower estimated API cost and 79.86% lower median latency.
+
+The [full results and 22 failure reasons](ROUTER_V11_200_RESULTS.md)
+include group comparisons, paired outcomes and local artifact paths.
+No separate hosted evaluation or code changes were performed during review.
+The [failure-localization follow-up](ROUTER_V11_200_FAILURE_ANALYSIS.md)
+inspected all 22 failed traces. Thirteen omit available information,
+four lack required document evidence in the five selected chunks, two
+give incomplete abstention explanations, one misroutes recorded-state
+evidence, one chooses the wrong Agentic tool, and one miscalculates time.
+For the four document gaps, a wider twenty-candidate rerank recovered
+none within the top five; focused diagnostic searches recovered all four
+within the top five using ten candidates. The proposed next step is
+requirement-linked same-call answer generation, followed by evidence
+scope and focused retrieval improvements. No workflow or grades changed.
+
+### Repeated 200-question benchmark
+
+Run `evaluation-20261219T175510230066Z` completed and was graded using the
+same requirements. The repeat scores 177/200 (88.5%) with 384 API calls,
+$0.124209 estimated API cost, 5.60 s median, 38.66 s p95 and 1.000
+abstention F1. Both runs' 400 attempts were verified against database
+traces. Initial reranking outputs, model inputs and model route choices
+match across all 200 pairs. Four answers recover, five regress and
+eighteen remain incorrect. Final routes are 119 Simple and 81 Agentic.
+The [repeat benchmark report](ROUTER_V11_REPEAT_RESULTS.md) preserves the
+paired comparison and reproducibility limitations. Focus next on the
+persistent requirement-completeness and evidence-scope failures.
+
+The [paired failure analysis](ROUTER_V11_REPEAT_FAILURE_ANALYSIS.md)
+verified 54 attempts across all 27 questions that failed at least once.
+Of the 18 persistent failures, ten omit available evidence, four lack
+specific selected document chunks, one misclassifies a recorded-state
+requirement, two have incomplete abstention explanations, and one
+miscalculates or selects the wrong timestamp. P05 and N049 expose
+unstable evidence recovery and scope classification. The proposed next
+increment is same-call requirement-linked answer fragments, followed
+by atomic evidence-scope classification and focused recovery. Review
+question/rubric alignment separately. No grades or runtime code changed.
+
+
+### Third 200-question execution — reviewed 2026-12-20
+
+Run `evaluation-20261219T185806918708Z` completed and was graded using
+the same requirements: 176/200 (88.0%), 379 API calls, $0.124564 in
+estimated API cost, 6.58 s median, 47.79 s p95 and 1.000 abstention F1.
+All 600 attempts across the three runs match their DB traces. All three
+initial reranking outputs and Router model inputs match for each question.
+Mean accuracy is 88.5% (sample standard deviation 0.5 percentage points);
+171 questions are correct across all three, 18 wrong across all three
+and 11 variable. The [three-run comparison](ROUTER_V11_THREE_RUN_RESULTS.md)
+reinforces the existing persistent-failure analysis. The next proposed
+development increment stays requirement-linked answer generation.
+
 ### Matched 14-question live comparison
 
 Run `evaluation-20261219T133822651163Z` completed all 14 attempts. The
@@ -62,8 +150,8 @@ hosted span. The three Agentic attempts inherit the five selected chunks and
 requirement assessments. Prompt, manifest and reranker hashes match.
 Keep the artifacts in `outputs/evaluation/evaluation-20261219T133822651163Z/`
 (`comparison.json`, `judgments.json`, `summary.json`, `editorial_review.tsv`,
-`matched_comparison.json`, `run_integrity.json`). The owner can now run the
-prepared 200-question launcher. No full benchmark has been started.
+`matched_comparison.json`, `run_integrity.json`). The full benchmark was
+subsequently completed as recorded above.
 
 ## Router V11 hybrid retrieval and grounded handoff — 2026-12-19
 

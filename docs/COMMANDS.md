@@ -1471,6 +1471,40 @@ mkdir -p outputs/evaluation
 nohup caffeinate -i bash scripts/run_router_v11_200.sh --call-api > "outputs/evaluation/router-v11-$(date +%Y%m%d-%H%M%S).log" 2>&1 < /dev/null &
 ```
 
+### Compare all four workflows with Luna reasoning set to low
+
+```sh
+caffeinate -i bash scripts/run_evaluation_200_low.sh --call-api
+```
+
+The launcher runs all 200 questions through Simple, Enhanced, Agentic and
+Router V11 Joint (800 attempts). It sets `--reasoning-effort low` for all
+hosted calls in this run. The pilot configuration keeps the original
+`none` setting for baseline reproduction. Standalone Simple and Agentic
+use the same answer-status policy as the earlier four-arm benchmark.
+Enhanced and Router use `Qwen/Qwen3-Reranker-0.6B`; Agentic document search
+uses `Qwen/Qwen3-Reranker-4B`. The existing output limits, tool budgets
+and prompts apply. The comparison records the generator settings, per-call
+token usage (including reported reasoning tokens), traces and runtime
+metrics under `outputs/evaluation/`.
+
+To run in the background:
+
+```sh
+mkdir -p outputs/evaluation
+nohup caffeinate -i bash scripts/run_evaluation_200_low.sh --call-api > "outputs/evaluation/luna-low-$(date +%Y%m%d-%H%M%S).log" 2>&1 < /dev/null &
+```
+
+### Run only Router V11 Joint with Luna reasoning set to low
+
+```sh
+caffeinate -i bash scripts/run_router_v11_200_low.sh --call-api
+```
+
+Run the same 200 benchmark questions through Router V11 Joint. All Router
+and downstream model requests use `gpt-6-luna` with reasoning effort
+`low`. Compare the saved results with the three `none` Router runs.
+
 ### Compare Enhanced rerankers using fixed Router v6 choices
 
 Use the 24 Enhanced choices from the completed v6 benchmark. Both arms

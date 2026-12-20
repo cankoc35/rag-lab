@@ -7,6 +7,12 @@ The owner rejected MLflow on 2026-11-16. Project-owned PostgreSQL tracing is
 the new direction. Its [code and migration](TRACING_PLAN.md) were subsequently
 applied on the owner's instruction and verified with one real P04 query.
 
+**Reasoning-effort comparison, 2026-12-20:** Test `gpt-6-luna` with
+`low` reasoning effort across all four workflows on the same 200
+questions, using Router V11 Joint. The launcher is ready and offline
+verified. Compare the resulting 800 attempts with the saved `none`
+baselines before choosing further prompt or model changes.
+
 **Router V11 candidate, 2026-12-19:** Rerank ten hybrid RRF candidates with
 `Qwen/Qwen3-Reranker-0.6B`, keep five, and reuse those chunks in
 Agentic, assess coverage with source-grounded requirements and gaps at routing time,
@@ -16,7 +22,19 @@ and control comparison is complete (11/14 correct). Review the remaining
 three omissions and the API-cost trade-off. The joint routing and Simple
 answer diagnostic completed with 10/14 correct, 21 versus 33 API requests,
 and 30.4% lower estimated API cost. The Router-only 200-question benchmark
-launcher is ready for the owner to run.
+is now complete and graded: 178/200 correct versus Always Agentic's
+181/200, with 387 versus 484 API calls and lower latency and API cost.
+Review the [remaining failures](ROUTER_V11_200_RESULTS.md).
+The [repeat run](ROUTER_V11_REPEAT_RESULTS.md) scores 177/200 with 384
+calls and 18 persistent failures. Prioritize those persistent failures
+using the existing requirement-level and evidence-scope diagnostics.
+The [paired failure analysis](ROUTER_V11_REPEAT_FAILURE_ANALYSIS.md)
+is complete. Test same-call requirement-linked answers first, then
+atomic evidence scope and focused Agentic recovery. Review the
+question/rubric alignment as a separate evaluation task.
+The [third execution](ROUTER_V11_THREE_RUN_RESULTS.md) scores 176/200;
+the three-run mean is 88.5%, with the same 18 persistent failures.
+Use these failures to test the proposed changes.
 
 **Router V10 candidate, 2026-12-18:** Use the model's evidence-sufficiency
 status with technical output and citation validation, and a single conditional
