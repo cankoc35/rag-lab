@@ -1517,6 +1517,20 @@ effort. Compare accuracy, abstention, reasoning tokens, request counts,
 API cost, and latency with the saved low and none results. The previous
 output limits and tool budgets apply.
 
+### Run two additional full medium comparisons
+
+```sh
+caffeinate -i bash scripts/run_evaluation_200_medium_repeats.sh --call-api
+```
+
+Run the existing four-workflow medium launcher twice in sequence (1,600
+additional attempts). Each repeat saves its own comparison, timing
+and usage records. Together with the first completed full medium run,
+this gives three matched 200-question comparisons for each workflow.
+Grade the new responses and compute aggregate metrics from the three
+full runs. Retain the separate two-policy medium repeat as additional
+evidence.
+
 ### Repeat Router V11 and Always Agentic with Luna medium
 
 ```sh

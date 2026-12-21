@@ -64,9 +64,19 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
   with a 3.15% higher estimated API cost. See the
   [repeat results](LUNA_MEDIUM_REPEAT_200_RESULTS.md). Next, prepare
   presentation material using the verified results.
+  For the presentation aggregate, the owner requested two additional
+  complete medium comparisons (1,600 attempts). Run
+  `caffeinate -i bash scripts/run_evaluation_200_medium_repeats.sh --call-api`.
+  Grade the new runs and compare three full matched medium executions.
+  The [local processing time review](LOCAL_PROCESSING_TIME.md) uses
+  the union of recorded local spans on 399 matched attempts per policy
+  to estimate a local elapsed-time proxy. Router uses 0.940 h versus
+  Agentic's 4.277 h. Keep this measure separate from API cost and
+  physical hardware utilization.
   The final presentation draft is a 16:9 PDF in the ignored
-  `docs/presentations/final-presentation/` folder. Start with the cover
-  and add the remaining slides incrementally. The technical report
+  `docs/presentations/final-presentation/` folder. The cover is complete
+  and `SLIDE_PLAN.md` records the approved flexible outline of 32 main
+  slides and four backups. Continue with the Abstract slide. The technical report
   follows the completed presentation. Public README enrichment needs
   the owner's approval at each relevant slide step.
 

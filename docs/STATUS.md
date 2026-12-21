@@ -130,11 +130,27 @@ questions. See the [repeat comparison](LUNA_MEDIUM_REPEAT_200_RESULTS.md)
 for the presentation metrics, paired results and verification limitations.
 The [combined reasoning comparison](LUNA_REASONING_COMPARISON.md)
 reports none, low and medium for all four policies and the medium repeat.
+The [local processing time review](LOCAL_PROCESSING_TIME.md) merges
+local span intervals for the saved medium runs. On 399 matched attempts
+per policy, Router uses 0.940 h versus Agentic's 4.277 h of measured
+local span time (78.02% lower). One inconsistent P123 clock record
+is excluded from this timing comparison. Hardware utilization and
+energy were not measured.
 The public README diagram now shows the evaluated V11 Joint retrieval,
 two-route decision and evidence-preserving fallback, with Enhanced as a
 standalone comparison workflow.
 Next, prepare the presentation from both medium runs and the historical
 comparisons. Preserve the proposed coverage improvements for development.
+
+### Three full medium comparisons planned — 2026-12-21
+
+The owner requested at least three full four-workflow medium evaluations
+for the presentation. The existing full run is scored. The new
+`scripts/run_evaluation_200_medium_repeats.sh` launcher runs two additional
+full comparisons sequentially (1,600 attempts), using the existing medium
+launcher and unchanged workflow settings. The new repetitions are pending;
+grade them before updating the presentation's main results. Report
+none and low comparisons separately, including their run counts.
 
 ### Final presentation started — 2026-12-21
 
@@ -146,9 +162,11 @@ Impact of Workflow Routing in RAG Systems.
 The owner approved the presentation research question and its inclusion
 in the public README: what is the impact of adding an adaptive workflow
 router to a RAG system on answer accuracy, latency, and API cost?
-Next, agree on the cover, then prepare the abstract and introduction
-incrementally. Propose public README additions at each relevant
-presentation step and apply them after the owner's approval.
+The cover and light presentation theme are ready. The owner approved a
+flexible outline of 32 main slides and four backups, saved locally as
+`docs/presentations/final-presentation/SLIDE_PLAN.md`.
+Next, prepare the Abstract slide. Propose public README additions at
+each relevant presentation step and apply them after the owner's approval.
 
 ### Completed 200-question benchmark
 
