@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-12-21. Use [STATUS](STATUS.md) for the current boundary and
+**Updated:** 2026-12-22. Use [STATUS](STATUS.md) for the current boundary and
 [STATUS_HISTORY](STATUS_HISTORY.md) for dated evidence. Scaffolds are not features.
 
 ## Read first
@@ -67,7 +67,16 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
   For the presentation aggregate, the owner requested two additional
   complete medium comparisons (1,600 attempts). Run
   `caffeinate -i bash scripts/run_evaluation_200_medium_repeats.sh --call-api`.
-  Grade the new runs and compare three full matched medium executions.
+  Both repetitions finished. `evaluation-20261221T150758708470Z` has
+  800 successful attempts and is now graded.
+  `evaluation-20261221T183138637664Z` has 728 successful attempts and
+  72 failed attempts on N062–N080 (90 failed hosted requests with
+  `RateLimitError`). The owner confirmed that API credit was exhausted
+  and declined further credit. Use the [two complete full runs](LUNA_TWO_FULL_MEDIUM_RESULTS.md)
+  as the primary aggregate. Retain the incomplete third run, including its
+  missing-usage caveat. Do not send more paid model requests. Continue
+  the presentation using the saved results. Keep the two-policy medium
+  repeat separate from the primary four-workflow comparison.
   The [local processing time review](LOCAL_PROCESSING_TIME.md) uses
   the union of recorded local spans on 399 matched attempts per policy
   to estimate a local elapsed-time proxy. Router uses 0.940 h versus

@@ -29,7 +29,12 @@ The [presentation repeat](LUNA_MEDIUM_REPEAT_200_RESULTS.md) is complete
 and graded: both policies score 181/200. Across two medium runs, Router
 scores 90.75% versus Agentic's 91.50%, reduces pooled median latency by
 84.32% and API calls by 19.88%, and has 3.15% higher estimated API cost.
-Use both runs for the presentation before implementing further changes.
+The second full four-workflow medium run is now graded. The third full
+run ended with 72 provider failures after API credit was exhausted. The
+owner declined more credit. Use the [two complete four-workflow medium
+runs](LUNA_TWO_FULL_MEDIUM_RESULTS.md) for the primary presentation
+comparison. Use the separate two-policy repeat as additional evidence.
+Continue offline with the saved results.
 Prepare the final presentation incrementally as a landscape PDF. Draft
 the technical report after the presentation is complete.
 

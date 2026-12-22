@@ -1,6 +1,6 @@
 # Project context
 
-**Updated:** 2026-12-19. This file records purpose and lasting decisions.
+**Updated:** 2026-12-22. This file records purpose and lasting decisions.
 Use [STATUS](STATUS.md) for progress, [ROADMAP](ROADMAP.md) for sequence,
 [HANDOFF](HANDOFF.md) for code/artifacts and [history](STATUS_HISTORY.md) for
 dated implementation details. Repository: `/Users/cankoc/Desktop/rag-workflow-lab`.
@@ -14,6 +14,14 @@ The final thesis title, research question, contribution and protocol remain open
 This is not the MOTIF-RAG evaluation library.
 
 **Owner decisions:**
+
+- **2026-12-22, presentation evaluation boundary:** API credit was exhausted
+  during the third full medium run. The owner declined additional credit.
+  Continue with saved results and use the two complete four-workflow medium
+  runs as the primary comparison. Preserve the incomplete run and report
+  the separate two-policy medium repeat as additional evidence. Use total
+  recorded local processing time as the local-machine time proxy and keep
+  it separate from estimated monetary API cost.
 
 - **2026-12-19, Router V11 candidate:** Retrieve ten fused dense/full-text
   candidates with RRF, rerank with `Qwen/Qwen3-Reranker-0.6B` and retain five

@@ -1,6 +1,6 @@
 # Current status
 
-**Last updated:** 2026-12-21. This is the current implementation boundary.
+**Last updated:** 2026-12-22. This is the current implementation boundary.
 Detailed dated records are in [STATUS_HISTORY.md](STATUS_HISTORY.md);
 plans are in [ROADMAP](ROADMAP.md), decisions in [PROJECT_CONTEXT](PROJECT_CONTEXT.md),
 and code/artifact paths in [HANDOFF](HANDOFF.md).
@@ -148,9 +148,28 @@ The owner requested at least three full four-workflow medium evaluations
 for the presentation. The existing full run is scored. The new
 `scripts/run_evaluation_200_medium_repeats.sh` launcher runs two additional
 full comparisons sequentially (1,600 attempts), using the existing medium
-launcher and unchanged workflow settings. The new repetitions are pending;
-grade them before updating the presentation's main results. Report
-none and low comparisons separately, including their run counts.
+launcher and unchanged workflow settings. Both repetitions finished. Run
+`evaluation-20261221T150758708470Z` has 800 successful attempts and complete
+usage. Run `evaluation-20261221T183138637664Z`
+has 800 finalized attempts, of which 728 succeeded and 72 failed. All
+failed attempts concern N062–N080. Their traces include 90 failed hosted
+requests with `RateLimitError`; the underlying quota or throttle cause
+is unavailable in the saved error details. All 2,400 full-run trace
+statuses and hosted model/medium-effort settings were verified. The
+saved comparison metadata agrees across the three runs except for Git
+and setup metadata. Exclude the third run from the primary complete-run
+comparison. The owner confirmed that API
+credit ran out and declined additional credit. Continue offline with the
+two completed full runs; retain the third run for inspection. The second
+run is now graded and its 800 attempt records have been checked against
+the PostgreSQL traces. The [two-run aggregate](LUNA_TWO_FULL_MEDIUM_RESULTS.md)
+has 400 answer attempts per arm: Simple 247, Enhanced 332, Agentic 370,
+Router 365. Router scores 91.25%, uses 20.88% fewer API requests and
+71.83% lower mean latency than Always Agentic, with 0.76% lower estimated
+API cost. It uses 80.23% less recorded local time on the 399 matched timing
+attempts. Use these results for the presentation; report the incomplete run
+and the historical none/low and two-policy repeat separately. Continue
+the presentation without further paid model calls.
 
 ### Final presentation started — 2026-12-21
 

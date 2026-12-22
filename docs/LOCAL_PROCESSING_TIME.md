@@ -71,3 +71,36 @@ actual reservation rate instead. Keep paid API cost separate.
 The question-level interval unions, matched summaries and flagged trace
 are saved in
 `outputs/evaluation/evaluation-20261220T174135867732Z/local_processing_time.json`.
+
+## Presentation decision
+
+The owner selected total recorded local processing time as the hardware-time
+comparison metric across all four workflows. Apply the interval-union method
+to the three full medium runs after completion. Compare matched question
+attempts and report the timing consistency exclusions. Keep measured local
+time in seconds or hours and report monetary API cost separately.
+
+## Full medium repetition check — 2026-12-22
+
+The second full medium run (`evaluation-20261221T150758708470Z`)
+completed with 800 successful attempts. All 200 questions per policy
+passed the recorded timing-consistency check.
+
+| Workflow | Total recorded local time | Mean local time / question |
+| --- | ---: | ---: |
+| Simple | 9.30 s | 0.047 s |
+| Enhanced | 1,224.17 s | 6.12 s |
+| Always Agentic | 7,067.48 s | 35.34 s |
+| Router V11 Joint | 1,214.21 s | 6.07 s |
+
+Router uses 82.82% less recorded local processing time than Always
+Agentic in this run. The third full run finalized all 800 attempts but
+72 failed during hosted model calls. Two additional timing flags were found in
+that run (Enhanced P97 and Agentic P46). The owner confirmed API credit
+ran out and declined further credit, so the incomplete run stays outside
+the primary aggregate. The [two complete full-run comparison](LUNA_TWO_FULL_MEDIUM_RESULTS.md)
+uses 399 matched attempts per policy and shows an 80.23% Router reduction
+in recorded local processing time versus Always Agentic. The verified trace statuses,
+request statuses, interval unions, timing flags and matched subsets
+are recorded in
+`outputs/evaluation/evaluation-20261221T183138637664Z/medium_repeat_integrity.json`.
