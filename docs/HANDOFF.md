@@ -83,9 +83,11 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
   Agentic's 4.277 h. Keep this measure separate from API cost and
   physical hardware utilization.
   The final presentation draft is a 16:9 PDF in the ignored
-  `docs/presentations/final-presentation/` folder. The cover is complete
-  and `SLIDE_PLAN.md` records the approved flexible outline of 32 main
-  slides and four backups. Continue with the Abstract slide. The technical report
+  `docs/presentations/final-presentation/` folder. Slides 1–9 are prepared
+  and `SLIDE_PLAN.md` records the updated flexible outline of 34 main
+  slides and four backups. Review Document Processing and continue with the
+  separate Chunking Strategy and Chunk Examples slides.
+  Revisit System Overview after the individual workflow slides. The technical report
   follows the completed presentation. Public README enrichment needs
   the owner's approval at each relevant slide step.
 

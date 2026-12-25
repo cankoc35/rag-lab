@@ -182,9 +182,20 @@ The owner approved the presentation research question and its inclusion
 in the public README: what is the impact of adding an adaptive workflow
 router to a RAG system on answer accuracy, latency, and API cost?
 The cover and light presentation theme are ready. The owner approved a
-flexible outline of 32 main slides and four backups, saved locally as
+flexible outline, now 34 main slides and four backups, saved locally as
 `docs/presentations/final-presentation/SLIDE_PLAN.md`.
-Next, prepare the Abstract slide. Propose public README additions at
+The PDF now contains slides 1–9: title, Abstract, Motivation & Problem
+Definition, Research Question, Related Research, System Overview,
+PostgreSQL Documentation Corpus, Synthetic Atlas, and Document Processing. The related work
+slide compares Adaptive-RAG, Ferrazzi et al., R2RAG, and RouteDRAG by
+method and project scope. The corpus slide focuses on the eight PostgreSQL
+sources and selection rationale. The Atlas slide shows its six documents,
+reference environment, and a document-policy plus frozen SQL-record example.
+Document Processing shows 638 parsed blocks across the two source formats.
+Next, review Document Processing and prepare separate Chunking Strategy and
+Chunk Examples slides. The examples must use actual stored PostgreSQL and
+Atlas chunks and corresponding embedding rows.
+Revisit System Overview after the individual workflow slides. Propose public README additions at
 each relevant presentation step and apply them after the owner's approval.
 
 ### Completed 200-question benchmark
