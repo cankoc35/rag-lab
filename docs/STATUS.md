@@ -1,6 +1,6 @@
 # Current status
 
-**Last updated:** 2026-12-22. This is the current implementation boundary.
+**Last updated:** 2026-12-26. This is the current implementation boundary.
 Detailed dated records are in [STATUS_HISTORY.md](STATUS_HISTORY.md);
 plans are in [ROADMAP](ROADMAP.md), decisions in [PROJECT_CONTEXT](PROJECT_CONTEXT.md),
 and code/artifact paths in [HANDOFF](HANDOFF.md).
@@ -184,17 +184,25 @@ router to a RAG system on answer accuracy, latency, and API cost?
 The cover and light presentation theme are ready. The owner approved a
 flexible outline, now 34 main slides and four backups, saved locally as
 `docs/presentations/final-presentation/SLIDE_PLAN.md`.
-The PDF now contains slides 1–9: title, Abstract, Motivation & Problem
+The PDF now contains slides 1–13: title, Abstract, Motivation & Problem
 Definition, Research Question, Related Research, System Overview,
-PostgreSQL Documentation Corpus, Synthetic Atlas, and Document Processing. The related work
+PostgreSQL Documentation Corpus, Synthetic Atlas, Document Processing, and
+Chunking Strategy, Chunk Examples, Embedding & Retrieval, and Simple RAG. The related work
 slide compares Adaptive-RAG, Ferrazzi et al., R2RAG, and RouteDRAG by
 method and project scope. The corpus slide focuses on the eight PostgreSQL
 sources and selection rationale. The Atlas slide shows its six documents,
 reference environment, and a document-policy plus frozen SQL-record example.
 Document Processing shows 638 parsed blocks across the two source formats.
-Next, review Document Processing and prepare separate Chunking Strategy and
-Chunk Examples slides. The examples must use actual stored PostgreSQL and
-Atlas chunks and corresponding embedding rows.
+Chunking Strategy shows whole-block grouping, token limits and the 151
+resulting chunks. Chunk Examples uses the stored PG-STATS and
+Q-ATLAS-UNBILLED texts, IDs and first four values from their matching
+768-dimensional embeddings. Both examples were verified against the
+shared index in a read-only query. Embedding & Retrieval shows the Simple
+dense-only path and the hybrid path with rank fusion and reranking. Simple RAG
+shows standalone retrieval, answer generation, and output validation with
+the verified P07 question, first cited chunk, and answer from the saved medium run
+`evaluation-20261220T125134562341Z`. Next, review Simple RAG and prepare
+Enhanced RAG.
 Revisit System Overview after the individual workflow slides. Propose public README additions at
 each relevant presentation step and apply them after the owner's approval.
 
