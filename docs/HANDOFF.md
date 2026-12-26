@@ -83,12 +83,14 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
   Agentic's 4.277 h. Keep this measure separate from API cost and
   physical hardware utilization.
   The final presentation draft is a 16:9 PDF in the ignored
-  `docs/presentations/final-presentation/` folder. Slides 1–13 are prepared
-  and `SLIDE_PLAN.md` records the updated flexible outline of 34 main
+  `docs/presentations/final-presentation/` folder. Slides 1–15 are prepared
+  in the navy-and-turquoise theme. `SLIDE_PLAN.md` records the flexible outline of 34 main
   slides and four backups. Chunk Examples shows two verified database rows
   and the first four values of each corresponding embedding. Simple RAG uses
-  the recorded P07 question, chunk citation and answer. Review Simple RAG
-  and continue with Enhanced RAG.
+  the recorded P07 question, chunk citation and answer. Enhanced RAG uses
+  the recorded N035 document citations and replica lag tool result. Agentic
+  RAG shows the N015 query plan to table statistics dependency. Review Agentic
+  RAG and continue with Tool Architecture, including tool-card embeddings.
   Revisit System Overview after the individual workflow slides. The technical report
   follows the completed presentation. Public README enrichment needs
   the owner's approval at each relevant slide step.

@@ -181,13 +181,15 @@ Impact of Workflow Routing in RAG Systems.
 The owner approved the presentation research question and its inclusion
 in the public README: what is the impact of adding an adaptive workflow
 router to a RAG system on answer accuracy, latency, and API cost?
-The cover and light presentation theme are ready. The owner approved a
+The navy-and-turquoise theme is applied to the cover and body slides.
+The owner approved a
 flexible outline, now 34 main slides and four backups, saved locally as
 `docs/presentations/final-presentation/SLIDE_PLAN.md`.
-The PDF now contains slides 1–13: title, Abstract, Motivation & Problem
+The PDF now contains slides 1–15: title, Abstract, Motivation & Problem
 Definition, Research Question, Related Research, System Overview,
 PostgreSQL Documentation Corpus, Synthetic Atlas, Document Processing, and
-Chunking Strategy, Chunk Examples, Embedding & Retrieval, and Simple RAG. The related work
+Chunking Strategy, Chunk Examples, Embedding & Retrieval, Simple RAG, and
+Enhanced RAG, and Agentic RAG. The related work
 slide compares Adaptive-RAG, Ferrazzi et al., R2RAG, and RouteDRAG by
 method and project scope. The corpus slide focuses on the eight PostgreSQL
 sources and selection rationale. The Atlas slide shows its six documents,
@@ -201,8 +203,12 @@ shared index in a read-only query. Embedding & Retrieval shows the Simple
 dense-only path and the hybrid path with rank fusion and reranking. Simple RAG
 shows standalone retrieval, answer generation, and output validation with
 the verified P07 question, first cited chunk, and answer from the saved medium run
-`evaluation-20261220T125134562341Z`. Next, review Simple RAG and prepare
-Enhanced RAG.
+`evaluation-20261220T125134562341Z`. Enhanced RAG shows document retrieval,
+the top-score gate, tool selection, and evidence assembly. The N035 example
+from the same run combines the Atlas inventory with a recorded lag observation.
+Agentic RAG shows the model and tool feedback loop and the model-call budget.
+In the verified N015 trace from the same run, the second call uses the table
+name returned by the first. Next, review Agentic RAG and prepare Tool Architecture.
 Revisit System Overview after the individual workflow slides. Propose public README additions at
 each relevant presentation step and apply them after the owner's approval.
 
