@@ -173,8 +173,16 @@ the presentation without further paid model calls.
 
 ### Final presentation started — 2026-12-21
 
-The owner will prepare the technical report after completing the
-presentation. A draft 16:9 PDF cover is in the local, ignored
+The SEDS 590 announcement allows ten minutes for the talk and five for
+questions. The 16-slide main deck is at
+`docs/presentations/final-presentation/presentation-main.pdf`.
+Its 9:20 outline gives separate slides to motivation, the research goal, experiment design, scoring,
+results and discussion. The Router example uses recorded P07 output. The
+results use the two complete medium runs. The detailed deck remains
+available for questions. The report is due January 11, 2027, before the
+slide deadline of January 15. Continue with the report and a timed rehearsal.
+
+A draft 16:9 PDF cover is in the local, ignored
 `docs/presentations/final-presentation/` folder, with a reproducible
 renderer. The owner approved the presentation title, Evaluating the
 Impact of Workflow Routing in RAG Systems.
@@ -185,7 +193,7 @@ The navy-and-turquoise theme is applied to the cover and body slides.
 The owner approved a
 flexible outline, now 34 main slides and four backups, saved locally as
 `docs/presentations/final-presentation/SLIDE_PLAN.md`.
-The PDF now contains slides 1–15: title, Abstract, Motivation & Problem
+The detailed PDF contains slides 1–15: title, Abstract, Motivation & Problem
 Definition, Research Question, Related Research, System Overview,
 PostgreSQL Documentation Corpus, Synthetic Atlas, Document Processing, and
 Chunking Strategy, Chunk Examples, Embedding & Retrieval, Simple RAG, and
@@ -208,7 +216,7 @@ the top-score gate, tool selection, and evidence assembly. The N035 example
 from the same run combines the Atlas inventory with a recorded lag observation.
 Agentic RAG shows the model and tool feedback loop and the model-call budget.
 In the verified N015 trace from the same run, the second call uses the table
-name returned by the first. Next, review Agentic RAG and prepare Tool Architecture.
+name returned by the first. Tool Architecture remains an extended reference topic.
 Revisit System Overview after the individual workflow slides. Propose public README additions at
 each relevant presentation step and apply them after the owner's approval.
 

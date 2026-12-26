@@ -82,17 +82,20 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
   to estimate a local elapsed-time proxy. Router uses 0.940 h versus
   Agentic's 4.277 h. Keep this measure separate from API cost and
   physical hardware utilization.
-  The final presentation draft is a 16:9 PDF in the ignored
-  `docs/presentations/final-presentation/` folder. Slides 1–15 are prepared
-  in the navy-and-turquoise theme. `SLIDE_PLAN.md` records the flexible outline of 34 main
-  slides and four backups. Chunk Examples shows two verified database rows
+  The timed SEDS 590 presentation is
+  `docs/presentations/final-presentation/presentation-main.pdf`.
+  The navy-and-turquoise deck has 16 slides and a 9:20 target in
+  `SLIDE_PLAN.md`. Rebuild it with `render_main_presentation.py` and the
+  existing ReportLab runner. Prepare the report before its January 11
+  deadline and rehearse the talk. The slides are due January 15.
+  The separate detailed `presentation.pdf` remains available for Q&A.
+  Chunk Examples shows two verified database rows
   and the first four values of each corresponding embedding. Simple RAG uses
   the recorded P07 question, chunk citation and answer. Enhanced RAG uses
   the recorded N035 document citations and replica lag tool result. Agentic
-  RAG shows the N015 query plan to table statistics dependency. Review Agentic
-  RAG and continue with Tool Architecture, including tool-card embeddings.
-  Revisit System Overview after the individual workflow slides. The technical report
-  follows the completed presentation. Public README enrichment needs
+  RAG shows the N015 query plan to table statistics dependency.
+  Tool Architecture, including tool-card embeddings, remains an extended
+  reference topic. Public README enrichment needs
   the owner's approval at each relevant slide step.
 
 - **Joint-answer V11:** The `v11-joint` policy generates a cited Simple
