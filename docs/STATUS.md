@@ -1,6 +1,6 @@
 # Current status
 
-**Last updated:** 2026-12-26. This is the current implementation boundary.
+**Last updated:** 2026-12-29. This is the current implementation boundary.
 Detailed dated records are in [STATUS_HISTORY.md](STATUS_HISTORY.md);
 plans are in [ROADMAP](ROADMAP.md), decisions in [PROJECT_CONTEXT](PROJECT_CONTEXT.md),
 and code/artifact paths in [HANDOFF](HANDOFF.md).
@@ -177,8 +177,12 @@ The SEDS 590 announcement allows ten minutes for the talk and five for
 questions. The 16-slide main deck is at
 `docs/presentations/final-presentation/presentation-main.pdf`.
 Its 9:20 outline gives separate slides to motivation, the research goal, experiment design, scoring,
-results and discussion. The Router example uses recorded P07 output. The
-results use the two complete medium runs. The detailed deck remains
+results and discussion. Slide 11 compares the three recorded P07 attempts
+from the same medium run. Simple, Always Agentic, and Router all earned
+full credit. The Router selected Simple and took 4.08 s versus 28.28 s
+for Always Agentic, with 37% lower estimated API cost. The speaking script
+uses the same example. The results use the two complete medium runs.
+The detailed deck remains
 available for questions. The report is due January 11, 2027, before the
 slide deadline of January 15. Continue with the report and a timed rehearsal.
 
