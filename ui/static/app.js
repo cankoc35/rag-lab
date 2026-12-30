@@ -315,11 +315,70 @@ function fields(label, values) {
   section.append(node("h3", label));
   const list = node("dl", undefined, "fields");
   for (const [key, value] of Object.entries(values)) {
+    if (value == null || value === "" || (Array.isArray(value) && !value.length)) continue;
     const name = key.replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase());
-    list.append(node("dt", name), node("dd", typeof value === "object" ? JSON.stringify(value) : value));
+    const text = Array.isArray(value) ? value.join(", ") : typeof value === "boolean" ? (value ? "Yes" : "No") : value;
+    list.append(node("dt", name), node("dd", String(text)));
   }
-  section.append(list);
+  if (list.childElementCount) section.append(list);
   return section;
+}
+
+function selectedFields(values, keys) {
+  return Object.fromEntries(keys.filter((key) => values[key] != null).map((key) => [key, values[key]]));
+}
+
+function readableInput(step) {
+  return step.input.arguments || {
+    ...selectedFields(step.input, ["question", "limit", "candidates_per_method", "rrf_k", "threshold", "candidate_count"]),
+    model: step.input.generator?.model_id || step.input.reranker?.model_id,
+    reasoning: step.input.generator?.reasoning_effort,
+    available_tools: step.input.available_tools,
+  };
+}
+
+function modelOutput(step) {
+  const output = step.output;
+  let answer;
+  try { answer = JSON.parse(output.answer); } catch { answer = null; }
+  const selected = output.selected_workflow;
+  const section = fields("Output", {
+    selected_workflow: selected && workflowName(selected),
+    fallback: selected && output.final_workflow !== selected && output.final_workflow
+      ? workflowName(output.final_workflow) : null,
+    answer_status: answer?.status,
+    request_status: answer?.status ? null : output.status,
+  });
+  const text = answer?.answer ?? (answer === null ? output.answer : null);
+  if (text) section.append(node("p", text.replaceAll("**", "").replaceAll("`", ""), "step-answer"));
+  for (const call of output.tool_calls || []) {
+    let argumentsValue;
+    try { argumentsValue = JSON.parse(call.arguments); } catch { argumentsValue = call.arguments; }
+    const argumentsRow = argumentsValue && typeof argumentsValue === "object"
+      ? argumentsValue : { arguments: argumentsValue };
+    section.append(fields(call.name, argumentsRow));
+  }
+  if (output.requirements?.length) {
+    section.append(node("h4", "Evidence check"));
+    const requirements = node("ul", undefined, "requirements");
+    for (const item of output.requirements) {
+      const row = node("li");
+      row.append(node("strong", item.supported ? "Supported" : "Missing evidence",
+                      item.supported ? "supported" : "failure"));
+      row.append(node("span", item.fact));
+      if (item.source_labels?.length) row.append(node("small", item.source_labels.map((label) => "[" + label + "]").join(" ")));
+      requirements.append(row);
+    }
+    section.append(requirements);
+  }
+  return section;
+}
+
+function planScans(plan) {
+  return [
+    ...(plan["Relation Name"] ? [plan] : []),
+    ...(plan.Plans || []).flatMap(planScans),
+  ];
 }
 
 function renderStep(step) {
@@ -333,38 +392,33 @@ function renderStep(step) {
   const title = node("div", undefined, "detail-title");
   title.append(node("h3", stageTitle(step)), node("small", step.status));
   body.append(title);
+  const input = fields("Input", readableInput(step));
+  if (input.querySelector("dl")) body.append(input);
   if (step.status === "running") {
-    body.append(details("Input", step.input, false), node("p", "Waiting for output…", "muted"));
+    body.append(node("p", "Waiting for output…", "muted"));
     target.append(body);
     return;
   }
   if (step.error) body.append(node("p", step.error.message || step.error.type, "failure"));
   if (step.kind === "tool" && step.input.arguments) {
-    body.append(fields("Input", step.input.arguments));
-    const priority = ["replay_lag_seconds", "observation_id", "table_name", "total_bytes", "estimated_rows",
-      "query_id", "backup_id", "status"];
-    const facts = Object.fromEntries(priority.filter((key) => step.output[key] != null)
-      .map((key) => [key, step.output[key]]));
+    const facts = selectedFields(step.output, ["replay_lag_seconds", "observation_id", "table_name", "total_bytes",
+      "estimated_rows", "query_id", "backup_id", "status"]);
     if (step.output.chunks) facts.returned_chunks = step.output.chunks.length;
-    if (Object.keys(facts).length) body.append(fields("Output", facts));
-    body.append(details("Recorded tool inputs and outputs", { input: step.input, output: step.output }, false));
-    target.append(body);
-    return;
-  }
-  if (step.name === "router_decision" && step.output.requirements?.length) {
-    const requirements = node("ul", undefined, "requirements");
-    for (const item of step.output.requirements) {
-      const row = node("li");
-      row.append(node("strong", item.supported ? "Supported" : "Missing evidence",
-                      item.supported ? "supported" : "failure"));
-      row.append(node("span", item.fact));
-      if (item.source_labels?.length) row.append(node("small", item.source_labels.join(", ")));
-      requirements.append(row);
+    const output = fields("Output", facts);
+    const plans = Array.isArray(step.output.plan) ? step.output.plan : [];
+    for (const scan of plans.flatMap((entry) => entry.Plan ? planScans(entry.Plan) : [])) {
+      output.append(fields(scan["Node Type"], {
+        table: [scan.Schema, scan["Relation Name"]].filter(Boolean).join("."),
+        planner_cost: scan["Total Cost"],
+      }));
     }
-    body.append(requirements);
+    body.append(output);
+  } else if (step.kind === "llm") {
+    body.append(modelOutput(step));
   }
-  body.append(details("Input", step.input, step.kind === "tool"));
   const ranking = step.output.ranking;
+  const retrieved = step.kind === "retrieval" ? step.output.chunks : null;
+  if (ranking?.length || retrieved?.length) body.append(node("h3", "Output", "detail-table-heading"));
   if (ranking?.length) {
     const table = node("table", undefined, "rankings");
     const header = node("tr");
@@ -382,7 +436,6 @@ function renderStep(step) {
     });
     body.append(table);
   }
-  const retrieved = step.kind === "retrieval" ? step.output.chunks : null;
   if (retrieved?.length) {
     const table = node("table", undefined, "rankings");
     const header = node("tr");
@@ -399,7 +452,13 @@ function renderStep(step) {
     }
     body.append(table);
   }
-  body.append(details("Output", step.output, !ranking?.length && !retrieved?.length));
+  if (step.kind !== "llm" && step.kind !== "tool" && !ranking?.length && !retrieved?.length) {
+    const output = selectedFields(step.output, ["valid", "allowed", "decision", "threshold", "maximum_score",
+      "model_answer_status", "evidence_status", "cited_labels", "unknown_labels", "validation_error"]);
+    if (step.output.candidates?.length) output.candidate_tools = step.output.candidates.map((tool) => tool.tool_name);
+    if (Object.keys(output).length) body.append(fields("Output", output));
+  }
+  body.append(details("Raw trace data", { input: step.input, output: step.output }, false));
   target.append(body);
 }
 
