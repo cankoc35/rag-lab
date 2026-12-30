@@ -12,16 +12,20 @@ python3 -m ui.server
 
 Choose a benchmark question by ID, by its position from 1 to 200, or with
 **Random**. Switch between Router, Simple, Enhanced, and Agentic while the
-question stays fixed. Use **Back** and **Next** to inspect one trace step at
-a time. Select an answer citation to open the corresponding source.
+question stays fixed. Select **Replay question** to play the trace at its
+recorded speed. The timeline shows each step as it starts and reveals its
+output when it finishes. The answer appears at the end of the recording.
+Select **2×** or **4×** for a faster replay, **Pause** to inspect a step,
+or **Skip to answer** for the completed view. Use **Back** and **Next** to
+inspect trace steps. Select an answer citation to open its source.
 
 The demo reads 800 local recordings from `outputs/ui/recorded/`. The
 recordings come from the December 20 medium run and include the persisted
 PostgreSQL spans. Recorded mode uses local files and makes no model requests.
 
-If the recordings are missing, start PostgreSQL and export them once. The
-export reads the saved comparison and its exact trace IDs. It requires the
-local evaluation artifacts and their PostgreSQL records.
+If the recordings are missing or predate timed replay, start PostgreSQL
+and export them once. The export reads the saved comparison and its exact
+trace IDs. It requires the local evaluation artifacts and PostgreSQL records.
 
 ```bash
 PYTHONPATH=src:. uv run --offline --no-project --env-file .env \

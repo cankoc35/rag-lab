@@ -20,7 +20,7 @@ h1 { font-size: clamp(25px, 3vw, 37px); letter-spacing: -.035em; }
 h1 span { color: var(--teal); font-weight: 650; }
 h2 { font-size: 22px; letter-spacing: -.02em; }
 h3 { font-size: 16px; }
-button, input, textarea { font: inherit; }
+button, input, textarea, select { font: inherit; }
 button {
   cursor: pointer; border: 1px solid var(--line); border-radius: 7px; padding: 7px 11px;
   color: var(--ink); background: var(--surface); font-size: .87rem; font-weight: 650;
@@ -56,6 +56,11 @@ fieldset { margin: 11px 0; padding: 0; border: 0; }
 .workflows input { accent-color: var(--teal); }
 .workflows label:has(input:checked) { background: var(--tint); border-color: #8bc8bf; color: #075d58; font-weight: 700; }
 #run { margin-top: 5px; width: 100%; font-size: .95rem; }
+.playback-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 9px; font-size: .82rem; }
+.playback-controls[hidden] { display: none; }
+.playback-controls select { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); padding: 4px; }
+.playback-controls progress { width: 100%; height: 6px; accent-color: var(--teal); }
+.steps button.running .step-index { color: var(--teal); font-weight: 750; }
 #status { font-size: .82rem; color: var(--muted); min-height: 1.4em; margin-top: 8px; }
 #status.error, .failure { color: var(--danger); }
 .execution .heading { margin-bottom: 12px; }

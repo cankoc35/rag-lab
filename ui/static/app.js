@@ -1,7 +1,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const state = { questions: [], selected: null, mode: "recorded", trace: null, step: 0, evidence: "cited", busy: false, request: 0 };
+const state = { questions: [], selected: null, mode: "recorded", trace: null, step: 0, evidence: "cited", busy: false, request: 0, player: null };
 const titles = {
   dense_retrieval: "Dense retrieval", router_dense_retrieval: "Router retrieval",
   hybrid_retrieval: "Hybrid retrieval and RRF", router_hybrid_retrieval: "Router retrieval and RRF",
@@ -54,12 +54,14 @@ function recordedQuestion() {
 }
 
 function setMode(mode) {
+  stopPlayback();
   state.mode = mode;
   state.request += 1;
   document.querySelectorAll("[data-mode]").forEach((button) => {
     button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
   });
   $("run").textContent = mode === "recorded" ? "Replay question" : "Run live";
+  $("playback-controls").hidden = mode !== "recorded";
   if (mode === "recorded" && recordedQuestion()) replay();
   else {
     render(null);
@@ -67,7 +69,8 @@ function setMode(mode) {
   }
 }
 
-async function replay() {
+async function replay(play = false) {
+  stopPlayback();
   const item = recordedQuestion();
   const request = ++state.request;
   if (!item) {
@@ -79,16 +82,123 @@ async function replay() {
   try {
     const trace = await api("/api/recorded?" + new URLSearchParams({ question_id: item.id, workflow }));
     if (request !== state.request) return;
+    const title = item.id + " · Question " + item.number + " · " + workflowName(workflow);
+    if (play) {
+      if (!Number.isFinite(trace.metrics.seconds) || trace.steps.some((step) =>
+        !Number.isFinite(step.start_seconds) || !Number.isFinite(step.end_seconds))) {
+        return message("Export the recordings again to add playback timing.", true);
+      }
+      startPlayback(trace, title);
+      return;
+    }
     const toolStep = trace.steps.findIndex((step) => step.kind === "tool" && step.name !== "search_documents");
     state.step = Math.max(toolStep, 0);
     render(trace);
-    message(item.id + " · Question " + item.number + " · " + workflowName(workflow) + " · Saved trace");
+    message(title + " · Saved trace");
   } catch (error) {
     if (request === state.request) {
       render(null);
       message(error.message, true);
     }
   }
+}
+
+function stopPlayback() {
+  if (state.player) cancelAnimationFrame(state.player.frame);
+  state.player = null;
+  $("pause").hidden = $("skip").hidden = $("playback-progress").hidden = true;
+  $("pause").textContent = "Pause";
+}
+
+function startPlayback(trace, title) {
+  const duration = trace.metrics.seconds;
+  // A span's display interval stays inside its recorded attempt, even if stored clocks disagree.
+  const events = trace.steps.map((step) => ({
+    step,
+    start: Math.min(duration, Math.max(0, step.start_seconds)),
+    end: Math.min(duration, Math.max(0, step.start_seconds, step.end_seconds)),
+  }));
+  const player = { trace, title, events, elapsed: 0, last: performance.now(), shown: null, follow: true, paused: false };
+  state.player = player;
+  state.step = 0;
+  state.evidence = "chunks";
+  $("pause").hidden = $("skip").hidden = $("playback-progress").hidden = false;
+  $("playback-progress").max = Math.max(duration, 0.01);
+  $("playback-progress").value = 0;
+  message(title + " · Replaying recorded run");
+  updatePlayback(player, player.last);
+}
+
+function finishPlayback(player) {
+  stopPlayback();
+  state.evidence = "cited";
+  if (player.follow) state.step = Math.max(0, player.trace.steps.length - 1);
+  render(player.trace);
+  message(player.title + " · Replay complete");
+}
+
+function playbackFrame(player, started, completed) {
+  const { trace, elapsed } = player;
+  const visible = new Map();
+  for (const event of started) {
+    const step = event.step;
+    if (completed.has(event)) {
+      for (const chunk of step.output.chunks || []) {
+        const original = trace.chunks.find((item) => item.chunk_id === chunk.chunk_id);
+        visible.set(chunk.chunk_id, { ...chunk, text: chunk.text || original?.text });
+      }
+    }
+  }
+  let route = {};
+  if ([...completed].some(({ step }) => step.name === "router_decision")) {
+    route = trace.route;
+    if (!started.some(({ step }) => step.name.startsWith("agentic_turn_"))) {
+      route = { ...route, final_workflow: route.selected_workflow, fallback_evidence: undefined,
+                initial_evidence_status: undefined, missing_evidence_type: undefined };
+    }
+  }
+  const steps = started.map((event) => {
+    const step = event.step;
+    if (!completed.has(event)) return { ...step, status: "running", seconds: null, output: {}, error: null };
+    return step.name === "router_decision" ? { ...step, output: { ...step.output, ...route } } : step;
+  });
+  const calls = [...completed].map(({ step }) => step).filter((step) => step.kind === "llm");
+  return {
+    ...trace, route, steps, chunks: [...visible.values()], cited: [], answer: null, error: null,
+    status: "running", outcome: null,
+    metrics: {
+      seconds: elapsed, model_calls: steps.filter((step) => step.kind === "llm").length,
+      tool_calls: steps.filter((step) => step.kind === "tool").length,
+      tokens: calls.some((call) => call.tokens == null) ? null : calls.reduce((sum, call) => sum + call.tokens, 0),
+      cost: calls.some((call) => call.cost == null) ? null : calls.reduce((sum, call) => sum + Number(call.cost), 0),
+    },
+  };
+}
+
+function updatePlayback(player, now) {
+  if (state.player !== player || player.paused) return;
+  player.elapsed += Math.max(0, now - player.last) / 1000 * Number($("playback-speed").value);
+  player.last = now;
+  if (player.elapsed >= player.trace.metrics.seconds) return finishPlayback(player);
+
+  const started = player.events.filter((event) => event.start <= player.elapsed);
+  const completed = new Set(started.filter((event) => event.end <= player.elapsed));
+  const fingerprint = started.map((event) => completed.has(event) ? "done" : "running").join(",");
+  if (fingerprint !== player.shown) {
+    player.shown = fingerprint;
+    const current = started.findLastIndex((event) => !completed.has(event));
+    if (player.follow) state.step = current < 0 ? Math.max(0, started.length - 1) : current;
+    render(playbackFrame(player, started, completed));
+    const timeline = $("steps");
+    const active = timeline.children[state.step];
+    if (player.follow && active) {
+      const overflow = active.getBoundingClientRect().bottom - timeline.getBoundingClientRect().bottom;
+      if (overflow > 0) timeline.scrollTop += overflow;
+    }
+  }
+  $("duration").textContent = player.elapsed.toFixed(2) + " s";
+  $("playback-progress").value = player.elapsed;
+  player.frame = requestAnimationFrame((time) => updatePlayback(player, time));
 }
 
 async function runLive() {
@@ -166,7 +276,8 @@ function render(trace) {
   state.step = Math.max(0, Math.min(state.step, steps.length - 1));
   $("steps").replaceChildren();
   steps.forEach((step, index) => {
-    const button = node("button", undefined, step.parent_id ? "nested" : "");
+    const button = node("button", undefined, [step.parent_id && "nested", step.status === "running" && "running"]
+      .filter(Boolean).join(" "));
     if (index === state.step) button.setAttribute("aria-current", "step");
     const elapsed = step.seconds == null ? "—" : Math.max(0, step.seconds).toFixed(2) + " s";
     button.append(node("span", String(index + 1), "step-index"),
@@ -186,6 +297,7 @@ function render(trace) {
 }
 
 function focusStep(index) {
+  if (state.player) state.player.follow = false;
   state.step = index;
   render(state.trace);
   $("steps").children[index]?.scrollIntoView({ block: "nearest" });
@@ -221,6 +333,11 @@ function renderStep(step) {
   const title = node("div", undefined, "detail-title");
   title.append(node("h3", stageTitle(step)), node("small", step.status));
   body.append(title);
+  if (step.status === "running") {
+    body.append(details("Input", step.input, false), node("p", "Waiting for output…", "muted"));
+    target.append(body);
+    return;
+  }
   if (step.error) body.append(node("p", step.error.message || step.error.type, "failure"));
   if (step.kind === "tool" && step.input.arguments) {
     body.append(fields("Input", step.input.arguments));
@@ -320,7 +437,7 @@ function renderAnswer(trace) {
   $("answer-status").textContent = trace?.outcome || trace?.status || "";
   if (!trace?.answer) {
     target.textContent = trace?.status === "error" ? "The run failed before producing an answer." :
-      state.busy ? "Waiting for an answer…" : "Select a question to open its answer.";
+      state.busy || state.player ? "Waiting for an answer…" : "Select a question to open its answer.";
     return;
   }
   const text = trace.answer.replaceAll("**", "").replaceAll("`", "");
@@ -392,12 +509,28 @@ document.querySelectorAll("[data-evidence]").forEach((button) => {
   button.onclick = () => { state.evidence = button.dataset.evidence; renderEvidence(); };
 });
 $("question").oninput = () => {
+  stopPlayback();
   state.request += 1;
   document.querySelectorAll("#examples button").forEach((button) => button.setAttribute("aria-pressed", "false"));
   render(null);
   message("Press " + (state.mode === "recorded" ? "Replay question" : "Run live") + " to continue.");
 };
-$("run").onclick = () => { if (state.mode === "recorded") replay(); else runLive(); };
+$("run").onclick = () => { if (state.mode === "recorded") replay(true); else runLive(); };
+$("pause").onclick = () => {
+  const player = state.player;
+  if (!player) return;
+  player.paused = !player.paused;
+  $("pause").textContent = player.paused ? "Resume" : "Pause";
+  if (player.paused) {
+    cancelAnimationFrame(player.frame);
+    message(player.title + " · Replay paused");
+  } else {
+    player.last = performance.now();
+    message(player.title + " · Replaying recorded run");
+    updatePlayback(player, player.last);
+  }
+};
+$("skip").onclick = () => { if (state.player) finishPlayback(state.player); };
 $("previous").onclick = () => focusStep(state.step - 1);
 $("next").onclick = () => focusStep(state.step + 1);
 initialize();

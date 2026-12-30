@@ -10,6 +10,8 @@ and code/artifact paths in [HANDOFF](HANDOFF.md).
 The [demo](../ui/README.md) exports and replays 800 saved traces for all
 200 benchmark questions and all four workflows. It supports question
 selection by number, ID, or random draw, plus step and citation inspection.
+Timed replay uses stored span start and finish times. It reveals steps,
+retrieved chunks, tool outputs, and the final answer as the playback advances.
 The local recordings live under `outputs/ui/recorded/`. Recorded mode runs
 without PostgreSQL or a hosted model. The optional Live setting reuses the
 medium evaluation workflows and reads their PostgreSQL traces as they run.

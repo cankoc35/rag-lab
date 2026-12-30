@@ -14,9 +14,12 @@ RECORDINGS = ROOT / "outputs/ui/recorded"
 RECORDED_RUN = "evaluation-20261220T125134562341Z"
 POLICIES = {"router": "router_v11_joint", "simple": "simple", "enhanced": "enhanced", "agentic": "agentic"}
 SPAN_SQL = """
-    SELECT trace_id, span_id, parent_span_id, kind, name, status, inputs, outputs, usage, error,
-           EXTRACT(EPOCH FROM finished_at - started_at)::double precision
-    FROM spans WHERE trace_id = ANY(%s::uuid[]) ORDER BY started_at, span_id
+    SELECT s.trace_id, s.span_id, s.parent_span_id, s.kind, s.name, s.status, s.inputs, s.outputs, s.usage, s.error,
+           EXTRACT(EPOCH FROM s.finished_at - s.started_at)::double precision,
+           EXTRACT(EPOCH FROM s.started_at - t.started_at)::double precision,
+           EXTRACT(EPOCH FROM s.finished_at - t.started_at)::double precision
+    FROM spans s JOIN traces t USING (trace_id)
+    WHERE s.trace_id = ANY(%s::uuid[]) ORDER BY s.started_at, s.span_id
 """
 
 
@@ -77,7 +80,7 @@ def trace_view(row, spans, prices, *, workflow, seconds=None, outcome=None):
     trace_id, _, question, status, answer, configuration, error, trace_seconds = row
     route = configuration.get("router", {})
     steps, calls, source_map, chunks = [], [], {}, {}
-    for _, span_id, parent_id, kind, name, state, inputs, outputs, usage, failure, duration in spans:
+    for _, span_id, parent_id, kind, name, state, inputs, outputs, usage, failure, duration, start, end in spans:
         inputs = inputs or {}
         if isinstance(outputs, list):
             key = "chunks" if outputs and all(isinstance(item, dict) and "chunk_id" in item for item in outputs) else "result"
@@ -105,13 +108,20 @@ def trace_view(row, spans, prices, *, workflow, seconds=None, outcome=None):
                 chunks[key].update(rank)
 
         detail = {key: value for key, value in outputs.items() if key != "output"}
+        request_metrics = {}
         if kind == "llm":
-            calls.append({"usage": usage, "priced_tokens": priced_tokens(usage) if usage is not None else None})
+            call = {"usage": usage, "priced_tokens": priced_tokens(usage) if usage is not None else None}
+            calls.append(call)
+            request_metrics = {
+                "tokens": usage["total_tokens"] if usage is not None else None,
+                "cost": summarize_calls([call], prices)["estimate_usd"],
+            }
             if name == "router_decision":
                 detail.update(route or json_object(outputs.get("answer")))
         steps.append({
             "id": str(span_id), "parent_id": str(parent_id) if parent_id else None,
             "kind": kind, "name": name, "status": state, "seconds": duration,
+            "start_seconds": start, "end_seconds": end, **request_metrics,
             "input": stage_inputs(inputs), "output": detail, "error": failure,
         })
 
