@@ -62,6 +62,15 @@ independently as comparison workflows.
    up that table's statistics.
 3. Answer from the collected evidence within a budget of five model requests.
 
+## Browser demo
+
+Replay a benchmark question through Router, Simple, Enhanced, or Agentic.
+Inspect each routing decision, retrieved chunk, tool call, and cited source.
+Recorded mode uses saved traces and makes no API requests.
+[Run the demo locally](ui/README.md).
+
+[![Recorded browser demo for question N015. The Router selects Agentic, and the step details show the table statistics tool's input and output.](docs/assets/rag-demo.png)](docs/assets/rag-demo.png)
+
 ## Database and tracing
 
 [![PostgreSQL ER diagram showing document retrieval, tracing, frozen sandbox state, tool embeddings, and migration metadata.](docs/assets/database-erd.svg)](docs/assets/database-erd.svg)
@@ -114,9 +123,6 @@ request and any fallback.
 [Router evaluation](docs/ROUTER_EVALUATION.md)
 
 ## Run locally
-
-Open the [local demo](ui/README.md) to replay saved benchmark runs and inspect
-routing, chunks, tool calls, and answer citations in a browser.
 
 Start with the [database setup](docs/POSTGRES_SETUP.md) and
 [model and indexing commands](docs/COMMANDS.md#corpus-preparation-and-embedding-tools).
