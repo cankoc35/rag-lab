@@ -115,6 +115,9 @@ request and any fallback.
 
 ## Run locally
 
+Open the [local demo](ui/README.md) to replay saved benchmark runs and inspect
+routing, chunks, tool calls, and answer citations in a browser.
+
 Start with the [database setup](docs/POSTGRES_SETUP.md) and
 [model and indexing commands](docs/COMMANDS.md#corpus-preparation-and-embedding-tools).
 The [command reference](docs/COMMANDS.md) includes examples for running each

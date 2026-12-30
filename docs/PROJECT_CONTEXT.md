@@ -1,6 +1,6 @@
 # Project context
 
-**Updated:** 2026-12-22. This file records purpose and lasting decisions.
+**Updated:** 2026-12-29. This file records purpose and lasting decisions.
 Use [STATUS](STATUS.md) for progress, [ROADMAP](ROADMAP.md) for sequence,
 [HANDOFF](HANDOFF.md) for code/artifacts and [history](STATUS_HISTORY.md) for
 dated implementation details. Repository: `/Users/cankoc/Desktop/rag-workflow-lab`.
@@ -14,6 +14,10 @@ The final thesis title, research question, contribution and protocol remain open
 This is not the MOTIF-RAG evaluation library.
 
 **Owner decisions:**
+
+- **2026-12-29, report scope:** Include the [question-mix sensitivity
+  analysis](LUNA_TWO_FULL_MEDIUM_RESULTS.md#effect-of-the-question-mix)
+  in the paper's Results and Discussion.
 
 - **2026-12-22, presentation evaluation boundary:** API credit was exhausted
   during the third full medium run. The owner declined additional credit.

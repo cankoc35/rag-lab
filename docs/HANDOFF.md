@@ -1,6 +1,6 @@
 # Session handoff
 
-**Updated:** 2026-12-26. Use [STATUS](STATUS.md) for the current boundary and
+**Updated:** 2026-12-30. Use [STATUS](STATUS.md) for the current boundary and
 [STATUS_HISTORY](STATUS_HISTORY.md) for dated evidence. Scaffolds are not features.
 
 ## Read first
@@ -9,6 +9,10 @@ Verify `/Users/cankoc/Desktop/rag-workflow-lab`, then read [AGENTS](../AGENTS.md
 [README](../README.md), [PROJECT_CONTEXT](PROJECT_CONTEXT.md), [STATUS](STATUS.md)
 and [ROADMAP](ROADMAP.md), in that order. Read METHOD_DESIGN/EVALUATION_PLAN
 before experiment changes and LITERATURE_GAPS before novelty claims.
+
+The [local browser demo](../ui/README.md) replays the 800 attempts from the
+first complete medium run. Use its Recorded mode for the presentation.
+Live mode requires explicit startup and a funded API key.
 
 ## Resume snapshot — 2026-11-26
 
@@ -88,6 +92,9 @@ wording differs. [AGENTS.md](../AGENTS.md) remains the repository entry point.
   `SLIDE_PLAN.md`. Rebuild it with `render_main_presentation.py` and the
   existing ReportLab runner. Prepare the report before its January 11
   deadline and rehearse the talk. The slides are due January 15.
+  For the report's Results and Discussion, include the
+  [question-mix analysis](LUNA_TWO_FULL_MEDIUM_RESULTS.md#effect-of-the-question-mix).
+  Identify the alternate mix as a reweighting of the two saved runs.
   The separate detailed `presentation.pdf` remains available for Q&A.
   Chunk Examples shows two verified database rows
   and the first four values of each corresponding embedding. Simple RAG uses

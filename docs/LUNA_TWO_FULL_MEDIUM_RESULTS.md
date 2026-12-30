@@ -72,6 +72,37 @@ time reduction is much larger. Compared with Enhanced, Router gains 8.25
 accuracy points and has 13.77% lower estimated API cost, with higher mean
 latency (11.68 versus 9.67 seconds).
 
+## Effect of the question mix
+
+Use this analysis in the paper's **Results and Discussion**. Report the
+measured results by question group, then show how the aggregate changes
+when more questions require tools.
+
+| Question group | Attempts per workflow | Router used Agentic | Router fully correct | Always Agentic fully correct |
+| --- | ---: | ---: | ---: | ---: |
+| Document | 240 | 11/240 (4.58%) | 209/240 (87.08%) | 219/240 (91.25%) |
+| Requires tools | 90 | 90/90 (100.00%) | 89/90 (98.89%) | 88/90 (97.78%) |
+| Insufficient evidence | 70 | 70/70 (100.00%) | 67/70 (95.71%) | 63/70 (90.00%) |
+
+Document questions include single-document and multi-document cases.
+Tool questions include direct lookups, document-plus-tool cases, and
+dependent tool calls. The route counts use the recorded workflow for each
+Router attempt.
+
+| Question mix (document / tool / insufficient evidence) | Router used Agentic | Accuracy (Router / Always Agentic) | Mean end-to-end time (s, Router / Always Agentic) | Estimated API cost per 200 questions (USD, Router / Always Agentic) |
+| --- | ---: | ---: | ---: | ---: |
+| Observed 120 / 45 / 35 | 42.75% | 91.25% / 92.50% | 11.68 / 41.45 | $0.1473 / $0.1485 |
+| Reweighted 80 / 85 / 35 | 61.83% | 93.61% / 93.81% | 12.02 / 35.61 | $0.1645 / $0.1387 |
+
+The second row applies the proposed question counts to the measured group
+means in the two complete runs. Both workflows use the same weights.
+The estimate assumes that question difficulty and the mix of subtypes
+within each group remain similar. It uses saved attempts and no new run.
+Under these weights, the Router uses Agentic more often. It retains a
+mean latency advantage, the accuracy gap narrows, and its estimated API
+cost rises above Always Agentic's. The comparison depends on the types of
+questions the system receives.
+
 ## Additional paired medium evidence
 
 Including the completed Agentic/Router-only repeat gives three executions

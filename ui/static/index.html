@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RAG Workflow Lab · Demo</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main class="app">
+    <header class="masthead">
+      <h1>RAG Workflow Lab <span>Demo</span></h1>
+      <div class="modes" aria-label="Run mode">
+        <button type="button" data-mode="recorded" aria-pressed="true">Recorded</button>
+        <button type="button" data-mode="live" aria-pressed="false" disabled>Live</button>
+      </div>
+    </header>
+
+    <section class="metrics" aria-label="Run metrics">
+      <div><span>End-to-end time</span><strong id="duration">—</strong></div>
+      <div><span>Model calls</span><strong id="model-calls">—</strong></div>
+      <div><span>Tool calls</span><strong id="tool-calls">—</strong></div>
+      <div><span>Tokens</span><strong id="tokens">—</strong></div>
+      <div><span>Estimated API cost</span><strong id="cost">—</strong></div>
+    </section>
+
+    <div class="workspace">
+      <section class="panel query" aria-labelledby="question-heading">
+        <h2 id="question-heading">Question</h2>
+        <form id="question-picker">
+          <label for="question-id">Benchmark question</label>
+          <div class="field-row">
+            <input id="question-id" type="text" list="questions" placeholder="1–200 or P07" autocomplete="off">
+            <datalist id="questions"></datalist>
+            <button type="submit">Load</button>
+            <button id="random" type="button">Random</button>
+          </div>
+        </form>
+        <div id="examples" class="examples" aria-label="Example questions"></div>
+        <textarea id="question" rows="5" maxlength="4000" aria-label="Question text" placeholder="Write a question or select one above"></textarea>
+
+        <fieldset>
+          <legend>Workflow</legend>
+          <div class="workflows">
+            <label><input type="radio" name="workflow" value="router" checked> Router</label>
+            <label><input type="radio" name="workflow" value="simple"> Simple</label>
+            <label><input type="radio" name="workflow" value="enhanced"> Enhanced</label>
+            <label><input type="radio" name="workflow" value="agentic"> Agentic</label>
+          </div>
+        </fieldset>
+        <button id="run" class="primary" type="button">Replay question</button>
+        <p id="status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="panel execution" aria-labelledby="execution-heading">
+        <div class="heading">
+          <h2 id="execution-heading">Execution</h2>
+          <div class="step-nav">
+            <button id="previous" type="button" disabled>Back</button>
+            <button id="next" type="button" disabled>Next</button>
+          </div>
+        </div>
+        <div id="route" class="route" hidden></div>
+        <ol id="steps" class="steps"></ol>
+      </section>
+
+      <section class="panel inspector" aria-labelledby="details-heading">
+        <h2 id="details-heading">Step details</h2>
+        <div id="step-details"></div>
+        <div class="heading evidence-heading">
+          <h3>Evidence</h3>
+          <div class="evidence-tabs" aria-label="Evidence type">
+            <button type="button" data-evidence="chunks" aria-pressed="false">Retrieved</button>
+            <button type="button" data-evidence="cited" aria-pressed="true">Cited</button>
+          </div>
+        </div>
+        <div id="evidence" class="evidence"></div>
+      </section>
+
+      <section class="panel answer" aria-labelledby="answer-heading">
+        <div class="heading">
+          <h2 id="answer-heading">Answer</h2>
+          <span id="answer-status"></span>
+        </div>
+        <div id="answer">Select a question to open its recorded answer.</div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

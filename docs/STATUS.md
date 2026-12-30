@@ -1,9 +1,22 @@
 # Current status
 
-**Last updated:** 2026-12-29. This is the current implementation boundary.
+**Last updated:** 2026-12-30. This is the current implementation boundary.
 Detailed dated records are in [STATUS_HISTORY.md](STATUS_HISTORY.md);
 plans are in [ROADMAP](ROADMAP.md), decisions in [PROJECT_CONTEXT](PROJECT_CONTEXT.md),
 and code/artifact paths in [HANDOFF](HANDOFF.md).
+
+## Local browser demo — 2026-12-30
+
+The [demo](../ui/README.md) exports and replays 800 saved traces for all
+200 benchmark questions and all four workflows. It supports question
+selection by number, ID, or random draw, plus step and citation inspection.
+The local recordings live under `outputs/ui/recorded/`. Recorded mode runs
+without PostgreSQL or a hosted model. The optional Live setting reuses the
+medium evaluation workflows and reads their PostgreSQL traces as they run.
+All 800 replay endpoints and the Chrome controls passed verification. Live
+dispatch passed for all four workflows with local models, a stubbed hosted
+response, and temporary PostgreSQL traces. The 507 unit tests passed.
+Use Recorded mode for the next presentation rehearsal.
 
 **Assistant handoff refreshed, 2026-11-25:** [AGENTS.md](../AGENTS.md) records
 the repository rules; [HANDOFF's resume snapshot](HANDOFF.md#resume-snapshot--2026-11-26)
@@ -171,6 +184,10 @@ attempts. Use these results for the presentation; report the incomplete run
 and the historical none/low and two-policy repeat separately. Continue
 the presentation without further paid model calls.
 
+The [question-mix analysis](LUNA_TWO_FULL_MEDIUM_RESULTS.md#effect-of-the-question-mix)
+records routing, correctness, time, and API cost by workload mix. Include
+the observed and reweighted comparison in the paper's Results and Discussion.
+
 ### Final presentation started — 2026-12-21
 
 The SEDS 590 announcement allows ten minutes for the talk and five for
@@ -181,7 +198,10 @@ results and discussion. Slide 11 compares the three recorded P07 attempts
 from the same medium run. Simple, Always Agentic, and Router all earned
 full credit. The Router selected Simple and took 4.08 s versus 28.28 s
 for Always Agentic, with 37% lower estimated API cost. The speaking script
-uses the same example. The results use the two complete medium runs.
+uses the same example. Slide 13 presents the binary grading rule and
+defines the result-table metrics. It identifies GPT-6.2 Sol with very
+high reasoning for question preparation and answer grading, as supplied
+by the owner. The results use the two complete medium runs.
 The detailed deck remains
 available for questions. The report is due January 11, 2027, before the
 slide deadline of January 15. Continue with the report and a timed rehearsal.
